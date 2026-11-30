@@ -380,7 +380,7 @@ export default function MemberApplicationFormPage() {
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-950/55 text-emerald-300">
             <CheckCircle2 className="h-9 w-9" />
           </div>
-          <h1 className="mt-5 font-serif text-3xl font-bold text-charcoal">
+          <h1 className="mt-5 text-3xl font-bold text-charcoal">
             Application Submitted
           </h1>
           <p className="mt-3 text-base leading-relaxed text-charcoal-secondary">
@@ -406,7 +406,7 @@ export default function MemberApplicationFormPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Member Profile Application • Status: {appStatus.replace('_', ' ').toUpperCase()}
           </span>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
             Complete Your My Rose Application
           </h1>
         </div>
@@ -447,7 +447,7 @@ export default function MemberApplicationFormPage() {
       <form onSubmit={handleSubmitApplication} className="mt-8 space-y-8">
         {/* SECTION A: Personal Information */}
         <section className="card-rose p-6 sm:p-8">
-          <h2 className="font-serif text-2xl font-bold text-charcoal">
+          <h2 className="text-2xl font-bold text-charcoal">
             Section A: Personal Information
           </h2>
           <p className="mt-1 text-xs text-charcoal-secondary">
@@ -613,7 +613,7 @@ export default function MemberApplicationFormPage() {
         {/* SECTION B: Private Residential Information */}
         <section className="card-rose border-burgundy-200 p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               Section B: Private Residential Information
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-50 px-3 py-1 text-xs font-semibold text-burgundy-700">
@@ -736,7 +736,7 @@ export default function MemberApplicationFormPage() {
 
         {/* SECTION C: Public Profile Information */}
         <section className="card-rose p-6 sm:p-8">
-          <h2 className="font-serif text-2xl font-bold text-charcoal">
+          <h2 className="text-2xl font-bold text-charcoal">
             Section C: Public Profile Information
           </h2>
           <p className="mt-1 text-xs text-charcoal-secondary">
@@ -926,7 +926,7 @@ export default function MemberApplicationFormPage() {
 
         {/* SECTION D: Verification and Consent */}
         <section className="card-rose p-6 sm:p-8">
-          <h2 className="font-serif text-2xl font-bold text-charcoal">
+          <h2 className="text-2xl font-bold text-charcoal">
             Section D: Verification &amp; Explicit Consent
           </h2>
           <p className="mt-1 text-xs text-charcoal-secondary">

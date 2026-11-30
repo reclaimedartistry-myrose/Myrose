@@ -25,6 +25,7 @@ interface DiscoveryBrowserProps {
   initialProfiles: PublicMemberProfile[];
   locations: LocationItem[];
   initialLocationFilter: string;
+  initialSavedOnly?: boolean;
   activeMembership: ActiveMembershipInfo | null;
   isAdminPreview: boolean;
 }
@@ -33,12 +34,14 @@ export function DiscoveryBrowser({
   initialProfiles,
   locations,
   initialLocationFilter,
+  initialSavedOnly = false,
   activeMembership,
   isAdminPreview,
 }: DiscoveryBrowserProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState(initialLocationFilter || 'all');
+  const [savedOnly, setSavedOnly] = useState(initialSavedOnly);
   const [minAge, setMinAge] = useState<number>(18);
   const [maxAge, setMaxAge] = useState<number>(55);
   const [interestFilter, setInterestFilter] = useState<string>('all');
@@ -51,6 +54,10 @@ export function DiscoveryBrowser({
   const [poppedHeartId, setPoppedHeartId] = useState<string | null>(null);
   const [rememberedIds, setRememberedIds] = useState<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSavedOnly(initialSavedOnly);
+  }, [initialSavedOnly]);
 
   useEffect(() => {
     try {
@@ -88,6 +95,7 @@ export function DiscoveryBrowser({
   const filteredProfiles = useMemo(() => {
     const list = initialProfiles.filter((p) => {
       if (dismissedIds.includes(p.id)) return false;
+      if (savedOnly && !rememberedIds.includes(p.id)) return false;
       if (search.trim() && !p.nickname.toLowerCase().includes(search.trim().toLowerCase())) {
         return false;
       }
@@ -127,7 +135,18 @@ export function DiscoveryBrowser({
       sorted.sort((a, b) => a.generalLocation.localeCompare(b.generalLocation));
     }
     return sorted;
-  }, [initialProfiles, dismissedIds, search, locationFilter, minAge, maxAge, interestFilter, sortBy]);
+  }, [
+    initialProfiles,
+    dismissedIds,
+    savedOnly,
+    rememberedIds,
+    search,
+    locationFilter,
+    minAge,
+    maxAge,
+    interestFilter,
+    sortBy,
+  ]);
 
   const safeIndex =
     filteredProfiles.length > 0 ? activeCardIndex % filteredProfiles.length : 0;
@@ -136,6 +155,7 @@ export function DiscoveryBrowser({
   const handleClearAll = () => {
     setSearch('');
     setLocationFilter('all');
+    setSavedOnly(false);
     setMinAge(18);
     setMaxAge(55);
     setInterestFilter('all');
@@ -166,31 +186,38 @@ export function DiscoveryBrowser({
   const otherLocs = locations.filter((l) => !l.isAkwaIbom);
 
   return (
-    <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
-      <div data-reveal="up" className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
-        {/* Top Mode & Active Pass Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
+      <div
+        data-reveal="up"
+        className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+      >
+        {/* Top Mode & Active Pass Strip — Clean single-row alignment on mobile */}
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setRadarOpen((v) => !v)}
-            className="group text-left transition hover:opacity-95 active:scale-[0.98]"
+            className="group min-w-0 text-left transition hover:opacity-95 active:scale-[0.98]"
           >
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90">
               PROFILE MODE
             </p>
-            <div className="mt-0.5 flex items-center gap-1 text-xs font-medium uppercase tracking-[0.06em] text-[#FFD4E0] group-hover:text-white">
-              <span>
-                {locationFilter === 'all' ? 'ROMANCE • ALL CITIES' : `ROMANCE • ${locationFilter}`}
+            <div className="mt-0.5 flex items-center gap-1 text-xs font-medium uppercase tracking-[0.05em] text-[#FFD4E0] group-hover:text-white">
+              <span className="truncate">
+                {savedOnly
+                  ? `SAVED ROSES (${rememberedIds.length})`
+                  : locationFilter === 'all'
+                    ? 'ALL CITIES'
+                    : locationFilter}
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
                   radarOpen ? 'rotate-180' : ''
                 }`}
               />
             </div>
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             {activeMembership ? (
               <MembershipCountdown
                 expiresAt={activeMembership.expiresAt}
@@ -199,33 +226,39 @@ export function DiscoveryBrowser({
               />
             ) : (
               isAdminPreview && (
-                <span className="rounded-full border border-white/25 bg-black/30 px-3 py-1 text-[11px] font-semibold text-[#FDA4BA]">
+                <span className="whitespace-nowrap rounded-full border border-white/25 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-[#FDA4BA]">
                   Admin Preview
                 </span>
               )
             )}
-
-            <div className="hidden items-center gap-2 sm:flex">
-              <div className="text-right leading-tight">
-                <span className="block text-[10px] font-semibold uppercase text-white/90">
-                  DISCOVERY
-                </span>
-                <span className="block text-[10px] font-medium text-[#FFD4E0]/80">ON</span>
-              </div>
-              <div className="flex h-7 w-12 items-center justify-end rounded-full border border-white/25 bg-[#5A0B21]/80 p-0.5 shadow-inner">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#9E0E35] shadow">
-                  ||
-                </span>
-              </div>
-            </div>
           </div>
         </div>
 
-        {/* Interactive 3-Pill Control Bar: Clear | Radar | Card / List */}
-        <div className="mt-5 grid grid-cols-3 gap-2.5 sm:mx-auto sm:max-w-lg">
-          <button type="button" onClick={handleClearAll} className="velvet-pill">
-            <X className="h-3.5 w-3.5" />
-            <span>Clear</span>
+        {/* Mobile-Clean Control Bar: Never overflows or wraps text inside pills */}
+        <div className="mt-4 grid grid-cols-4 gap-1.5 sm:mx-auto sm:mt-5 sm:max-w-xl sm:gap-2.5">
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className="velvet-pill min-w-0 px-2 py-2 text-[11px] sm:px-3.5 sm:text-xs"
+          >
+            <X className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">All</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSavedOnly((v) => !v);
+              setActiveCardIndex(0);
+            }}
+            className={
+              savedOnly
+                ? 'velvet-pill-active inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-medium sm:px-3.5 sm:text-xs'
+                : 'velvet-pill min-w-0 px-2 py-2 text-[11px] sm:px-3.5 sm:text-xs'
+            }
+          >
+            <Heart className={`h-3.5 w-3.5 shrink-0 ${savedOnly ? 'fill-current' : ''}`} />
+            <span className="truncate">Saved</span>
           </button>
 
           <button
@@ -233,11 +266,11 @@ export function DiscoveryBrowser({
             onClick={() => setRadarOpen((v) => !v)}
             className={
               radarOpen || locationFilter !== 'all'
-                ? 'velvet-pill-active inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium'
-                : 'velvet-pill'
+                ? 'velvet-pill-active inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-medium sm:px-3.5 sm:text-xs'
+                : 'velvet-pill min-w-0 px-2 py-2 text-[11px] sm:px-3.5 sm:text-xs'
             }
           >
-            <Radio className={`h-3.5 w-3.5 ${radarOpen ? 'animate-pulse' : ''}`} />
+            <Radio className={`h-3.5 w-3.5 shrink-0 ${radarOpen ? 'animate-pulse' : ''}`} />
             <span className="truncate">
               {locationFilter === 'all' ? 'Radar' : locationFilter}
             </span>
@@ -246,27 +279,26 @@ export function DiscoveryBrowser({
           <button
             type="button"
             onClick={() => setViewMode((m) => (m === 'card' ? 'list' : 'card'))}
-            className="velvet-pill-active inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+            className="velvet-pill-active inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-semibold sm:px-3.5 sm:text-xs"
           >
             {viewMode === 'card' ? (
               <>
-                <CreditCard className="h-3.5 w-3.5" />
-                <span>Card</span>
+                <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Card</span>
               </>
             ) : (
               <>
-                <ListIcon className="h-3.5 w-3.5" />
-                <span>List</span>
+                <ListIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">List</span>
               </>
             )}
-            <ChevronDown className="h-3 w-3 opacity-85" />
           </button>
         </div>
 
         {/* Expandable Radar & Filter Panel */}
         {radarOpen && (
-          <div className="mt-4 rounded-2xl border border-white/18 bg-black/30 p-4 backdrop-blur-md transition-all duration-300">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 rounded-2xl border border-white/18 bg-black/35 p-3.5 backdrop-blur-md transition-all duration-300 sm:p-4">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E2BEC8]" />
                 <input
@@ -334,7 +366,7 @@ export function DiscoveryBrowser({
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#FFD4E0]/80">
               <div className="flex items-center gap-2">
-                <span>Age Range:</span>
+                <span>Age:</span>
                 <input
                   type="number"
                   min={18}
@@ -343,7 +375,7 @@ export function DiscoveryBrowser({
                   onChange={(e) => setMinAge(Math.max(18, Number(e.target.value) || 18))}
                   className="w-14 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white"
                 />
-                <span>to</span>
+                <span>–</span>
                 <input
                   type="number"
                   min={18}
@@ -354,48 +386,51 @@ export function DiscoveryBrowser({
                 />
               </div>
               <span>
-                Showing <strong className="text-white">{filteredProfiles.length}</strong> verified
-                Roses • <strong className="text-white">{rememberedIds.length}</strong> remembered
+                <strong className="text-white">{filteredProfiles.length}</strong> Roses •{' '}
+                <strong className="text-white">{rememberedIds.length}</strong> saved
               </span>
             </div>
           </div>
         )}
 
         {/* Micro-caption line */}
-        <p className="mt-4 text-center text-[11px] text-[#FFE4EC]/75">
+        <p className="mt-3.5 text-center text-[11px] leading-snug text-[#FFE4EC]/75">
           Tap <strong className="font-semibold text-white">✕</strong> to skip • Tap{' '}
-          <strong className="font-semibold text-white">✓</strong> to remember •{' '}
+          <strong className="font-semibold text-white">✓</strong> to save •{' '}
           {filteredProfiles.length} verified {filteredProfiles.length === 1 ? 'Rose' : 'Roses'}
         </p>
 
         {/* Empty State */}
         {filteredProfiles.length === 0 && (
-          <div className="mx-auto mt-8 max-w-md rounded-3xl border border-white/15 bg-black/25 p-8 text-center">
-            <p className="text-base font-semibold text-white">No Profiles Match Current Radar</p>
-            <p className="mt-1.5 text-xs text-[#E2BEC8]">
-              Clear your location or interest filter to view all verified MY ROSE members.
+          <div className="mx-auto mt-6 max-w-md rounded-2xl border border-white/15 bg-black/25 p-6 text-center sm:p-8">
+            <p className="text-sm font-semibold text-white sm:text-base">
+              {savedOnly ? 'No Saved Roses Yet' : 'No Profiles Match Current Radar'}
             </p>
-            <button type="button" onClick={handleClearAll} className="btn-burgundy mt-5">
-              Reset Radar Filters
+            <p className="mt-1.5 text-xs leading-relaxed text-[#E2BEC8]">
+              {savedOnly
+                ? 'Tap the heart icon on any Rose to save her here for quick access.'
+                : 'Clear your location or interest filter to view all verified MY ROSE members.'}
+            </p>
+            <button type="button" onClick={handleClearAll} className="btn-burgundy mt-4">
+              Show All Approved Roses
             </button>
           </div>
         )}
 
         {/* ==================== VIEW MODE 1: INTERACTIVE 3D CARD VIEW ==================== */}
         {viewMode === 'card' && spotlightProfile && (
-          <div className="mt-16">
-            {/* Spotlight Overlapping Circular Portrait Card with 3D Tilt & Directional Transition */}
+          <div className="mt-14 sm:mt-16">
             <div className="relative mx-auto max-w-sm">
               {filteredProfiles.length > 1 && (
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-x-2 top-3 -bottom-2 rounded-[28px] border border-white/10 bg-[#5C0C23]/45 transition-transform duration-300"
+                  className="absolute -inset-x-1.5 top-2.5 -bottom-1.5 rounded-3xl border border-white/10 bg-[#5C0C23]/45 sm:-inset-x-2 sm:rounded-[28px]"
                 />
               )}
 
-              <InteractiveTiltSurface maxTilt={6} className="rounded-[28px]">
+              <InteractiveTiltSurface maxTilt={6} className="rounded-3xl sm:rounded-[28px]">
                 <div
-                  className={`velvet-card relative rounded-[28px] px-6 pb-5 pt-20 text-center transition-all duration-200 ${
+                  className={`velvet-card relative rounded-3xl px-4 pb-5 pt-16 text-center transition-all duration-200 sm:rounded-[28px] sm:px-6 sm:pt-20 ${
                     cardAnim === 'next'
                       ? 'translate-x-4 scale-[0.97] opacity-40'
                       : cardAnim === 'prev'
@@ -403,12 +438,12 @@ export function DiscoveryBrowser({
                         : 'translate-x-0 scale-100 opacity-100'
                   }`}
                 >
-                  {/* Overlapping Circular Portrait with Hover Halo */}
+                  {/* Overlapping Circular Portrait */}
                   <Link
                     href={`/profiles/${spotlightProfile.id}`}
-                    className="group absolute -top-14 left-1/2 -translate-x-1/2"
+                    className="group absolute -top-12 left-1/2 -translate-x-1/2 sm:-top-14"
                   >
-                    <div className="relative h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)]">
+                    <div className="relative h-28 w-28 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)] sm:h-32 sm:w-32">
                       <img
                         src={spotlightProfile.primaryPhotoUrl}
                         alt={spotlightProfile.nickname}
@@ -417,13 +452,13 @@ export function DiscoveryBrowser({
                     </div>
                   </Link>
 
-                  <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white">
+                  <h2 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">
                     {spotlightProfile.nickname}, {spotlightProfile.age}
                   </h2>
-                  <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.09em] text-[#FFD4E0]/78">
-                    {spotlightProfile.generalLocation} • {spotlightProfile.age} YRS • VERIFIED
+                  <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
+                    {spotlightProfile.generalLocation} • VERIFIED
                   </p>
-                  <p className="mx-auto mt-2.5 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
+                  <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
                     {spotlightProfile.shortBio}
                   </p>
 
@@ -455,12 +490,12 @@ export function DiscoveryBrowser({
                   </div>
 
                   {/* Tactile Bottom Action Strip inside Card */}
-                  <div className="mt-5 flex items-center justify-center gap-3.5 border-t hairline-rose pt-4">
+                  <div className="mt-4 flex items-center justify-center gap-3 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3.5">
                     <button
                       type="button"
                       onClick={handleRewind}
                       title="Previous / Undo"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
                     >
                       <RotateCcw className="h-4 w-4" />
                     </button>
@@ -469,7 +504,7 @@ export function DiscoveryBrowser({
                       type="button"
                       onClick={() => handleDismissCurrent(spotlightProfile.id)}
                       title="Skip for now"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -486,8 +521,8 @@ export function DiscoveryBrowser({
                           );
                         }
                       }}
-                      title="Remember Rose"
-                      className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
+                      title="Save Rose"
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
                         rememberedIds.includes(spotlightProfile.id)
                           ? 'border-white/60 bg-[#E11D48] text-white shadow-[0_0_18px_rgba(225,29,72,0.65)]'
                           : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
@@ -499,7 +534,7 @@ export function DiscoveryBrowser({
                     <Link
                       href={`/profiles/${spotlightProfile.id}`}
                       title="Open full profile"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
                     >
                       <Link2 className="h-4 w-4" />
                     </Link>
@@ -508,23 +543,23 @@ export function DiscoveryBrowser({
               </InteractiveTiltSurface>
             </div>
 
-            {/* Scroll-Revealed Interactive Grid of All Approved Roses */}
+            {/* Scroll-Revealed Interactive Grid of All Approved Roses — Roomy on Mobile! */}
             {filteredProfiles.length > 0 && (
-              <div className="mt-9 border-t hairline-rose pt-6">
-                <div className="mb-3.5 flex items-center justify-between text-xs">
+              <div className="mt-8 border-t hairline-rose pt-5 sm:mt-9 sm:pt-6">
+                <div className="mb-3 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-white/95">
                     All Approved Roses ({filteredProfiles.length})
                   </span>
                   <button
                     type="button"
                     onClick={() => setViewMode('list')}
-                    className="text-[11px] font-medium text-[#FDA4BA] transition hover:translate-x-0.5 hover:text-white"
+                    className="whitespace-nowrap text-[11px] font-medium text-[#FDA4BA] transition hover:translate-x-0.5 hover:text-white"
                   >
-                    Switch to List View →
+                    List View →
                   </button>
                 </div>
 
-                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredProfiles.map((p, idx) => {
                     const isCurrent = p.id === spotlightProfile.id;
                     const isSaved = rememberedIds.includes(p.id);
@@ -532,7 +567,7 @@ export function DiscoveryBrowser({
                       <div
                         key={p.id}
                         data-reveal="up"
-                        style={{ '--reveal-delay': `${idx * 55}ms` } as React.CSSProperties}
+                        style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
                         onClick={() => {
                           animateCardSwitch(() => setActiveCardIndex(idx), 'next');
                         }}
@@ -540,11 +575,11 @@ export function DiscoveryBrowser({
                           isCurrent ? 'ring-1 ring-[#FF85A2]/75 bg-[#B81442]/35' : ''
                         }`}
                       >
-                        <div className="relative h-13 w-13 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25 transition-all duration-300 group-hover:ring-[#FDA4BA]">
                           <img
                             src={p.primaryPhotoUrl}
                             alt={p.nickname}
-                            className="h-12 w-12 rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                            className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                           />
                         </div>
 
@@ -552,35 +587,37 @@ export function DiscoveryBrowser({
                           <p className="truncate text-sm font-semibold text-white">
                             {p.nickname}, {p.age}
                           </p>
-                          <p className="truncate text-[10px] uppercase tracking-[0.06em] text-[#FFD4E0]/75">
+                          <p className="truncate text-[11px] text-[#FFD4E0]/80">
                             {p.generalLocation}
                           </p>
                         </div>
 
-                        <button
-                          type="button"
-                          aria-label={`Favourite ${p.nickname}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleRemember(p.id);
-                          }}
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition hover:scale-110 active:scale-90 ${
-                            isSaved
-                              ? 'border-[#FDA4BA]/60 bg-[#E11D48] text-white'
-                              : 'border-white/20 bg-black/20 text-[#FFD4E0]/75 hover:border-white/45 hover:text-white'
-                          } ${poppedHeartId === p.id ? 'animate-heart-pop' : ''}`}
-                        >
-                          <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={`Save ${p.nickname}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleRemember(p.id);
+                            }}
+                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition hover:scale-110 active:scale-90 ${
+                              isSaved
+                                ? 'border-[#FDA4BA]/60 bg-[#E11D48] text-white'
+                                : 'border-white/20 bg-black/20 text-[#FFD4E0]/75 hover:border-white/45 hover:text-white'
+                            } ${poppedHeartId === p.id ? 'animate-heart-pop' : ''}`}
+                          >
+                            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                          </button>
 
-                        <Link
-                          href={`/profiles/${p.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[10px] font-semibold text-white transition-all duration-200 hover:border-white/55 hover:bg-[#E11D48] active:scale-95"
-                        >
-                          Open
-                          <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                        </Link>
+                          <Link
+                            href={`/profiles/${p.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-all duration-200 hover:border-white/55 hover:bg-[#E11D48] active:scale-95"
+                          >
+                            <span>View</span>
+                            <ArrowUpRight className="h-3 w-3 shrink-0" />
+                          </Link>
+                        </div>
                       </div>
                     );
                   })}
@@ -601,27 +638,27 @@ export function DiscoveryBrowser({
                   href={`/profiles/${p.id}`}
                   data-reveal="up"
                   style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
-                  className="velvet-row group flex items-center justify-between gap-3.5 rounded-2xl px-4 py-3"
+                  className="velvet-row group flex items-center justify-between gap-3 rounded-2xl px-3.5 py-3 sm:px-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <div className="overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA]">
                       <img
                         src={p.primaryPhotoUrl}
                         alt={p.nickname}
-                        className="h-12 w-12 shrink-0 rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-white">
                         {p.nickname}, {p.age} {isSaved ? '♥' : ''}
                       </p>
-                      <p className="truncate text-[10px] font-medium uppercase tracking-[0.07em] text-[#FFD4E0]/78">
-                        {p.generalLocation} • {p.interests[0] || 'Verified Member'}
+                      <p className="truncate text-[11px] text-[#FFD4E0]/80">
+                        {p.generalLocation} • {p.interests[0] || 'Verified'}
                       </p>
                     </div>
                   </div>
 
-                  <span className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-white/55 group-hover:bg-[#E11D48] group-hover:text-white">
+                  <span className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-white/55 group-hover:bg-[#E11D48] group-hover:text-white">
                     <MoreHorizontal className="h-4 w-4" />
                   </span>
                 </Link>

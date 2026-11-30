@@ -85,7 +85,7 @@ export default async function MemberApplicationStatusPage() {
       <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
         Member Application Tracker
       </span>
-      <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+      <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
         Application Status
       </h1>
 
@@ -101,7 +101,7 @@ export default async function MemberApplicationStatusPage() {
               >
                 {status.replace('_', ' ')}
               </span>
-              <h2 className="mt-2 font-serif text-2xl font-bold text-charcoal">
+              <h2 className="mt-2 text-2xl font-bold text-charcoal">
                 {current.title}
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-charcoal-secondary">
@@ -159,11 +159,11 @@ export default async function MemberApplicationStatusPage() {
 
       {/* Recent Member Notifications */}
       <div className="card-rose mt-8 p-6">
-        <h2 className="font-serif text-xl font-bold text-charcoal">Application Notifications</h2>
+        <h2 className="text-xl font-bold text-charcoal">Application Notifications</h2>
         {notifications.length === 0 ? (
           <p className="mt-2 text-xs text-charcoal-secondary">No notifications yet.</p>
         ) : (
-          <ul className="mt-4 divide-y divide-[#EFE4E6]">
+          <ul className="mt-4 divide-y divide-white/10">
             {notifications.map((n) => (
               <li key={String(n.id)} className="py-3.5">
                 <div className="flex items-baseline justify-between gap-2">

@@ -9,7 +9,7 @@ export default function OfflinePage() {
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-burgundy-50 text-burgundy-700">
         <WifiOff className="h-8 w-8" />
       </div>
-      <h1 className="mt-6 font-serif text-3xl font-bold text-charcoal">
+      <h1 className="mt-6 text-3xl font-bold text-charcoal">
         You&apos;re Currently Offline
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-charcoal-secondary">

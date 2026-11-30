@@ -36,24 +36,29 @@ export default async function MemberProfileDetailPage({
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
-      <div data-reveal="up" className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+    <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
+      <div
+        data-reveal="up"
+        className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+      >
         {/* Top Navigation Row inside Velvet Stage */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/discover" className="velvet-pill px-3.5 py-1.5 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Discovery</span>
+        <div className="flex items-center justify-between gap-2">
+          <Link href="/discover" className="velvet-pill shrink-0 px-3 py-1.5 text-xs">
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span>Roses</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             {profile.isVerified && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-3 py-1 text-[11px] font-medium text-[#FFE4EC]">
-                <BadgeCheck className="h-3.5 w-3.5 text-[#F43F6E]" />
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-[#FFE4EC]">
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
                 18+ Verified
               </span>
             )}
             {ctx.activeMembership && (
-              <MembershipCountdown expiresAt={ctx.activeMembership.expiresAt} compact />
+              <div className="hidden sm:block">
+                <MembershipCountdown expiresAt={ctx.activeMembership.expiresAt} compact />
+              </div>
             )}
           </div>
         </div>

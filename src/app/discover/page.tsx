@@ -6,7 +6,7 @@ import { DiscoveryBrowser } from '@/components/DiscoveryBrowser';
 export default async function DiscoverPage({
   searchParams,
 }: {
-  searchParams: Promise<{ location?: string }>;
+  searchParams: Promise<{ location?: string; saved?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await getAuthContext();
@@ -43,7 +43,6 @@ export default async function DiscoverPage({
   });
   const locations = getAllLocations();
 
-  // Extract clean town if passed like "Uyo, Akwa Ibom"
   let initialLoc = 'all';
   if (sp.location) {
     initialLoc = sp.location.split(',')[0].trim();
@@ -54,6 +53,7 @@ export default async function DiscoverPage({
       initialProfiles={profiles}
       locations={locations}
       initialLocationFilter={initialLoc}
+      initialSavedOnly={sp.saved === '1'}
       activeMembership={ctx.activeMembership}
       isAdminPreview={ctx.isAdmin}
     />

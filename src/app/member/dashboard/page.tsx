@@ -35,7 +35,7 @@ export default async function MemberDashboardPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Female Member Hub
           </span>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
             Welcome, {String(profile?.nickname || ctx.user.fullName)}
           </h1>
         </div>
@@ -75,7 +75,7 @@ export default async function MemberDashboardPage() {
             </div>
             <div className="p-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-serif text-2xl font-bold text-charcoal">
+                <h2 className="text-2xl font-bold text-charcoal">
                   {String(profile?.nickname || 'Your Nickname')}, {Number(profile?.age || 18)}
                 </h2>
                 {status === 'approved' && (
@@ -105,7 +105,7 @@ export default async function MemberDashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-burgundy-700">
               Publication Status
             </span>
-            <h3 className="mt-1 font-serif text-2xl font-bold capitalize text-charcoal">
+            <h3 className="mt-1 text-2xl font-bold capitalize text-charcoal">
               {status.replace('_', ' ')}
             </h3>
             <p className="mt-2 text-sm text-charcoal-secondary">
@@ -116,7 +116,7 @@ export default async function MemberDashboardPage() {
           </div>
 
           <div className="card-rose p-6">
-            <h3 className="font-serif text-xl font-bold text-charcoal">
+            <h3 className="text-xl font-bold text-charcoal">
               Uploaded Photographs ({photos.length})
             </h3>
             {photos.length === 0 ? (

@@ -12,9 +12,9 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
   }
 
   return (
-    <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-dock' : 'pb-8'}`}>
+    <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-20' : 'pb-8'}`}>
       <div className="mx-auto max-w-3xl px-4 text-center">
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#8C616F]">
+        <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[11px] font-medium text-[#8C616F]">
           <Link href="/member/register" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Become a Rose
           </Link>
@@ -39,7 +39,7 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
             Staff
           </Link>
         </div>
-        <p className="mt-2 text-[10px] tracking-wide text-[#5E3B47]">
+        <p className="mt-2 text-[10px] leading-relaxed tracking-wide text-[#5E3B47]">
           © {new Date().getFullYear()} MY ROSE • Strictly 18+ Verified Adults • Akwa Ibom, Nigeria
         </p>
       </div>

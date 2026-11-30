@@ -45,7 +45,7 @@ export default function ContactAndSupportPage() {
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Concierge &amp; Member Desk
           </span>
-          <h1 className="mt-2 font-serif text-4xl font-bold text-charcoal">
+          <h1 className="mt-2 text-2xl sm:text-4xl font-bold text-charcoal">
             Contact &amp; Support
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-charcoal-secondary">
@@ -79,7 +79,7 @@ export default function ContactAndSupportPage() {
 
         <div className="md:col-span-7">
           <form onSubmit={handleSubmit} className="card-rose p-6 sm:p-8">
-            <h2 className="font-serif text-2xl font-bold text-charcoal">Send Us a Message</h2>
+            <h2 className="text-2xl font-bold text-charcoal">Send Us a Message</h2>
 
             {sentMsg && (
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-950/55 p-4 text-xs text-emerald-100">

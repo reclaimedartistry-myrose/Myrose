@@ -55,7 +55,7 @@ export default function AdminPaymentManagementPage() {
       <AdminNav />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
           Payment &amp; Daily Pass Configuration
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -188,7 +188,7 @@ export default function AdminPaymentManagementPage() {
         <div className="card-rose mt-8 overflow-hidden">
           <div className="flex items-center gap-2 border-b border-white/14 px-6 py-4">
             <CreditCard className="h-4 w-4 text-burgundy-700" />
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Paystack Payment Transactions ({payments.length})
             </h2>
           </div>
@@ -205,7 +205,7 @@ export default function AdminPaymentManagementPage() {
                   <th className="px-5 py-3">Verified At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE4E6]">
+              <tbody className="divide-y divide-white/10">
                 {payments.map((p) => (
                   <tr key={String(p.id)}>
                     <td className="px-5 py-3.5 font-mono text-xs text-charcoal">
@@ -247,7 +247,7 @@ export default function AdminPaymentManagementPage() {
         {/* Active & Expired Daily Memberships */}
         <div className="card-rose mt-8 overflow-hidden">
           <div className="border-b border-white/14 px-6 py-4">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Customer Daily Memberships ({memberships.length})
             </h2>
           </div>
@@ -261,7 +261,7 @@ export default function AdminPaymentManagementPage() {
                   <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE4E6]">
+              <tbody className="divide-y divide-white/10">
                 {memberships.map((m) => (
                   <tr key={String(m.id)}>
                     <td className="px-5 py-3 text-xs">

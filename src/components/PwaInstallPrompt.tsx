@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Download, Smartphone, X } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -9,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function PwaInstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [isStandalone, setIsStandalone] = useState(true);
@@ -41,6 +43,8 @@ export function PwaInstallPrompt() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
+  // Never cover the pure Rose home canvas or login screen on mobile
+  if (pathname === '/' || pathname === '/login' || pathname === '/register') return null;
   if (isStandalone || dismissed) return null;
   if (!deferredPrompt && !isIos) return null;
 
@@ -62,19 +66,19 @@ export function PwaInstallPrompt() {
   };
 
   return (
-    <div className="fixed bottom-24 left-4 right-4 z-40 mx-auto max-w-sm md:left-auto md:right-6">
-      <div className="velvet-card rounded-2xl p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="fixed bottom-5 left-3 right-20 z-30 max-w-xs sm:left-6 sm:right-auto">
+      <div className="velvet-card rounded-2xl p-3.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/icons/icon-192.png"
+              src="/images/center-rose.webp"
               alt="My Rose App"
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-[#F43F6E]/40"
+              className="h-9 w-9 shrink-0 rounded-full bg-black object-cover ring-1 ring-[#F43F6E]/45"
             />
-            <div>
-              <p className="text-xs font-semibold text-white">Install MY ROSE</p>
-              <p className="text-[11px] text-[#E2BEC8]">
-                Add to your home screen for private app access.
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-white">Install MY ROSE</p>
+              <p className="text-[11px] leading-snug text-[#E2BEC8]">
+                Add to your home screen for quick access.
               </p>
             </div>
           </div>
@@ -82,26 +86,30 @@ export function PwaInstallPrompt() {
             type="button"
             onClick={handleDismiss}
             aria-label="Dismiss install banner"
-            className="rounded-full p-1 text-[#A97B89] hover:bg-white/10 hover:text-white"
+            className="shrink-0 rounded-full p-1 text-[#A97B89] hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {showIosGuide ? (
-          <div className="mt-3 rounded-xl bg-black/30 p-3 text-[11px] text-[#FFE4EC]">
+          <div className="mt-2.5 rounded-xl bg-black/35 p-2.5 text-[11px] leading-snug text-[#FFE4EC]">
             Tap Safari&apos;s <strong>Share</strong> icon, then choose{' '}
             <strong>&ldquo;Add to Home Screen&rdquo;</strong>.
           </div>
         ) : (
-          <div className="mt-3 flex justify-end">
+          <div className="mt-2.5 flex justify-end">
             <button
               type="button"
               onClick={handleInstall}
-              className="btn-burgundy px-4 py-2 text-[11px]"
+              className="btn-burgundy px-3.5 py-1.5 text-[11px]"
             >
-              {isIos ? <Smartphone className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-              Install App
+              {isIos ? (
+                <Smartphone className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5 shrink-0" />
+              )}
+              Install
             </button>
           </div>
         )}

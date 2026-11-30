@@ -66,7 +66,7 @@ export default async function AdminDashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
               MY ROSE Operations Console
             </span>
-            <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+            <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
               Administrator Dashboard
             </h1>
           </div>
@@ -90,7 +90,7 @@ export default async function AdminDashboardPage() {
               <span>Pending Applications</span>
               <Clock className="h-4 w-4 text-amber-600" />
             </div>
-            <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-charcoal">
+            <p className="mt-2 text-2xl sm:text-4xl font-bold tabular-nums text-charcoal">
               {pendingCount}
             </p>
             <p className="mt-1 text-xs text-burgundy-700">Review applications →</p>
@@ -101,7 +101,7 @@ export default async function AdminDashboardPage() {
               <span>Approved Profiles</span>
               <BadgeCheck className="h-4 w-4 text-emerald-300" />
             </div>
-            <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-charcoal">
+            <p className="mt-2 text-2xl sm:text-4xl font-bold tabular-nums text-charcoal">
               {approvedProfiles}
             </p>
             <p className="mt-1 text-xs text-charcoal-muted">
@@ -114,7 +114,7 @@ export default async function AdminDashboardPage() {
               <span>Active 24h Memberships</span>
               <Users className="h-4 w-4 text-burgundy-700" />
             </div>
-            <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-charcoal">
+            <p className="mt-2 text-2xl sm:text-4xl font-bold tabular-nums text-charcoal">
               {activePasses}
             </p>
             <p className="mt-1 text-xs text-charcoal-muted">
@@ -127,7 +127,7 @@ export default async function AdminDashboardPage() {
               <span>Verified Revenue (NGN)</span>
               <CreditCard className="h-4 w-4 text-burgundy-700" />
             </div>
-            <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-charcoal">
+            <p className="mt-2 text-2xl sm:text-4xl font-bold tabular-nums text-charcoal">
               ₦{totalRevenue.toLocaleString()}
             </p>
             <p className="mt-1 text-xs text-burgundy-700">Open full analytics →</p>
@@ -138,7 +138,7 @@ export default async function AdminDashboardPage() {
           {/* Pending Review Queue */}
           <div className="card-rose p-6 lg:col-span-8">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-2xl font-bold text-charcoal">
+              <h2 className="text-2xl font-bold text-charcoal">
                 Applications Awaiting Review
               </h2>
               <Link
@@ -154,7 +154,7 @@ export default async function AdminDashboardPage() {
                 All submitted member applications have been reviewed.
               </p>
             ) : (
-              <div className="mt-4 divide-y divide-[#EFE4E6]">
+              <div className="mt-4 divide-y divide-white/10">
                 {pendingApps.map((app) => (
                   <div
                     key={String(app.id)}

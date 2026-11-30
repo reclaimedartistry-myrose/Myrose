@@ -5,15 +5,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
-  ChevronDown,
   Crown,
+  Heart,
   Info,
   LogOut,
   Menu,
-  Radio,
   ShieldCheck,
+  Sparkles,
   User,
-  Wifi,
   X,
 } from 'lucide-react';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
@@ -43,25 +42,56 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollingActive, setScrollingActive] = useState(false);
 
+  // Close menus whenever route changes
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    setFabOpen(false);
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  // Track scroll elevation & soften floating Rose button while actively scrolling
+  useEffect(() => {
+    let scrollStopTimer = 0;
+    const onScroll = () => {
+      setScrolled(window.scrollY > 12);
+      setScrollingActive(true);
+      window.clearTimeout(scrollStopTimer);
+      scrollStopTimer = window.setTimeout(() => {
+        setScrollingActive(false);
+      }, 280);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.clearTimeout(scrollStopTimer);
+    };
   }, []);
+
+  // Close floating Rose menu on Escape
+  useEffect(() => {
+    if (!fabOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFabOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fabOpen]);
 
   // Keep the home page (/) a pure, distraction-free blank space with the center Rose
   if (pathname === '/') {
     return null;
   }
 
-  // Bottom menu bar appears ONLY after the customer pays ₦3,000 (activeMembership is active)
-  const showBottomDock = Boolean(activeMembership);
+  // Floating Corner Rose Menu appears ONLY after the customer pays ₦3,000
+  const showFloatingRoseMenu = Boolean(activeMembership);
 
   const handleSignOut = async () => {
     setDrawerOpen(false);
+    setFabOpen(false);
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/');
     router.refresh();
@@ -75,24 +105,9 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
       ? '/member/dashboard'
       : '/account';
 
-  const isDiscoverActive =
-    pathname.startsWith('/discover') || pathname.startsWith('/profiles/');
-  const isPassActive =
-    pathname.startsWith('/membership') ||
-    pathname.startsWith('/checkout') ||
-    pathname.startsWith('/payment');
-  const isAccountActive =
-    pathname.startsWith('/account') ||
-    pathname.startsWith('/member') ||
-    pathname === '/login' ||
-    pathname === '/register';
-  const isRightEndActive = isAdmin
-    ? pathname.startsWith('/admin')
-    : pathname.startsWith('/safety');
-
   return (
     <>
-      {/* TOP OBSIDIAN HEADER WITH SCROLL ELEVATION */}
+      {/* TOP OBSIDIAN HEADER — SINGLE-LINE MOBILE GRID (NEVER WRAPS TITLE) */}
       <header
         className={`sticky top-0 z-30 transition-all duration-300 ${
           scrolled
@@ -100,35 +115,35 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
             : 'bg-[#0D0407]/85 backdrop-blur-xl'
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          {/* Left: Hamburger Drawer Trigger + Home Rose Link */}
-          <div className="flex w-28 items-center gap-2">
+        <div className="mx-auto grid h-14 max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-2 px-3.5 sm:px-6">
+          {/* Left: Hamburger Drawer Trigger + Desktop Brand */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
             >
               <Menu className="h-5 w-5" />
             </button>
             <Link
               href="/"
-              className="hidden text-xs font-semibold tracking-[0.14em] text-[#FDA4BA] transition hover:text-white sm:inline-block"
+              className="hidden whitespace-nowrap text-xs font-semibold tracking-[0.14em] text-[#FDA4BA] transition hover:text-white sm:inline-block"
             >
               MY ROSE
             </Link>
           </div>
 
-          {/* Center: Screen Title */}
+          {/* Center: Screen Title (Never wraps on narrow mobile screens) */}
           <Link
             href="/"
-            className="text-[15px] font-semibold tracking-[-0.015em] text-white transition hover:text-[#FDA4BA]"
+            className="min-w-0 truncate text-center text-[15px] font-semibold tracking-[-0.015em] text-white transition hover:text-[#FDA4BA]"
           >
             {screenTitle}
           </Link>
 
-          {/* Right: Countdown / Info / Account */}
-          <div className="flex w-28 items-center justify-end gap-1.5">
+          {/* Right: Countdown (Desktop) + Info + Account */}
+          <div className="flex items-center justify-end gap-1">
             {activeMembership && (
               <Link href="/account/memberships" className="hidden md:inline-block">
                 <MembershipCountdown expiresAt={activeMembership.expiresAt} compact />
@@ -137,14 +152,14 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
             <Link
               href="/safety"
               aria-label="Safety & platform info"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
             >
               <Info className="h-4 w-4" />
             </Link>
             <Link
               href={user ? accountHref : '/login'}
               aria-label="Account & alerts"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
+              className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#E2BEC8] transition-all duration-200 hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
             >
               <Bell className="h-4 w-4" />
               {activeMembership && (
@@ -153,77 +168,6 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
             </Link>
           </div>
         </div>
-
-        {/* Contextual Sub-Tabs: Sign In / Register for unauthenticated auth screens, or Paid Discovery tabs */}
-        {!user && (pathname === '/login' || pathname === '/register') && (
-          <div className="mx-auto flex max-w-md items-start justify-center gap-6 pb-2.5 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em]">
-            <Link
-              href="/login"
-              className={`flex flex-col items-center gap-0.5 transition ${
-                pathname === '/login' ? 'text-[#F43F6E]' : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
-            >
-              <span>SIGN IN</span>
-              {pathname === '/login' && <ChevronDown className="-mt-1 h-3 w-3 text-[#F43F6E]" />}
-            </Link>
-            <span className="mt-0.5 text-[#5E3543]">•</span>
-            <Link
-              href="/register"
-              className={`flex flex-col items-center gap-0.5 transition ${
-                pathname === '/register' ? 'text-[#F43F6E]' : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
-            >
-              <span>REGISTER</span>
-              {pathname === '/register' && <ChevronDown className="-mt-1 h-3 w-3 text-[#F43F6E]" />}
-            </Link>
-          </div>
-        )}
-
-        {showBottomDock && (
-          <div className="mx-auto flex max-w-md items-start justify-center gap-6 pb-2.5 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em]">
-            <Link
-              href="/discover"
-              className={`flex flex-col items-center gap-0.5 transition ${
-                isDiscoverActive ? 'text-[#F43F6E]' : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
-            >
-              <span>ROSES</span>
-              {isDiscoverActive && <ChevronDown className="-mt-1 h-3 w-3 text-[#F43F6E]" />}
-            </Link>
-            <span className="mt-0.5 text-[#5E3543]">•</span>
-            <Link
-              href="/account/memberships"
-              className={`flex flex-col items-center gap-0.5 transition ${
-                pathname.startsWith('/account')
-                  ? 'text-[#F43F6E]'
-                  : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
-            >
-              <span>MY PASS</span>
-              {pathname.startsWith('/account') && (
-                <ChevronDown className="-mt-1 h-3 w-3 text-[#F43F6E]" />
-              )}
-            </Link>
-            {isAdmin && (
-              <>
-                <span className="mt-0.5 text-[#5E3543]">•</span>
-                <Link
-                  href="/admin"
-                  className={`flex flex-col items-center gap-0.5 transition ${
-                    pathname.startsWith('/admin')
-                      ? 'text-[#F43F6E]'
-                      : 'text-[#A97B89] hover:text-[#FFE4EC]'
-                  }`}
-                >
-                  <span>ADMIN</span>
-                  {pathname.startsWith('/admin') && (
-                    <ChevronDown className="-mt-1 h-3 w-3 text-[#F43F6E]" />
-                  )}
-                </Link>
-              </>
-            )}
-          </div>
-        )}
       </header>
 
       {/* SLIDE-OUT VELVET MENU DRAWER */}
@@ -233,25 +177,29 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
             className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between border-r border-[#FF85A2]/18 bg-[#120409] p-6 shadow-2xl">
+          <aside className="relative z-10 flex h-full w-72 max-w-[84vw] flex-col justify-between overflow-y-auto border-r border-[#FF85A2]/18 bg-[#120409] p-5 shadow-2xl sm:w-80 sm:p-6">
             <div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <img
-                    src="/icons/icon-192.png"
+                    src="/images/center-rose.webp"
                     alt="My Rose"
-                    className="h-9 w-9 rounded-full object-cover ring-2 ring-[#F43F6E]/40"
+                    className="h-9 w-9 shrink-0 rounded-full bg-black object-cover ring-2 ring-[#F43F6E]/40"
                   />
-                  <div>
-                    <p className="text-sm font-semibold tracking-wide text-white">MY ROSE</p>
-                    <p className="text-[11px] text-[#A97B89]">Akwa Ibom • 18+ Private Club</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold tracking-wide text-white">
+                      MY ROSE
+                    </p>
+                    <p className="truncate text-[11px] text-[#A97B89]">
+                      Akwa Ibom • 18+ Private Club
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Close menu"
-                  className="rounded-full p-2 text-[#E2BEC8] transition hover:bg-white/10 hover:text-white active:scale-90"
+                  className="shrink-0 rounded-full p-2 text-[#E2BEC8] transition hover:bg-white/10 hover:text-white active:scale-90"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -269,10 +217,10 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                 </div>
               )}
 
-              <nav className="mt-6 space-y-1 text-sm">
+              <nav className="mt-5 space-y-1 text-sm">
                 {[
                   { href: '/', label: 'Center Rose Home' },
-                  ...(showBottomDock || isAdmin
+                  ...(showFloatingRoseMenu || isAdmin
                     ? [{ href: '/discover', label: 'Browse Approved Roses' }]
                     : []),
                   { href: '/membership/paywall', label: '24-Hour Daily Pass (₦3,000)' },
@@ -287,7 +235,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
-                    className={`block rounded-xl px-3.5 py-2.5 font-medium transition-all duration-150 hover:translate-x-1 ${
+                    className={`block rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition-all duration-150 hover:translate-x-1 ${
                       pathname === item.href
                         ? 'border border-[#FF85A2]/25 bg-[#C81444]/30 text-white'
                         : 'text-[#E2BEC8] hover:bg-white/5 hover:text-white'
@@ -299,14 +247,14 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
               </nav>
             </div>
 
-            <div className="border-t border-[#FF85A2]/14 pt-4">
+            <div className="mt-6 border-t border-[#FF85A2]/14 pt-4">
               {user ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
                   className="flex w-full items-center justify-center gap-2 rounded-full border border-[#FF85A2]/25 bg-[#290813] py-2.5 text-xs font-semibold text-[#FFE4EC] transition hover:bg-[#3F0C1D] active:scale-95"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
                   Sign Out
                 </button>
               ) : (
@@ -323,94 +271,143 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
         </div>
       )}
 
-      {/* FIXED BOTTOM MENU BAR — APPEARS ONLY AFTER CUSTOMER PAYS ₦3,000 */}
-      {showBottomDock && (
-        <nav
-          aria-label="Primary bottom navigation"
-          className="animate-dock-enter fixed inset-x-0 bottom-0 z-40 border-t border-[#FF7A9C]/16 bg-[#0B0306]/95 shadow-[0_-12px_40px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-        >
-          <div className="mx-auto grid h-[68px] max-w-xl grid-cols-5 items-center px-3 sm:px-6">
-            {/* Slot 1: Center Rose Home */}
-            <Link
-              href="/"
-              className="group flex flex-col items-center justify-center gap-1 text-[#A97B89] transition-all duration-200 hover:-translate-y-0.5 hover:text-[#FFE4EC] active:scale-90"
-            >
-              <div className="flex items-center gap-1.5">
-                <Radio className="h-4 w-4 text-[#F43F6E] transition-transform duration-200 group-hover:scale-110" />
-                <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-[#A97B89]">
-                  HOME
-                </span>
-              </div>
-              <span className="text-[11px] font-semibold tracking-tight">Rose</span>
-            </Link>
+      {/* EXPANDABLE FLOATING CORNER ROSE BUTTON — APPEARS ONLY AFTER ₦3,000 PASS IS PAID */}
+      {showFloatingRoseMenu && activeMembership && (
+        <>
+          {/* Soft Dim Backdrop when Expanded */}
+          {fabOpen && (
+            <div
+              aria-hidden="true"
+              onClick={() => setFabOpen(false)}
+              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[3px] transition-opacity duration-200"
+            />
+          )}
 
-            {/* Slot 2: Active 24h Pass */}
-            <Link
-              href="/account/memberships"
-              className={`group flex flex-col items-center justify-center gap-1 transition-all duration-200 hover:-translate-y-0.5 active:scale-90 ${
-                isPassActive || pathname.startsWith('/account/memberships')
-                  ? 'text-white'
-                  : 'text-[#A97B89] hover:text-[#FFE4EC]'
+          <nav
+            aria-label="Primary bottom navigation"
+            className={`fixed bottom-5 right-4 z-50 flex flex-col items-end gap-2.5 transition-all duration-300 sm:bottom-6 sm:right-6 ${
+              scrollingActive && !fabOpen ? 'scale-90 opacity-70' : 'scale-100 opacity-100'
+            }`}
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+          >
+            {/* Staggered Fan-Out Menu Pills */}
+            <div
+              className={`flex flex-col items-end gap-2 transition-all duration-250 ${
+                fabOpen
+                  ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
+                  : 'pointer-events-none translate-y-4 scale-95 opacity-0'
               }`}
             >
-              <Crown className="h-4 w-4 text-[#F43F6E] transition-transform duration-200 group-hover:scale-110" />
-              <span className="text-[11px] font-semibold tracking-tight">Pass On</span>
-            </Link>
+              {/* Sign Out Quick Pill */}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#16040A]/95 px-4 py-2 text-xs font-medium text-[#FFD4E0] shadow-xl backdrop-blur-xl transition hover:-translate-x-1 hover:border-white/35 hover:text-white active:scale-95"
+              >
+                <span>Sign Out</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-[#FDA4BA]">
+                  <LogOut className="h-3.5 w-3.5" />
+                </span>
+              </button>
 
-            {/* Slot 3 (CENTER): Raised 3D Glowing (( ROSE )) Discovery Orb */}
-            <div className="flex justify-center">
+              {/* Admin Console (if Admin) */}
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  onClick={() => setFabOpen(false)}
+                  className="inline-flex items-center gap-2.5 rounded-full border border-[#FF85A2]/25 bg-[#1D050D]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:-translate-x-1 hover:border-[#F43F6E] active:scale-95"
+                >
+                  <span>Admin Console</span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#C81444]/35 text-[#FDA4BA]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  </span>
+                </Link>
+              )}
+
+              {/* Account */}
+              <Link
+                href={accountHref}
+                onClick={() => setFabOpen(false)}
+                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold shadow-xl backdrop-blur-xl transition hover:-translate-x-1 active:scale-95 ${
+                  pathname === '/account'
+                    ? 'border-[#FDA4BA]/60 bg-[#C81444] text-white'
+                    : 'border-[#FF85A2]/25 bg-[#1D050D]/95 text-white hover:border-[#F43F6E]'
+                }`}
+              >
+                <span>My Account</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/12 text-[#FFE4EC]">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+
+              {/* 24h Pass & Countdown */}
+              <Link
+                href="/account/memberships"
+                onClick={() => setFabOpen(false)}
+                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold shadow-xl backdrop-blur-xl transition hover:-translate-x-1 active:scale-95 ${
+                  pathname.startsWith('/account/memberships')
+                    ? 'border-[#FDA4BA]/60 bg-[#C81444] text-white'
+                    : 'border-[#FF85A2]/25 bg-[#1D050D]/95 text-white hover:border-[#F43F6E]'
+                }`}
+              >
+                <div className="text-right leading-tight">
+                  <span className="block text-xs font-semibold text-white">24h Pass Active</span>
+                  <MembershipCountdown expiresAt={activeMembership.expiresAt} compact />
+                </div>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#C81444]/40 text-[#FDA4BA]">
+                  <Crown className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+
+              {/* Saved Roses ♥ */}
+              <Link
+                href="/discover?saved=1"
+                onClick={() => setFabOpen(false)}
+                className="inline-flex items-center gap-2.5 rounded-full border border-[#FF85A2]/25 bg-[#1D050D]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:-translate-x-1 hover:border-[#F43F6E] active:scale-95"
+              >
+                <span>Saved Roses</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E11D48]/35 text-[#FDA4BA]">
+                  <Heart className="h-3.5 w-3.5 fill-current" />
+                </span>
+              </Link>
+
+              {/* All Approved Roses */}
               <Link
                 href="/discover"
-                aria-label="View Approved Roses"
-                className="group relative -mt-8 flex h-[72px] w-[72px] items-center justify-center rounded-full ping-orb ring-[6px] ring-[#0B0306] transition-all duration-200 hover:-translate-y-1 hover:scale-105 hover:shadow-[0_14px_36px_rgba(225,29,72,0.78)] active:scale-95"
+                onClick={() => setFabOpen(false)}
+                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold shadow-xl backdrop-blur-xl transition hover:-translate-x-1 active:scale-95 ${
+                  pathname === '/discover'
+                    ? 'border-[#FDA4BA]/65 bg-gradient-to-r from-[#EC295B] to-[#B8113D] text-white'
+                    : 'border-[#FF85A2]/25 bg-[#1D050D]/95 text-white hover:border-[#F43F6E]'
+                }`}
               >
-                <span className="pointer-events-none absolute inset-1.5 rounded-full border border-white/25 transition-transform duration-300 group-hover:scale-105" />
-                <span className="flex items-center gap-1 text-[11px] font-semibold tracking-[0.12em] text-white">
-                  <span className="text-xs text-white/60 transition-transform duration-200 group-hover:-translate-x-0.5">
-                    ((
-                  </span>
-                  ROSE
-                  <span className="text-xs text-white/60 transition-transform duration-200 group-hover:translate-x-0.5">
-                    ))
-                  </span>
+                <span>All Roses</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white">
+                  <Sparkles className="h-3.5 w-3.5" />
                 </span>
               </Link>
             </div>
 
-            {/* Slot 4: Account / Profile */}
-            <Link
-              href={accountHref}
-              className={`group flex flex-col items-center justify-center gap-1 transition-all duration-200 hover:-translate-y-0.5 active:scale-90 ${
-                isAccountActive ? 'text-white' : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
+            {/* Corner Floating Rose Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setFabOpen((v) => !v)}
+              aria-expanded={fabOpen}
+              aria-label={fabOpen ? 'Close quick menu' : 'Open Rose menu'}
+              className="group relative flex h-14 w-14 items-center justify-center rounded-full border border-[#FFA3BC]/45 bg-gradient-to-b from-[#E11D48] via-[#9E0E35] to-[#3B0615] shadow-[0_12px_32px_rgba(225,29,72,0.62)] ring-4 ring-[#0D0407]/85 transition-all duration-300 hover:scale-108 hover:shadow-[0_14px_38px_rgba(244,63,110,0.82)] active:scale-92"
             >
-              <User
-                className={`h-4 w-4 transition-transform duration-200 group-hover:scale-110 ${
-                  isAccountActive ? 'text-[#F43F6E]' : 'text-[#A97B89]'
-                }`}
-              />
-              <span className="text-[11px] font-semibold tracking-tight">Profile</span>
-            </Link>
-
-            {/* Slot 5: Admin (if admin) OR Active Status / Safety */}
-            <Link
-              href={isAdmin ? '/admin' : '/safety'}
-              className={`group flex flex-col items-center justify-center gap-1 transition-all duration-200 hover:-translate-y-0.5 active:scale-90 ${
-                isRightEndActive ? 'text-white' : 'text-[#A97B89] hover:text-[#FFE4EC]'
-              }`}
-            >
-              {isAdmin ? (
-                <ShieldCheck className="h-4 w-4 text-[#F43F6E] transition-transform duration-200 group-hover:scale-110" />
+              {fabOpen ? (
+                <X className="h-6 w-6 text-white transition-transform duration-200 rotate-0" />
               ) : (
-                <Wifi className="h-4 w-4 text-[#F43F6E] transition-transform duration-200 group-hover:scale-110" />
+                <img
+                  src="/images/center-rose.webp"
+                  alt=""
+                  className="h-10 w-10 rounded-full object-cover mix-blend-lighten transition-transform duration-300 group-hover:scale-110"
+                />
               )}
-              <span className="text-[11px] font-semibold tracking-tight">
-                {isAdmin ? 'Admin' : 'Active'}
-              </span>
-            </Link>
-          </div>
-        </nav>
+            </button>
+          </nav>
+        </>
       )}
     </>
   );

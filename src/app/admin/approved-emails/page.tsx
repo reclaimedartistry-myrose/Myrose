@@ -75,7 +75,7 @@ export default function ApprovedEmailManagementPage() {
       <AdminNav />
 
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
           Approved Female Member Emails
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -85,7 +85,7 @@ export default function ApprovedEmailManagementPage() {
 
         {/* Add Pre-Approved Email Form */}
         <form onSubmit={handleAddEmail} className="card-rose mt-6 p-6">
-          <h2 className="font-serif text-xl font-bold text-charcoal">
+          <h2 className="text-xl font-bold text-charcoal">
             Authorise a New Candidate Email
           </h2>
 
@@ -136,7 +136,7 @@ export default function ApprovedEmailManagementPage() {
         {/* Approved Emails Ledger */}
         <div className="card-rose mt-8 overflow-hidden">
           <div className="border-b border-white/14 px-6 py-4">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Authorised Email Directory ({emails.length})
             </h2>
           </div>
@@ -155,7 +155,7 @@ export default function ApprovedEmailManagementPage() {
                     <th className="px-6 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EFE4E6]">
+                <tbody className="divide-y divide-white/10">
                   {emails.map((item) => (
                     <tr key={item.id}>
                       <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{item.email}</td>

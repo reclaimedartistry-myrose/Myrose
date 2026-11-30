@@ -29,7 +29,7 @@ export default async function MembershipHistoryPage() {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
             Membership &amp; Payment History
           </h1>
           <p className="mt-1 text-sm text-charcoal-secondary">
@@ -65,7 +65,7 @@ export default async function MembershipHistoryPage() {
       {/* Memberships List */}
       <div className="card-rose mt-8 overflow-hidden">
         <div className="border-b border-white/14 px-6 py-4">
-          <h2 className="font-serif text-xl font-bold text-charcoal">Daily Access Passes</h2>
+          <h2 className="text-xl font-bold text-charcoal">Daily Access Passes</h2>
         </div>
         {memberships.length === 0 ? (
           <p className="p-6 text-sm text-charcoal-secondary">
@@ -82,7 +82,7 @@ export default async function MembershipHistoryPage() {
                   <th className="px-6 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE4E6]">
+              <tbody className="divide-y divide-white/10">
                 {memberships.map((m) => {
                   const isLive =
                     String(m.status) === 'active' &&
@@ -122,7 +122,7 @@ export default async function MembershipHistoryPage() {
       <div className="card-rose mt-8 overflow-hidden">
         <div className="flex items-center gap-2 border-b border-white/14 px-6 py-4">
           <CreditCard className="h-4 w-4 text-burgundy-700" />
-          <h2 className="font-serif text-xl font-bold text-charcoal">Paystack Transactions</h2>
+          <h2 className="text-xl font-bold text-charcoal">Paystack Transactions</h2>
         </div>
         {payments.length === 0 ? (
           <p className="p-6 text-sm text-charcoal-secondary">No payment transactions recorded yet.</p>
@@ -138,7 +138,7 @@ export default async function MembershipHistoryPage() {
                   <th className="px-6 py-3">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE4E6]">
+              <tbody className="divide-y divide-white/10">
                 {payments.map((p) => (
                   <tr key={p.id}>
                     <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{p.reference}</td>

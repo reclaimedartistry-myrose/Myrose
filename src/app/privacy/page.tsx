@@ -10,12 +10,12 @@ export default function PrivacyPolicyPage() {
           Nigeria Data Protection Act (NDPA) Aligned
         </div>
 
-        <h1 className="mt-4 font-serif text-4xl font-bold text-charcoal">Privacy Policy</h1>
+        <h1 className="mt-4 text-2xl sm:text-4xl font-bold text-charcoal">Privacy Policy</h1>
         <p className="mt-2 text-xs text-charcoal-muted">Last updated: November 2026</p>
 
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-charcoal-secondary">
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               1. Commitment to Member &amp; Customer Privacy
             </h2>
             <p className="mt-2">
@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               2. Strict Separation of Public vs. Private Member Records
             </h2>
             <p className="mt-2">
@@ -49,7 +49,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               3. Permission-Based Location Lookup
             </h2>
             <p className="mt-2">
@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               4. Payment Processing &amp; Security
             </h2>
             <p className="mt-2">
@@ -72,7 +72,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               5. Your Data Rights &amp; Consent Withdrawal
             </h2>
             <p className="mt-2">

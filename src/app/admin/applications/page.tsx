@@ -146,7 +146,7 @@ function AdminApplicationsContent() {
       <AdminNav />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
           Member Application Management
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -175,7 +175,7 @@ function AdminApplicationsContent() {
         {/* Status 1: Awaiting Registration View */}
         {statusFilter === 'awaiting_registration' ? (
           <div className="card-rose mt-6 p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Pre-Approved Emails Awaiting Account Creation ({awaitingList.length})
             </h2>
             {awaitingList.length === 0 ? (
@@ -183,7 +183,7 @@ function AdminApplicationsContent() {
                 No unused pre-approved emails right now.
               </p>
             ) : (
-              <ul className="mt-4 divide-y divide-[#EFE4E6] text-sm">
+              <ul className="mt-4 divide-y divide-white/10 text-sm">
                 {awaitingList.map((item) => (
                   <li key={item.id} className="flex items-center justify-between py-3">
                     <div>
@@ -222,7 +222,7 @@ function AdminApplicationsContent() {
                       <th className="px-5 py-3 text-right">Review</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFE4E6]">
+                  <tbody className="divide-y divide-white/10">
                     {applications.map((app) => (
                       <tr key={app.application_id}>
                         <td className="px-5 py-4">
@@ -289,7 +289,7 @@ function AdminApplicationsContent() {
                   Confidential Application Review • Status:{' '}
                   {String(inspected.application.status).toUpperCase()}
                 </span>
-                <h2 className="mt-1 font-serif text-3xl font-bold text-charcoal">
+                <h2 className="mt-1 text-3xl font-bold text-charcoal">
                   {String(inspected.profile?.nickname || 'Applicant')} ({String(inspected.application.email)})
                 </h2>
               </div>
@@ -311,7 +311,7 @@ function AdminApplicationsContent() {
             <div className="mt-6 grid gap-6 md:grid-cols-2">
               {/* Public Profile Info */}
               <div className="rounded-2xl border border-white/14 bg-warmwhite p-5 text-xs">
-                <h3 className="font-serif text-lg font-bold text-charcoal">
+                <h3 className="text-lg font-bold text-charcoal">
                   Section A &amp; C: Public Profile Data
                 </h3>
                 <dl className="mt-3 space-y-2">
@@ -350,7 +350,7 @@ function AdminApplicationsContent() {
               {/* Strictly Restricted Private Residential Info */}
               <div className="rounded-2xl border border-burgundy-200 bg-burgundy-50/40 p-5 text-xs">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-lg font-bold text-burgundy-900">
+                  <h3 className="text-lg font-bold text-burgundy-900">
                     Section B: Private Residential &amp; Identity
                   </h3>
                   <Lock className="h-4 w-4 text-burgundy-700" />
@@ -425,7 +425,7 @@ function AdminApplicationsContent() {
 
             {/* Uploaded Photographs Moderation */}
             <div className="mt-6">
-              <h3 className="font-serif text-lg font-bold text-charcoal">
+              <h3 className="text-lg font-bold text-charcoal">
                 Uploaded Photographs ({inspected.photos.length})
               </h3>
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">

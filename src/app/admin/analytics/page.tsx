@@ -87,7 +87,7 @@ export default function AdminAnalyticsPage() {
       <AdminNav />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
           Platform Analytics &amp; Audit Trail
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -100,7 +100,7 @@ export default function AdminAnalyticsPage() {
           {metricCards.map((item) => (
             <div key={item.label} className="card-rose p-4 sm:p-5">
               <span className="text-xs font-medium text-charcoal-secondary">{item.label}</span>
-              <p className="mt-1.5 font-serif text-3xl font-bold tabular-nums text-charcoal">
+              <p className="mt-1.5 text-3xl font-bold tabular-nums text-charcoal">
                 {item.value}
               </p>
             </div>
@@ -110,7 +110,7 @@ export default function AdminAnalyticsPage() {
         {/* Charts: Revenue Trends & Membership Purchases */}
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               14-Day Revenue Trend (₦ NGN)
             </h2>
             <p className="text-xs text-charcoal-secondary">
@@ -143,7 +143,7 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               14-Day Daily Membership Purchases
             </h2>
             <p className="text-xs text-charcoal-secondary">
@@ -179,8 +179,8 @@ export default function AdminAnalyticsPage() {
         {/* Recent Registrations & Recent Payments */}
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">Recent Registrations</h2>
-            <ul className="mt-4 divide-y divide-[#EFE4E6] text-xs">
+            <h2 className="text-xl font-bold text-charcoal">Recent Registrations</h2>
+            <ul className="mt-4 divide-y divide-white/10 text-xs">
               {data.recentRegistrations.map((u) => (
                 <li key={String(u.id)} className="flex items-center justify-between py-3">
                   <div>
@@ -198,8 +198,8 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">Recent Payments</h2>
-            <ul className="mt-4 divide-y divide-[#EFE4E6] text-xs">
+            <h2 className="text-xl font-bold text-charcoal">Recent Payments</h2>
+            <ul className="mt-4 divide-y divide-white/10 text-xs">
               {data.recentPayments.map((p) => (
                 <li key={String(p.id)} className="flex items-center justify-between py-3">
                   <div>
@@ -226,10 +226,10 @@ export default function AdminAnalyticsPage() {
         {/* Audit Logs & Notification Outbox */}
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Administrative Audit Logs
             </h2>
-            <ul className="mt-4 max-h-80 divide-y divide-[#EFE4E6] overflow-y-auto text-xs">
+            <ul className="mt-4 max-h-80 divide-y divide-white/10 overflow-y-auto text-xs">
               {data.auditLogs.map((log) => (
                 <li key={String(log.id)} className="py-2.5">
                   <div className="flex justify-between">
@@ -248,10 +248,10 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <div className="card-rose p-6">
-            <h2 className="font-serif text-xl font-bold text-charcoal">
+            <h2 className="text-xl font-bold text-charcoal">
               Automated Email Notification Log
             </h2>
-            <ul className="mt-4 max-h-80 divide-y divide-[#EFE4E6] overflow-y-auto text-xs">
+            <ul className="mt-4 max-h-80 divide-y divide-white/10 overflow-y-auto text-xs">
               {data.recentNotifications.map((n) => (
                 <li key={String(n.id)} className="py-2.5">
                   <div className="flex justify-between gap-2">

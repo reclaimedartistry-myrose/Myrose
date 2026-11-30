@@ -7,14 +7,14 @@ export default function TermsAndConditionsPage() {
         <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
           Platform Agreement • Strictly 18+
         </span>
-        <h1 className="mt-2 font-serif text-4xl font-bold text-charcoal">
+        <h1 className="mt-2 text-2xl sm:text-4xl font-bold text-charcoal">
           Terms and Conditions
         </h1>
         <p className="mt-2 text-xs text-charcoal-muted">Effective Date: November 2026</p>
 
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-charcoal-secondary">
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               1. Adult Eligibility (18+ Only)
             </h2>
             <p className="mt-2">
@@ -25,7 +25,7 @@ export default function TermsAndConditionsPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               2. Nature of Platform &amp; Respectful Companionship
             </h2>
             <p className="mt-2">
@@ -38,7 +38,7 @@ export default function TermsAndConditionsPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               3. Daily Membership Access Rules
             </h2>
             <ul className="mt-2 list-disc space-y-1.5 pl-5">
@@ -58,7 +58,7 @@ export default function TermsAndConditionsPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               4. Pre-Approved Female Member Curation
             </h2>
             <p className="mt-2">
@@ -70,7 +70,7 @@ export default function TermsAndConditionsPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               5. Privacy &amp; Anti-Scraping Rules
             </h2>
             <p className="mt-2">

@@ -116,7 +116,7 @@ function VerifyEmailContent() {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-50 text-burgundy-700">
           <MailCheck className="h-7 w-7" />
         </div>
-        <h1 className="mt-4 font-serif text-3xl font-bold text-charcoal">Verify Your Email</h1>
+        <h1 className="mt-4 text-3xl font-bold text-charcoal">Verify Your Email</h1>
         <p className="mt-2 text-sm text-charcoal-secondary">
           Enter the 6-digit verification code sent to{' '}
           <strong className="text-charcoal">{email || 'your email'}</strong>.

@@ -118,7 +118,7 @@ export default function AdminProfileManagementPage() {
       <AdminNav />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
           Profile &amp; Moderation Management
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -152,7 +152,7 @@ export default function AdminProfileManagementPage() {
                   </span>
                 </div>
                 <div className="p-5">
-                  <h2 className="font-serif text-2xl font-bold text-charcoal">
+                  <h2 className="text-2xl font-bold text-charcoal">
                     {p.nickname}, {p.age}
                   </h2>
                   <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-burgundy-700">
@@ -208,7 +208,7 @@ export default function AdminProfileManagementPage() {
         <div className="card-rose mt-10 p-6">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-burgundy-700" />
-            <h2 className="font-serif text-2xl font-bold text-charcoal">
+            <h2 className="text-2xl font-bold text-charcoal">
               Customer Reports &amp; Moderation Queue ({reports.length})
             </h2>
           </div>
@@ -218,7 +218,7 @@ export default function AdminProfileManagementPage() {
               No moderation reports have been filed.
             </p>
           ) : (
-            <div className="mt-4 divide-y divide-[#EFE4E6]">
+            <div className="mt-4 divide-y divide-white/10">
               {reports.map((r) => (
                 <div
                   key={r.id}
@@ -276,7 +276,7 @@ export default function AdminProfileManagementPage() {
         >
           <div className="w-full max-w-md rounded-3xl bg-[#22060F]/85 p-6 shadow-rose-lg">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-2xl font-bold text-charcoal">
+              <h3 className="text-2xl font-bold text-charcoal">
                 Edit {editing.nickname}&apos;s Public Profile
               </h3>
               <button type="button" onClick={() => setEditing(null)}>

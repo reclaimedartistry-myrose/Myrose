@@ -113,34 +113,34 @@ export default function CustomerAccountPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Account &amp; Membership
           </span>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          <h1 className="mt-1 truncate text-2xl font-bold text-charcoal sm:text-3xl">
             Hello, {user?.fullName}
           </h1>
         </div>
 
-        <Link href="/account/memberships" className="btn-outline-rose">
-          <History className="h-4 w-4" />
-          Membership &amp; Payment History
+        <Link href="/account/memberships" className="btn-outline-rose self-start sm:self-auto">
+          <History className="h-4 w-4 shrink-0" />
+          <span>Payment History</span>
         </Link>
       </div>
 
       {/* Membership Banner */}
-      <div className="mt-6 rounded-3xl border border-burgundy-200 bg-[#22060F]/85 p-6 shadow-rose sm:p-7">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+      <div className="mt-5 rounded-3xl border border-burgundy-200 bg-[#22060F]/85 p-5 shadow-rose sm:mt-6 sm:p-7">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-burgundy-700">
-              <Crown className="h-4 w-4" />
+              <Crown className="h-4 w-4 shrink-0" />
               Daily Discovery Membership
             </div>
             {activeMembership ? (
               <>
-                <h2 className="mt-1 font-serif text-2xl font-bold text-charcoal">
+                <h2 className="mt-1 text-xl font-bold text-charcoal sm:text-2xl">
                   24-Hour Discovery Pass Active
                 </h2>
                 <p className="mt-1 text-xs text-charcoal-secondary">
@@ -149,7 +149,7 @@ export default function CustomerAccountPage() {
               </>
             ) : (
               <>
-                <h2 className="mt-1 font-serif text-2xl font-bold text-charcoal">
+                <h2 className="mt-1 text-xl font-bold text-charcoal sm:text-2xl">
                   No Active Daily Pass
                 </h2>
                 <p className="mt-1 text-xs text-charcoal-secondary">
@@ -159,13 +159,13 @@ export default function CustomerAccountPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {activeMembership && <MembershipCountdown expiresAt={activeMembership.expiresAt} />}
             <Link
               href={activeMembership ? '/discover' : '/membership/paywall'}
               className="btn-burgundy"
             >
-              {activeMembership ? 'Browse Profiles' : 'Purchase 24h Pass'}
+              {activeMembership ? 'Browse Roses' : 'Unlock 24h Pass'}
             </Link>
             {activeMembership && (
               <Link href="/membership/paywall" className="btn-outline-rose">
@@ -177,42 +177,45 @@ export default function CustomerAccountPage() {
       </div>
 
       {/* Verification Status Badges */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="card-rose flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
+      <div className="mt-5 grid gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+        <div className="card-rose flex items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
             <CheckCircle2
-              className={`h-5 w-5 ${user?.emailVerified ? 'text-emerald-300' : 'text-amber-600'}`}
+              className={`h-5 w-5 shrink-0 ${user?.emailVerified ? 'text-emerald-300' : 'text-amber-500'}`}
             />
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-charcoal">Email Verification</p>
-              <p className="text-xs text-charcoal-secondary">{user?.email}</p>
+              <p className="truncate text-xs text-charcoal-secondary">{user?.email}</p>
             </div>
           </div>
           {user?.emailVerified ? (
-            <span className="rounded-full bg-emerald-950/55 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-950/55 px-3 py-1 text-xs font-semibold text-emerald-300">
               Verified
             </span>
           ) : (
-            <Link href="/verify-email" className="text-xs font-semibold text-burgundy-700 underline">
+            <Link
+              href="/verify-email"
+              className="shrink-0 whitespace-nowrap text-xs font-semibold text-burgundy-700 underline"
+            >
               Verify Now
             </Link>
           )}
         </div>
 
-        <div className="card-rose flex items-center justify-between p-4">
-          <div className="flex items-center gap-3">
+        <div className="card-rose flex items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
             <CheckCircle2
-              className={`h-5 w-5 ${user?.ageVerified ? 'text-emerald-300' : 'text-amber-600'}`}
+              className={`h-5 w-5 shrink-0 ${user?.ageVerified ? 'text-emerald-300' : 'text-amber-500'}`}
             />
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-charcoal">18+ Adult Verification</p>
-              <p className="text-xs text-charcoal-secondary">
+              <p className="truncate text-xs text-charcoal-secondary">
                 {user?.dateOfBirth ? `DOB: ${user.dateOfBirth}` : 'Required before browsing'}
               </p>
             </div>
           </div>
           <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
               user?.ageVerified
                 ? 'bg-emerald-950/55 text-emerald-300'
                 : 'bg-amber-950/55 text-amber-300'
@@ -341,7 +344,7 @@ export default function CustomerAccountPage() {
             You have not blocked any profiles. Blocked profiles are hidden from your discovery feed.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-[#EFE4E6]">
+          <ul className="mt-4 divide-y divide-white/10">
             {blocks.map((b) => (
               <li key={b.id} className="flex items-center justify-between py-3 text-sm">
                 <div>

@@ -48,7 +48,7 @@ export default function SafetyCentrePage() {
           <ShieldCheck className="h-4 w-4" />
           Trust, Dignity &amp; Moderation
         </span>
-        <h1 className="mt-3 font-serif text-4xl font-bold text-charcoal sm:text-5xl">
+        <h1 className="mt-3 text-4xl font-bold text-charcoal sm:text-5xl">
           Report &amp; Safety Centre
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-charcoal-secondary sm:text-base">
@@ -61,7 +61,7 @@ export default function SafetyCentrePage() {
       <div className="mt-10 grid gap-5 md:grid-cols-3">
         <div className="card-rose p-6">
           <UserCheck className="h-6 w-6 text-burgundy-700" />
-          <h2 className="mt-3 font-serif text-xl font-bold text-charcoal">
+          <h2 className="mt-3 text-xl font-bold text-charcoal">
             First-Meeting Safety in Akwa Ibom
           </h2>
           <p className="mt-2 text-xs leading-relaxed text-charcoal-secondary">
@@ -73,7 +73,7 @@ export default function SafetyCentrePage() {
 
         <div className="card-rose p-6">
           <Lock className="h-6 w-6 text-burgundy-700" />
-          <h2 className="mt-3 font-serif text-xl font-bold text-charcoal">
+          <h2 className="mt-3 text-xl font-bold text-charcoal">
             Protect Private Details
           </h2>
           <p className="mt-2 text-xs leading-relaxed text-charcoal-secondary">
@@ -84,7 +84,7 @@ export default function SafetyCentrePage() {
 
         <div className="card-rose p-6">
           <Flag className="h-6 w-6 text-burgundy-700" />
-          <h2 className="mt-3 font-serif text-xl font-bold text-charcoal">
+          <h2 className="mt-3 text-xl font-bold text-charcoal">
             Prompt Moderation Action
           </h2>
           <p className="mt-2 text-xs leading-relaxed text-charcoal-secondary">
@@ -96,7 +96,7 @@ export default function SafetyCentrePage() {
 
       {/* Confidential Report Form */}
       <form onSubmit={handleSubmit} className="card-rose mx-auto mt-10 max-w-2xl p-6 sm:p-8">
-        <h2 className="font-serif text-2xl font-bold text-charcoal">
+        <h2 className="text-2xl font-bold text-charcoal">
           File a Confidential Safety or Moderation Report
         </h2>
 
