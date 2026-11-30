@@ -14,6 +14,8 @@ export type NotificationEventType =
   | 'profile_suspended'
   | 'profile_reactivated'
   | 'payment_confirmed'
+  | 'rose_booked'
+  | 'rose_booked_paid'
   | 'support_inquiry';
 
 export function isResendConfigured(): boolean {

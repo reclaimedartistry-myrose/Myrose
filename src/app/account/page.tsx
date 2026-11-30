@@ -124,10 +124,15 @@ export default function CustomerAccountPage() {
           </h1>
         </div>
 
-        <Link href="/account/memberships" className="btn-outline-rose self-start sm:self-auto">
-          <History className="h-4 w-4 shrink-0" />
-          <span>Payment History</span>
-        </Link>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <Link href="/account/bookings" className="btn-burgundy text-xs">
+            <span>My Rose Bookings</span>
+          </Link>
+          <Link href="/account/memberships" className="btn-outline-rose text-xs">
+            <History className="h-4 w-4 shrink-0" />
+            <span>Payment History</span>
+          </Link>
+        </div>
       </div>
 
       {/* Membership Banner */}

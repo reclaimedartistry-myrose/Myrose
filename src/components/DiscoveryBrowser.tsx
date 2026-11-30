@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
+import { BookRoseModal } from '@/components/BookRoseModal';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
 
 interface DiscoveryBrowserProps {
@@ -28,6 +29,7 @@ interface DiscoveryBrowserProps {
   initialSavedOnly?: boolean;
   activeMembership: ActiveMembershipInfo | null;
   isAdminPreview: boolean;
+  viewerEmail?: string;
 }
 
 export function DiscoveryBrowser({
@@ -37,8 +39,10 @@ export function DiscoveryBrowser({
   initialSavedOnly = false,
   activeMembership,
   isAdminPreview,
+  viewerEmail = '',
 }: DiscoveryBrowserProps) {
   const router = useRouter();
+  const [bookingProfile, setBookingProfile] = useState<PublicMemberProfile | null>(null);
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState(initialLocationFilter || 'all');
   const [savedOnly, setSavedOnly] = useState(initialSavedOnly);
@@ -455,9 +459,14 @@ export function DiscoveryBrowser({
                   <h2 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">
                     {spotlightProfile.nickname}, {spotlightProfile.age}
                   </h2>
-                  <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
-                    {spotlightProfile.generalLocation} • VERIFIED
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
+                      {spotlightProfile.generalLocation} • VERIFIED
+                    </span>
+                    <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                      ₦{spotlightProfile.priceTagNgn.toLocaleString()}
+                    </span>
+                  </div>
                   <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
                     {spotlightProfile.shortBio}
                   </p>
@@ -480,12 +489,19 @@ export function DiscoveryBrowser({
                     ))}
                   </div>
 
-                  <div className="mt-4">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setBookingProfile(spotlightProfile)}
+                      className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                    >
+                      Book • ₦{spotlightProfile.priceTagNgn.toLocaleString()}
+                    </button>
                     <Link
                       href={`/profiles/${spotlightProfile.id}`}
-                      className="btn-burgundy px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.1em]"
+                      className="btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
                     >
-                      VIEW PROFILE
+                      Profile
                     </Link>
                   </div>
 
@@ -586,36 +602,35 @@ export function DiscoveryBrowser({
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-white">
                             {p.nickname}, {p.age}
+                            {isSaved ? ' ♥' : ''}
                           </p>
-                          <p className="truncate text-[11px] text-[#FFD4E0]/80">
-                            {p.generalLocation}
+                          <p className="truncate text-[11px] text-[#FFD4E0]/85">
+                            <span className="font-semibold text-white">
+                              ₦{p.priceTagNgn.toLocaleString()}
+                            </span>{' '}
+                            • {p.generalLocation}
                           </p>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
-                            aria-label={`Save ${p.nickname}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              toggleRemember(p.id);
+                              setBookingProfile(p);
                             }}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition hover:scale-110 active:scale-90 ${
-                              isSaved
-                                ? 'border-[#FDA4BA]/60 bg-[#E11D48] text-white'
-                                : 'border-white/20 bg-black/20 text-[#FFD4E0]/75 hover:border-white/45 hover:text-white'
-                            } ${poppedHeartId === p.id ? 'animate-heart-pop' : ''}`}
+                            className="inline-flex items-center whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] active:scale-95"
                           >
-                            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                            Book
                           </button>
 
                           <Link
                             href={`/profiles/${p.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-all duration-200 hover:border-white/55 hover:bg-[#E11D48] active:scale-95"
+                            aria-label={`View ${p.nickname} profile`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white transition-all duration-200 hover:border-white/55 hover:bg-black/45 active:scale-95"
                           >
-                            <span>View</span>
-                            <ArrowUpRight className="h-3 w-3 shrink-0" />
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                           </Link>
                         </div>
                       </div>
@@ -633,14 +648,13 @@ export function DiscoveryBrowser({
             {filteredProfiles.map((p, idx) => {
               const isSaved = rememberedIds.includes(p.id);
               return (
-                <Link
+                <div
                   key={p.id}
-                  href={`/profiles/${p.id}`}
                   data-reveal="up"
                   style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
-                  className="velvet-row group flex items-center justify-between gap-3 rounded-2xl px-3.5 py-3 sm:px-4"
+                  className="velvet-row group flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3 sm:px-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <Link href={`/profiles/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA]">
                       <img
                         src={p.primaryPhotoUrl}
@@ -652,21 +666,42 @@ export function DiscoveryBrowser({
                       <p className="truncate text-sm font-semibold text-white">
                         {p.nickname}, {p.age} {isSaved ? '♥' : ''}
                       </p>
-                      <p className="truncate text-[11px] text-[#FFD4E0]/80">
-                        {p.generalLocation} • {p.interests[0] || 'Verified'}
+                      <p className="truncate text-[11px] text-[#FFD4E0]/85">
+                        <strong className="text-white">₦{p.priceTagNgn.toLocaleString()}</strong> •{' '}
+                        {p.generalLocation}
                       </p>
                     </div>
-                  </div>
+                  </Link>
 
-                  <span className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-white/55 group-hover:bg-[#E11D48] group-hover:text-white">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </span>
-                </Link>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBookingProfile(p)}
+                      className="rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E]"
+                    >
+                      Book
+                    </button>
+                    <Link
+                      href={`/profiles/${p.id}`}
+                      aria-label={`Open ${p.nickname}`}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:border-white/55 hover:bg-black/40 hover:text-white"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </div>
               );
             })}
           </div>
         )}
       </div>
+
+      {/* Customer Rose Booking Modal */}
+      <BookRoseModal
+        profile={bookingProfile}
+        defaultEmail={viewerEmail}
+        onClose={() => setBookingProfile(null)}
+      />
     </section>
   );
 }

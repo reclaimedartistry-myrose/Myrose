@@ -34,14 +34,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
 
-  // Issue HMAC-signed server settlement proof cookie so /api/payments/verify works seamlessly across serverless instances
   const cookieStore = await cookies();
   cookieStore.set(
     SETTLEMENT_COOKIE_NAME,
     signPayload({
       settledRef: body.reference,
       uid: ctx.user.id,
-      amtKobo: result.amountKobo || 500000,
+      amtKobo: result.amountKobo || 300000,
+      kind: result.kind || 'membership',
       channel,
       exp: Date.now() + 30 * 60_000,
     }),
@@ -53,6 +53,17 @@ export async function POST(req: NextRequest) {
       maxAge: 30 * 60,
     }
   );
+
+  if (result.kind === 'booking') {
+    return NextResponse.json({
+      ok: true,
+      redirectUrl: `/bookings/confirmation?reference=${encodeURIComponent(
+        body.reference
+      )}&code=${encodeURIComponent(result.bookingCode || '')}&token=${encodeURIComponent(
+        body.token
+      )}`,
+    });
+  }
 
   return NextResponse.json({
     ok: true,

@@ -8,12 +8,14 @@ import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type {
   ActiveMembershipInfo,
   ApprovedEmailRecord,
+  BookingPaymentOption,
   LocationItem,
   PaymentRecord,
   PlatformSettings,
   PrivateMemberDetails,
   PublicMemberProfile,
   PublicPhoto,
+  RoseBookingRecord,
   SessionUser,
   UserRole,
 } from '@/lib/types';
@@ -217,6 +219,7 @@ function initializeSchema(db: DatabaseSync) {
       general_location TEXT NOT NULL,
       state TEXT NOT NULL DEFAULT 'Akwa Ibom',
       lga TEXT NOT NULL DEFAULT 'Uyo',
+      price_tag_ngn INTEGER NOT NULL DEFAULT 50000,
       short_bio TEXT NOT NULL DEFAULT '',
       about_me TEXT NOT NULL DEFAULT '',
       interests_json TEXT NOT NULL DEFAULT '[]',
@@ -387,7 +390,43 @@ function initializeSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL,
       UNIQUE (blocker_user_id, blocked_profile_id)
     );
+
+    CREATE TABLE IF NOT EXISTS rose_bookings (
+      id TEXT PRIMARY KEY,
+      booking_code TEXT NOT NULL UNIQUE,
+      customer_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      profile_id TEXT NOT NULL REFERENCES member_profiles(id) ON DELETE CASCADE,
+      member_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rose_nickname TEXT NOT NULL,
+      meeting_city TEXT NOT NULL,
+      meeting_location_details TEXT NOT NULL,
+      preferred_date_time TEXT,
+      special_notes TEXT,
+      payment_option TEXT NOT NULL CHECK (payment_option IN ('pay_now', 'pay_on_arrival', 'pay_before_departure')),
+      base_price_ngn INTEGER NOT NULL,
+      surcharge_percent INTEGER NOT NULL DEFAULT 0,
+      surcharge_ngn INTEGER NOT NULL DEFAULT 0,
+      total_amount_ngn INTEGER NOT NULL,
+      company_commission_ngn INTEGER NOT NULL,
+      rose_earnings_ngn INTEGER NOT NULL,
+      payment_reference TEXT UNIQUE,
+      payment_status TEXT NOT NULL DEFAULT 'pending_paystack'
+        CHECK (payment_status IN ('pending_paystack', 'paid_online', 'due_on_arrival', 'due_before_departure', 'settled', 'cancelled')),
+      booking_status TEXT NOT NULL DEFAULT 'confirmed'
+        CHECK (booking_status IN ('awaiting_payment', 'confirmed', 'completed', 'cancelled')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  // Safe forward migration if member_profiles existed before price_tag_ngn was added
+  const cols = db.prepare(`PRAGMA table_info(member_profiles)`).all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === 'price_tag_ngn')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN price_tag_ngn INTEGER NOT NULL DEFAULT 50000;`);
+  }
 }
 
 function seedDatabaseIfNeeded(db: DatabaseSync) {
@@ -486,6 +525,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Meaningful Companionship',
       languages: ['English', 'Ibibio'],
       photos: ['/images/profiles/imaobong-1.jpg', '/images/profiles/imaobong-2.jpg'],
+      priceTagNgn: 60000,
       approvedDaysAgo: 1,
     },
     {
@@ -513,6 +553,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Serious Relationship & Cultured Social Discovery',
       languages: ['English', 'Ibibio', 'French'],
       photos: ['/images/profiles/emem-1.jpg', '/images/profiles/emem-2.jpg'],
+      priceTagNgn: 50000,
       approvedDaysAgo: 2,
     },
     {
@@ -540,6 +581,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Weekend Companionship',
       languages: ['English', 'Ibibio', 'Pidgin'],
       photos: ['/images/profiles/idara-1.jpg'],
+      priceTagNgn: 45000,
       approvedDaysAgo: 3,
     },
     {
@@ -567,6 +609,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Intentional Dating & Long-Term Partnership',
       languages: ['English', 'Annang', 'Ibibio'],
       photos: ['/images/profiles/nsikak-1.jpg'],
+      priceTagNgn: 55000,
       approvedDaysAgo: 4,
     },
     {
@@ -594,6 +637,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Social Discovery & Romantic Companionship',
       languages: ['English', 'Oron', 'Efik'],
       photos: ['/images/profiles/mfoniso-1.jpg'],
+      priceTagNgn: 75000,
       approvedDaysAgo: 5,
     },
     {
@@ -621,6 +665,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Genuine Companionship',
       languages: ['English', 'Annang', 'Ibibio'],
       photos: ['/images/profiles/edidiong-1.jpg'],
+      priceTagNgn: 65000,
       approvedDaysAgo: 6,
     },
   ];
@@ -655,11 +700,11 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
 
     db.prepare(
       `INSERT INTO member_profiles (
-         id, user_id, nickname, age, general_location, state, lga,
+         id, user_id, nickname, age, general_location, state, lga, price_tag_ngn,
          short_bio, about_me, interests_json, hobbies_json, personality,
          connection_preference, languages_json, primary_photo_url,
          is_verified, status, approved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
     ).run(
       profileId,
       userId,
@@ -668,6 +713,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       m.town,
       m.state,
       m.lga,
+      m.priceTagNgn,
       m.shortBio,
       m.aboutMe,
       JSON.stringify(m.interests),
@@ -1106,7 +1152,7 @@ export function listApprovedPublicProfiles(options?: {
   const sql = `
     SELECT
       mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-      mp.state, mp.lga, mp.short_bio, mp.about_me, mp.interests_json,
+      mp.state, mp.lga, mp.price_tag_ngn, mp.short_bio, mp.about_me, mp.interests_json,
       mp.hobbies_json, mp.personality, mp.connection_preference,
       mp.languages_json, mp.primary_photo_url, mp.is_verified,
       mp.status, mp.approved_at
@@ -1142,6 +1188,7 @@ export function listApprovedPublicProfiles(options?: {
       generalLocation: String(row.general_location),
       state: String(row.state),
       lga: String(row.lga),
+      priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
       shortBio: String(row.short_bio),
       aboutMe: String(row.about_me),
       interests: safeJsonArray(row.interests_json),
@@ -1167,7 +1214,7 @@ export function getApprovedPublicProfileById(
     .prepare(
       `SELECT
          mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-         mp.state, mp.lga, mp.short_bio, mp.about_me, mp.interests_json,
+         mp.state, mp.lga, mp.price_tag_ngn, mp.short_bio, mp.about_me, mp.interests_json,
          mp.hobbies_json, mp.personality, mp.connection_preference,
          mp.languages_json, mp.primary_photo_url, mp.is_verified,
          mp.status, mp.approved_at
@@ -1214,6 +1261,7 @@ export function getApprovedPublicProfileById(
     generalLocation: String(row.general_location),
     state: String(row.state),
     lga: String(row.lga),
+    priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
     shortBio: String(row.short_bio),
     aboutMe: String(row.about_me),
     interests: safeJsonArray(row.interests_json),
@@ -1330,3 +1378,111 @@ export function listPaymentsForUser(userId: string): PaymentRecord[] {
     createdAt: String(r.created_at),
   }));
 }
+
+export function updateMemberPriceTag(userId: string, rawPriceNgn: number): number {
+  const db = getDb();
+  const cleanPrice = Math.min(10_000_000, Math.max(1_000, Math.round(rawPriceNgn)));
+  const nowIso = new Date().toISOString();
+
+  const existing = db
+    .prepare(`SELECT id FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(userId) as { id: string } | undefined;
+
+  if (existing) {
+    db.prepare(
+      `UPDATE member_profiles SET price_tag_ngn = ?, updated_at = ? WHERE user_id = ?`
+    ).run(cleanPrice, nowIso, userId);
+  }
+
+  return cleanPrice;
+}
+
+export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBookingRecord | null {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    bookingCode: String(row.booking_code),
+    customerUserId: String(row.customer_user_id),
+    customerName: String(row.customer_name),
+    customerEmail: String(row.customer_email),
+    customerPhone: String(row.customer_phone),
+    profileId: String(row.profile_id),
+    memberUserId: String(row.member_user_id),
+    roseNickname: String(row.rose_nickname),
+    rosePhotoUrl: row.primary_photo_url ? String(row.primary_photo_url) : undefined,
+    meetingCity: String(row.meeting_city),
+    meetingLocationDetails: String(row.meeting_location_details),
+    preferredDateTime: row.preferred_date_time ? String(row.preferred_date_time) : null,
+    specialNotes: row.special_notes ? String(row.special_notes) : null,
+    paymentOption: String(row.payment_option) as BookingPaymentOption,
+    basePriceNgn: Number(row.base_price_ngn),
+    surchargePercent: Number(row.surcharge_percent),
+    surchargeNgn: Number(row.surcharge_ngn),
+    totalAmountNgn: Number(row.total_amount_ngn),
+    companyCommissionNgn: Number(row.company_commission_ngn),
+    roseEarningsNgn: Number(row.rose_earnings_ngn),
+    paymentReference: row.payment_reference ? String(row.payment_reference) : null,
+    paymentStatus: String(row.payment_status) as RoseBookingRecord['paymentStatus'],
+    bookingStatus: String(row.booking_status) as RoseBookingRecord['bookingStatus'],
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function getBookingByCodeOrReference(
+  codeOrRef: string
+): RoseBookingRecord | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       WHERE b.booking_code = ? OR b.payment_reference = ?
+       LIMIT 1`
+    )
+    .get(codeOrRef, codeOrRef) as Record<string, unknown> | undefined;
+  return mapBookingRow(row);
+}
+
+export function listBookingsForCustomer(customerUserId: string): RoseBookingRecord[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       WHERE b.customer_user_id = ?
+       ORDER BY b.created_at DESC`
+    )
+    .all(customerUserId) as Array<Record<string, unknown>>;
+  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+}
+
+export function listBookingsForMember(memberUserId: string): RoseBookingRecord[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       WHERE b.member_user_id = ?
+       ORDER BY b.created_at DESC`
+    )
+    .all(memberUserId) as Array<Record<string, unknown>>;
+  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+}
+
+export function listAllBookingsForAdmin(): RoseBookingRecord[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       ORDER BY b.created_at DESC`
+    )
+    .all() as Array<Record<string, unknown>>;
+  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+}
+

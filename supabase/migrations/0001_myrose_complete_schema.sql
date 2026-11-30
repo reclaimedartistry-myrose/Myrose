@@ -465,3 +465,56 @@ CREATE TRIGGER trg_sync_super_admin_after_users
   AFTER INSERT OR UPDATE ON public.users
   FOR EACH ROW
   EXECUTE FUNCTION public.sync_configured_admin_users_row();
+
+-- ============================================================================
+-- APPROVED ROSE PRICE TAG & CUSTOMER BOOKINGS (10% COMPANY COMMISSION)
+-- ============================================================================
+ALTER TABLE public.member_profiles
+  ADD COLUMN IF NOT EXISTS price_tag_ngn INTEGER NOT NULL DEFAULT 50000 CHECK (price_tag_ngn >= 1000);
+
+CREATE TABLE IF NOT EXISTS public.rose_bookings (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  booking_code TEXT NOT NULL UNIQUE,
+  customer_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  customer_name TEXT NOT NULL,
+  customer_email TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  profile_id UUID NOT NULL REFERENCES public.member_profiles(id) ON DELETE CASCADE,
+  member_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  rose_nickname TEXT NOT NULL,
+  meeting_city TEXT NOT NULL,
+  meeting_location_details TEXT NOT NULL,
+  preferred_date_time TEXT,
+  special_notes TEXT,
+  payment_option TEXT NOT NULL CHECK (payment_option IN ('pay_now', 'pay_on_arrival', 'pay_before_departure')),
+  base_price_ngn INTEGER NOT NULL,
+  surcharge_percent INTEGER NOT NULL DEFAULT 0,
+  surcharge_ngn INTEGER NOT NULL DEFAULT 0,
+  total_amount_ngn INTEGER NOT NULL,
+  company_commission_ngn INTEGER NOT NULL,
+  rose_earnings_ngn INTEGER NOT NULL,
+  payment_reference TEXT,
+  payment_status TEXT NOT NULL DEFAULT 'pending',
+  booking_status TEXT NOT NULL DEFAULT 'confirmed',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rose_bookings_customer ON public.rose_bookings(customer_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rose_bookings_member ON public.rose_bookings(member_user_id, created_at DESC);
+
+ALTER TABLE public.rose_bookings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY rose_bookings_participant_or_admin_read ON public.rose_bookings
+  FOR SELECT USING (
+    customer_user_id = auth.uid()
+    OR member_user_id = auth.uid()
+    OR public.is_admin()
+  );
+
+CREATE POLICY rose_bookings_active_customer_insert ON public.rose_bookings
+  FOR INSERT WITH CHECK (
+    (customer_user_id = auth.uid() AND public.has_active_membership())
+    OR public.is_admin()
+  );
+

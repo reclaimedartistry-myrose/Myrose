@@ -62,6 +62,7 @@ export interface PublicMemberProfile {
   generalLocation: string;
   state: string;
   lga: string;
+  priceTagNgn: number;
   shortBio: string;
   aboutMe: string;
   interests: string[];
@@ -74,6 +75,46 @@ export interface PublicMemberProfile {
   isVerified: boolean;
   status: ProfileStatus;
   approvedAt: string | null;
+}
+
+export type BookingPaymentOption =
+  | 'pay_now'
+  | 'pay_on_arrival'
+  | 'pay_before_departure';
+
+export interface RoseBookingRecord {
+  id: string;
+  bookingCode: string;
+  customerUserId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  profileId: string;
+  memberUserId: string;
+  roseNickname: string;
+  rosePhotoUrl?: string;
+  meetingCity: string;
+  meetingLocationDetails: string;
+  preferredDateTime: string | null;
+  specialNotes: string | null;
+  paymentOption: BookingPaymentOption;
+  basePriceNgn: number;
+  surchargePercent: number;
+  surchargeNgn: number;
+  totalAmountNgn: number;
+  companyCommissionNgn: number;
+  roseEarningsNgn: number;
+  paymentReference: string | null;
+  paymentStatus:
+    | 'pending_paystack'
+    | 'paid_online'
+    | 'due_on_arrival'
+    | 'due_before_departure'
+    | 'settled'
+    | 'cancelled';
+  bookingStatus: 'awaiting_payment' | 'confirmed' | 'completed' | 'cancelled';
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**

@@ -87,6 +87,7 @@ export default function MemberApplicationFormPage() {
 
   // Section C (Public Profile)
   const [photos, setPhotos] = useState<MemberPhotoRow[]>([]);
+  const [priceTagNgn, setPriceTagNgn] = useState('50000');
   const [shortBio, setShortBio] = useState('');
   const [aboutMe, setAboutMe] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -133,6 +134,9 @@ export default function MemberApplicationFormPage() {
       setStateVal(data.profile.state || 'Akwa Ibom');
       setLga(data.profile.lga || 'Uyo');
       setGeneralLocation(data.profile.generalLocation || 'Uyo, Akwa Ibom');
+      if (data.profile.priceTagNgn) {
+        setPriceTagNgn(String(data.profile.priceTagNgn));
+      }
       setShortBio(data.profile.shortBio || '');
       setAboutMe(data.profile.aboutMe || '');
       setInterests(data.profile.interests || []);
@@ -191,6 +195,7 @@ export default function MemberApplicationFormPage() {
       emergencyContactPhone,
       emergencyContactRelationship,
       idDocumentType,
+      priceTagNgn: Math.max(1000, Number(priceTagNgn) || 50000),
       shortBio,
       aboutMe,
       interests,
@@ -222,6 +227,7 @@ export default function MemberApplicationFormPage() {
       emergencyContactPhone,
       emergencyContactRelationship,
       idDocumentType,
+      priceTagNgn,
       shortBio,
       aboutMe,
       interests,
@@ -790,6 +796,38 @@ export default function MemberApplicationFormPage() {
           </div>
 
           <div className="mt-6 space-y-4">
+            <div className="rounded-2xl border border-amber-300/35 bg-amber-950/35 p-4">
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-amber-200">
+                Your Booking Price Tag (₦ NGN) * — 10% Company Commission Applies
+              </label>
+              <p className="mb-3 text-xs leading-relaxed text-amber-100/90">
+                Enter your companionship rate in Naira.{' '}
+                <strong>Please note: 10% of the money belongs to the company (MY ROSE)</strong>, and{' '}
+                <strong>90% belongs to you</strong>. (On a ₦
+                {Math.max(1000, Number(priceTagNgn) || 50000).toLocaleString()} booking, MY ROSE
+                receives ₦
+                {Math.round(
+                  Math.max(1000, Number(priceTagNgn) || 50000) * 0.1
+                ).toLocaleString()}{' '}
+                and you receive ₦
+                {(
+                  Math.max(1000, Number(priceTagNgn) || 50000) -
+                  Math.round(Math.max(1000, Number(priceTagNgn) || 50000) * 0.1)
+                ).toLocaleString()}
+                .)
+              </p>
+              <input
+                type="number"
+                required
+                min={1000}
+                step={500}
+                value={priceTagNgn}
+                onChange={(e) => setPriceTagNgn(e.target.value)}
+                placeholder="50000"
+                className="input-rose tabular-nums"
+              />
+            </div>
+
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                 Short Biography (Displayed on Discovery Card) *

@@ -108,12 +108,25 @@ export function authorizeSandboxGatewaySettlement(params: {
   reference: string;
   token: string;
   channel: string;
-}): { ok: boolean; error?: string; amountKobo?: number; userId?: string } {
+}): {
+  ok: boolean;
+  error?: string;
+  amountKobo?: number;
+  userId?: string;
+  kind?: 'membership' | 'booking';
+  bookingCode?: string;
+} {
   if (isLivePaystackConfigured()) {
     return { ok: false, error: 'Live Paystack mode is enabled; sandbox settlement is disabled.' };
   }
 
-  const verified = verifySignedPayload<{ ref?: string; uid?: string; amt?: number }>(params.token);
+  const verified = verifySignedPayload<{
+    ref?: string;
+    uid?: string;
+    amt?: number;
+    kind?: 'membership' | 'booking';
+    bookingCode?: string;
+  }>(params.token);
   if (!verified || verified.ref !== params.reference || !verified.uid || !verified.amt) {
     return { ok: false, error: 'Invalid or expired payment gateway token.' };
   }
@@ -152,6 +165,7 @@ export function authorizeSandboxGatewaySettlement(params: {
     return { ok: false, error: 'Transaction parameters mismatch.' };
   }
 
+  const nowIso = new Date().toISOString();
   db.prepare(
     `UPDATE payments
      SET gateway_settled = 1,
@@ -162,14 +176,32 @@ export function authorizeSandboxGatewaySettlement(params: {
     params.channel || 'card',
     JSON.stringify({
       gateway: 'paystack_sandbox_verified',
-      settled_at: new Date().toISOString(),
+      kind: verified.kind || 'membership',
+      settled_at: nowIso,
       channel: params.channel || 'card',
       currency: 'NGN',
     }),
     params.reference
   );
 
-  return { ok: true, amountKobo: verified.amt, userId: verified.uid };
+  // If this is a Rose booking online payment, mark booking paid_online + confirmed if present in this DB
+  if (verified.kind === 'booking') {
+    db.prepare(
+      `UPDATE rose_bookings
+       SET payment_status = 'paid_online',
+           booking_status = 'confirmed',
+           updated_at = ?
+       WHERE payment_reference = ?`
+    ).run(nowIso, params.reference);
+  }
+
+  return {
+    ok: true,
+    amountKobo: verified.amt,
+    userId: verified.uid,
+    kind: verified.kind || 'membership',
+    bookingCode: verified.bookingCode,
+  };
 }
 
 /**
@@ -387,3 +419,111 @@ export function verifyPaystackWebhookHmac(rawBody: string, signatureHeader: stri
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
 }
+
+export async function initializeBookingPaystackPayment(params: {
+  userId: string;
+  email: string;
+  bookingId: string;
+  bookingCode: string;
+  roseNickname: string;
+  amountNgn: number;
+  companyCommissionNgn: number;
+  roseEarningsNgn: number;
+  bookingSnapshot: Record<string, unknown>;
+  originUrl: string;
+}): Promise<InitializedCheckout & { bookingToken: string }> {
+  const amountNgn = Math.max(1000, Math.round(params.amountNgn));
+  const amountKobo = amountNgn * 100;
+  const reference = `MRB-PAY-${Date.now().toString(36).toUpperCase()}-${crypto
+    .randomBytes(3)
+    .toString('hex')
+    .toUpperCase()}`;
+
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  const paymentId = crypto.randomUUID();
+
+  db.prepare(
+    `INSERT INTO payments (
+       id, user_id, reference, amount_ngn, amount_kobo, currency,
+       provider, status, gateway_settled, created_at
+     ) VALUES (?, ?, ?, ?, ?, 'NGN', 'paystack', 'pending', 0, ?)`
+  ).run(paymentId, params.userId, reference, amountNgn, amountKobo, nowIso);
+
+  db.prepare(
+    `UPDATE rose_bookings SET payment_reference = ?, updated_at = ? WHERE id = ?`
+  ).run(reference, nowIso, params.bookingId);
+
+  const challengeToken = signPayload({
+    kind: 'booking',
+    ref: reference,
+    uid: params.userId,
+    amt: amountKobo,
+    bookingCode: params.bookingCode,
+    snap: params.bookingSnapshot,
+    exp: Date.now() + 2 * 3_600_000,
+  });
+
+  const callbackUrl = `${params.originUrl}/bookings/confirmation?reference=${encodeURIComponent(
+    reference
+  )}&code=${encodeURIComponent(params.bookingCode)}&token=${encodeURIComponent(challengeToken)}`;
+
+  if (isLivePaystackConfigured()) {
+    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: params.email,
+        amount: amountKobo,
+        currency: 'NGN',
+        reference,
+        callback_url: callbackUrl,
+        channels: ['card', 'bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
+        metadata: {
+          kind: 'rose_booking',
+          booking_id: params.bookingId,
+          booking_code: params.bookingCode,
+          rose_nickname: params.roseNickname,
+          company_commission_ngn: params.companyCommissionNgn,
+          rose_earnings_ngn: params.roseEarningsNgn,
+        },
+      }),
+    });
+
+    const payload = (await response.json()) as {
+      status?: boolean;
+      message?: string;
+      data?: { authorization_url?: string };
+    };
+
+    if (!response.ok || !payload.status || !payload.data?.authorization_url) {
+      db.prepare(`UPDATE payments SET status = 'failed' WHERE id = ?`).run(paymentId);
+      throw new Error(payload.message || 'Unable to initialize Paystack booking payment.');
+    }
+
+    return {
+      reference,
+      authorizationUrl: payload.data.authorization_url,
+      amountNgn,
+      amountKobo,
+      mode: 'paystack_api',
+      bookingToken: challengeToken,
+    };
+  }
+
+  return {
+    reference,
+    authorizationUrl: `${params.originUrl}/checkout/paystack?kind=booking&amount=${amountNgn}&rose=${encodeURIComponent(
+      params.roseNickname
+    )}&reference=${encodeURIComponent(reference)}&token=${encodeURIComponent(challengeToken)}`,
+    amountNgn,
+    amountKobo,
+    mode: 'paystack_server_sandbox',
+    bookingToken: challengeToken,
+  };
+}
+

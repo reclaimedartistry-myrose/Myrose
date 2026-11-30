@@ -2,17 +2,24 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, CreditCard, Lock, ShieldCheck, Smartphone } from 'lucide-react';
+import { Building2, CreditCard, Lock, Percent, ShieldCheck, Smartphone } from 'lucide-react';
 
 function PaystackSandboxGatewayContent() {
   const router = useRouter();
   const sp = useSearchParams();
   const reference = sp.get('reference') || '';
   const token = sp.get('token') || '';
+  const kind = sp.get('kind') || 'membership';
+  const roseName = sp.get('rose') || '';
+  const rawAmount = Number(sp.get('amount') || 3000);
+  const amountNgn = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 3000;
 
   const [channel, setChannel] = useState<'card' | 'bank_transfer' | 'ussd'>('card');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const companyCut = Math.round(amountNgn * 0.1);
+  const roseShare = amountNgn - companyCut;
 
   const handleAuthorize = async () => {
     setError(null);
@@ -46,23 +53,49 @@ function PaystackSandboxGatewayContent() {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FDA4BA]">
-              Paystack Checkout
+              {kind === 'booking'
+                ? `Rose Booking Checkout${roseName ? ` • ${roseName}` : ''}`
+                : 'Paystack Checkout'}
             </p>
             <p className="mt-0.5 truncate font-mono text-[11px] text-[#FFD4E0]/80">
               Ref: {reference}
             </p>
           </div>
           <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-300/35 bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
-            SANDBOX
+            PAYSTACK
           </span>
         </div>
 
         <div className="mt-4 rounded-2xl border border-white/14 bg-black/30 p-4 sm:velvet-card sm:mt-5 sm:rounded-3xl sm:p-5">
-          <p className="rounded-xl border border-white/12 bg-black/25 p-3 text-xs leading-relaxed text-[#FFD4E0]/80">
-            Select a payment channel below to authorize your 24-hour pass (verified via{' '}
-            <code className="break-all font-mono text-[11px] text-white">/api/payments/verify</code>
-            ).
-          </p>
+          {/* Amount & Auto 10% Split Breakdown when Booking */}
+          <div className="rounded-xl border border-white/12 bg-black/25 p-3.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs text-[#FFD4E0]/85">
+                {kind === 'booking' ? 'Exact Rose Price Tag' : '24-Hour Discovery Pass'}
+              </span>
+              <span className="text-xl font-bold tabular-nums text-white">
+                ₦{amountNgn.toLocaleString()}
+              </span>
+            </div>
+
+            {kind === 'booking' && (
+              <div className="mt-2.5 space-y-1 border-t border-white/10 pt-2.5 text-[11px] text-[#FFD4E0]/80">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1">
+                    <Percent className="h-3 w-3 text-[#F43F6E]" />
+                    Auto Company Commission (10%)
+                  </span>
+                  <span className="font-semibold text-white">₦{companyCut.toLocaleString()}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>{roseName || 'Rose'} Payout Share (90%)</span>
+                  <span className="font-semibold text-emerald-300">
+                    ₦{roseShare.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="mt-4">
             <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFD4E0]">
@@ -107,11 +140,17 @@ function PaystackSandboxGatewayContent() {
               className="btn-burgundy w-full py-3.5 text-xs sm:text-sm"
             >
               <Lock className="h-4 w-4 shrink-0" />
-              <span>{processing ? 'Verifying Payment...' : 'Authorize ₦3,000 Payment'}</span>
+              <span>
+                {processing
+                  ? 'Verifying Payment...'
+                  : `Authorize ₦${amountNgn.toLocaleString()} Payment`}
+              </span>
             </button>
             <button
               type="button"
-              onClick={() => router.push('/membership/paywall')}
+              onClick={() =>
+                router.push(kind === 'booking' ? '/discover' : '/membership/paywall')
+              }
               className="btn-outline-rose w-full py-2.5 text-xs"
             >
               Cancel &amp; Return

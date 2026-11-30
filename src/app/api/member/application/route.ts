@@ -53,6 +53,7 @@ export async function GET() {
           generalLocation: String(profileRow.general_location || 'Uyo, Akwa Ibom'),
           state: String(profileRow.state || 'Akwa Ibom'),
           lga: String(profileRow.lga || 'Uyo'),
+          priceTagNgn: Math.max(1000, Number(profileRow.price_tag_ngn || 50000)),
           shortBio: String(profileRow.short_bio || ''),
           aboutMe: String(profileRow.about_me || ''),
           interests: safeParseArr(profileRow.interests_json),
@@ -106,6 +107,7 @@ export async function PUT(req: NextRequest) {
     emergencyContactRelationship?: string;
     idDocumentType?: string;
     // Section C (Public)
+    priceTagNgn?: number;
     shortBio?: string;
     aboutMe?: string;
     interests?: string[];
@@ -236,6 +238,10 @@ export async function PUT(req: NextRequest) {
   const lgaVal = sanitizeText(body.lga, 80) || 'Uyo';
   const generalLocationVal =
     sanitizeText(body.generalLocation, 120) || `${lgaVal}, ${stateVal}`;
+  const cleanPriceTag =
+    body.priceTagNgn && Number(body.priceTagNgn) >= 1000
+      ? Math.min(10_000_000, Math.round(Number(body.priceTagNgn)))
+      : null;
 
   db.prepare(
     `UPDATE member_profiles
@@ -244,6 +250,7 @@ export async function PUT(req: NextRequest) {
          general_location = ?,
          state = ?,
          lga = ?,
+         price_tag_ngn = COALESCE(?, price_tag_ngn),
          short_bio = ?,
          about_me = ?,
          interests_json = ?,
@@ -261,6 +268,7 @@ export async function PUT(req: NextRequest) {
     generalLocationVal,
     stateVal,
     lgaVal,
+    cleanPriceTag,
     sanitizeText(body.shortBio, 300),
     sanitizeText(body.aboutMe, 2500),
     JSON.stringify(interests),

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3,
+  CalendarHeart,
   CreditCard,
   FileCheck2,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
 
 const ADMIN_LINKS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
+  { href: '/admin/bookings', label: 'Bookings & 10% Split', icon: CalendarHeart },
   { href: '/admin/approved-emails', label: 'Approved Emails', icon: MailPlus },
   { href: '/admin/applications', label: 'Applications', icon: FileCheck2 },
   { href: '/admin/profiles', label: 'Profiles & Reports', icon: Users },

@@ -56,6 +56,7 @@ export default async function DiscoverPage({
       initialSavedOnly={sp.saved === '1'}
       activeMembership={ctx.activeMembership}
       isAdminPreview={ctx.isAdmin}
+      viewerEmail={ctx.user.email}
     />
   );
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, BadgeCheck, Globe, Heart, ShieldCheck } from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
 import { getApprovedPublicProfileById } from '@/lib/db';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
+import { ProfileBookingCard } from '@/components/ProfileBookingCard';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 
 export default async function MemberProfileDetailPage({
@@ -86,6 +87,8 @@ export default async function MemberProfileDetailPage({
                 {profile.lga}, {profile.state} • Verified Member
               </p>
             </div>
+
+            <ProfileBookingCard profile={profile} viewerEmail={ctx.user.email} />
 
             <div className="mt-5 space-y-4 border-t hairline-rose pt-5">
               <div>

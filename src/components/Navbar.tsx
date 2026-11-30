@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
+  CalendarHeart,
   Crown,
   Heart,
   Info,
@@ -27,6 +28,8 @@ interface NavbarProps {
 function resolveScreenTitle(pathname: string): string {
   if (pathname.startsWith('/discover')) return 'Approved Roses';
   if (pathname.startsWith('/profiles/')) return 'Rose Profile';
+  if (pathname.startsWith('/bookings')) return 'Booking Receipt';
+  if (pathname.startsWith('/account/bookings')) return 'My Bookings';
   if (pathname.startsWith('/membership')) return '24h Daily Pass';
   if (pathname.startsWith('/checkout') || pathname.startsWith('/payment')) return 'Checkout';
   if (pathname.startsWith('/account')) return 'My Profile';
@@ -221,7 +224,10 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                 {[
                   { href: '/', label: 'Center Rose Home' },
                   ...(showFloatingRoseMenu || isAdmin
-                    ? [{ href: '/discover', label: 'Browse Approved Roses' }]
+                    ? [
+                        { href: '/discover', label: 'Browse Approved Roses' },
+                        { href: '/account/bookings', label: 'My Rose Bookings' },
+                      ]
                     : []),
                   { href: '/membership/paywall', label: '24-Hour Daily Pass (₦3,000)' },
                   { href: '/member/register', label: 'Invited Female Member Portal' },
@@ -356,6 +362,22 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                 </div>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#C81444]/40 text-[#FDA4BA]">
                   <Crown className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+
+              {/* My Rose Bookings */}
+              <Link
+                href="/account/bookings"
+                onClick={() => setFabOpen(false)}
+                className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold shadow-xl backdrop-blur-xl transition hover:-translate-x-1 active:scale-95 ${
+                  pathname.startsWith('/account/bookings')
+                    ? 'border-[#FDA4BA]/60 bg-[#C81444] text-white'
+                    : 'border-[#FF85A2]/25 bg-[#1D050D]/95 text-white hover:border-[#F43F6E]'
+                }`}
+              >
+                <span>My Bookings</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E11D48]/35 text-[#FDA4BA]">
+                  <CalendarHeart className="h-3.5 w-3.5" />
                 </span>
               </Link>
 
