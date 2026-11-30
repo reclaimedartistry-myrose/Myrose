@@ -7,6 +7,7 @@ import { hashPassword } from '@/lib/security';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type {
   ActiveMembershipInfo,
+  AgentSupportMessage,
   ApprovedEmailRecord,
   BookingPaymentOption,
   LocationItem,
@@ -220,6 +221,7 @@ function initializeSchema(db: DatabaseSync) {
       state TEXT NOT NULL DEFAULT 'Akwa Ibom',
       lga TEXT NOT NULL DEFAULT 'Uyo',
       price_tag_ngn INTEGER NOT NULL DEFAULT 50000,
+      views_count INTEGER NOT NULL DEFAULT 0,
       short_bio TEXT NOT NULL DEFAULT '',
       about_me TEXT NOT NULL DEFAULT '',
       interests_json TEXT NOT NULL DEFAULT '[]',
@@ -264,6 +266,8 @@ function initializeSchema(db: DatabaseSync) {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       profile_id TEXT REFERENCES member_profiles(id) ON DELETE CASCADE,
       photo_url TEXT NOT NULL,
+      media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+      file_size_bytes INTEGER NOT NULL DEFAULT 0,
       is_primary INTEGER NOT NULL DEFAULT 0,
       approval_status TEXT NOT NULL DEFAULT 'pending'
         CHECK (approval_status IN ('pending', 'approved', 'rejected')),
@@ -420,12 +424,35 @@ function initializeSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS agent_support_messages (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      member_nickname TEXT NOT NULL,
+      member_email TEXT NOT NULL COLLATE NOCASE,
+      topic TEXT NOT NULL DEFAULT 'General Assistance',
+      message TEXT NOT NULL,
+      agent_reply TEXT,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'replied', 'resolved')),
+      created_at TEXT NOT NULL
+    );
   `);
 
-  // Safe forward migration if member_profiles existed before price_tag_ngn was added
+  // Safe forward migrations
   const cols = db.prepare(`PRAGMA table_info(member_profiles)`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === 'price_tag_ngn')) {
     db.exec(`ALTER TABLE member_profiles ADD COLUMN price_tag_ngn INTEGER NOT NULL DEFAULT 50000;`);
+  }
+  if (!cols.some((c) => c.name === 'views_count')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN views_count INTEGER NOT NULL DEFAULT 142;`);
+  }
+
+  const photoCols = db.prepare(`PRAGMA table_info(member_photos)`).all() as Array<{ name: string }>;
+  if (!photoCols.some((c) => c.name === 'media_type')) {
+    db.exec(`ALTER TABLE member_photos ADD COLUMN media_type TEXT NOT NULL DEFAULT 'image';`);
+  }
+  if (!photoCols.some((c) => c.name === 'file_size_bytes')) {
+    db.exec(`ALTER TABLE member_photos ADD COLUMN file_size_bytes INTEGER NOT NULL DEFAULT 0;`);
   }
 }
 
@@ -700,11 +727,11 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
 
     db.prepare(
       `INSERT INTO member_profiles (
-         id, user_id, nickname, age, general_location, state, lga, price_tag_ngn,
+         id, user_id, nickname, age, general_location, state, lga, price_tag_ngn, views_count,
          short_bio, about_me, interests_json, hobbies_json, personality,
          connection_preference, languages_json, primary_photo_url,
          is_verified, status, approved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
     ).run(
       profileId,
       userId,
@@ -714,6 +741,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       m.state,
       m.lga,
       m.priceTagNgn,
+      118 + m.approvedDaysAgo * 29,
       m.shortBio,
       m.aboutMe,
       JSON.stringify(m.interests),
@@ -1152,7 +1180,7 @@ export function listApprovedPublicProfiles(options?: {
   const sql = `
     SELECT
       mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-      mp.state, mp.lga, mp.price_tag_ngn, mp.short_bio, mp.about_me, mp.interests_json,
+      mp.state, mp.lga, mp.price_tag_ngn, mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
       mp.hobbies_json, mp.personality, mp.connection_preference,
       mp.languages_json, mp.primary_photo_url, mp.is_verified,
       mp.status, mp.approved_at
@@ -1164,7 +1192,7 @@ export function listApprovedPublicProfiles(options?: {
 
   const rows = db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
   const photoStmt = db.prepare(
-    `SELECT id, photo_url, is_primary, approval_status, display_order
+    `SELECT id, photo_url, media_type, file_size_bytes, is_primary, approval_status, display_order
      FROM member_photos
      WHERE profile_id = ? AND approval_status = 'approved'
      ORDER BY is_primary DESC, display_order ASC`
@@ -1175,10 +1203,13 @@ export function listApprovedPublicProfiles(options?: {
     const photos = (photoStmt.all(profileId) as Array<Record<string, unknown>>).map((p) => ({
       id: String(p.id),
       photoUrl: String(p.photo_url),
+      mediaType: (p.media_type === 'video' ? 'video' : 'image') as 'image' | 'video',
+      fileSizeBytes: Number(p.file_size_bytes || 0),
       isPrimary: Number(p.is_primary) === 1,
       approvalStatus: String(p.approval_status) as PublicPhoto['approvalStatus'],
       displayOrder: Number(p.display_order),
     }));
+    const firstImage = photos.find((p) => p.mediaType !== 'video');
 
     return {
       id: profileId,
@@ -1189,6 +1220,7 @@ export function listApprovedPublicProfiles(options?: {
       state: String(row.state),
       lga: String(row.lga),
       priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
+      viewsCount: Number(row.views_count || 0),
       shortBio: String(row.short_bio),
       aboutMe: String(row.about_me),
       interests: safeJsonArray(row.interests_json),
@@ -1196,7 +1228,7 @@ export function listApprovedPublicProfiles(options?: {
       personality: String(row.personality),
       connectionPreference: String(row.connection_preference),
       languages: safeJsonArray(row.languages_json),
-      primaryPhotoUrl: photos[0]?.photoUrl || String(row.primary_photo_url),
+      primaryPhotoUrl: firstImage?.photoUrl || String(row.primary_photo_url),
       galleryPhotos: photos,
       isVerified: Number(row.is_verified) === 1,
       status: 'approved',
@@ -1214,7 +1246,7 @@ export function getApprovedPublicProfileById(
     .prepare(
       `SELECT
          mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-         mp.state, mp.lga, mp.price_tag_ngn, mp.short_bio, mp.about_me, mp.interests_json,
+         mp.state, mp.lga, mp.price_tag_ngn, mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
          mp.hobbies_json, mp.personality, mp.connection_preference,
          mp.languages_json, mp.primary_photo_url, mp.is_verified,
          mp.status, mp.approved_at
@@ -1229,7 +1261,7 @@ export function getApprovedPublicProfileById(
   const photos = (
     db
       .prepare(
-        `SELECT id, photo_url, is_primary, approval_status, display_order
+        `SELECT id, photo_url, media_type, file_size_bytes, is_primary, approval_status, display_order
          FROM member_photos
          WHERE profile_id = ? AND approval_status = 'approved'
          ORDER BY is_primary DESC, display_order ASC`
@@ -1238,10 +1270,13 @@ export function getApprovedPublicProfileById(
   ).map((p) => ({
     id: String(p.id),
     photoUrl: String(p.photo_url),
+    mediaType: (p.media_type === 'video' ? 'video' : 'image') as 'image' | 'video',
+    fileSizeBytes: Number(p.file_size_bytes || 0),
     isPrimary: Number(p.is_primary) === 1,
     approvalStatus: String(p.approval_status) as PublicPhoto['approvalStatus'],
     displayOrder: Number(p.display_order),
   }));
+  const firstImage = photos.find((p) => p.mediaType !== 'video');
 
   let isBlockedByViewer = false;
   if (viewerUserId) {
@@ -1262,6 +1297,7 @@ export function getApprovedPublicProfileById(
     state: String(row.state),
     lga: String(row.lga),
     priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
+    viewsCount: Number(row.views_count || 0),
     shortBio: String(row.short_bio),
     aboutMe: String(row.about_me),
     interests: safeJsonArray(row.interests_json),
@@ -1269,7 +1305,7 @@ export function getApprovedPublicProfileById(
     personality: String(row.personality),
     connectionPreference: String(row.connection_preference),
     languages: safeJsonArray(row.languages_json),
-    primaryPhotoUrl: photos[0]?.photoUrl || String(row.primary_photo_url),
+    primaryPhotoUrl: firstImage?.photoUrl || String(row.primary_photo_url),
     galleryPhotos: photos,
     isVerified: Number(row.is_verified) === 1,
     status: 'approved',
@@ -1485,4 +1521,111 @@ export function listAllBookingsForAdmin(): RoseBookingRecord[] {
     .all() as Array<Record<string, unknown>>;
   return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
 }
+
+export function incrementProfileViews(profileId: string): void {
+  const db = getDb();
+  db.prepare(
+    `UPDATE member_profiles SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?`
+  ).run(profileId);
+}
+
+export function markBookingMeetupCompleted(
+  bookingId: string,
+  memberUserId: string
+): RoseBookingRecord | null {
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  const existing = db
+    .prepare(`SELECT id, payment_status FROM rose_bookings WHERE id = ? AND member_user_id = ? LIMIT 1`)
+    .get(bookingId, memberUserId) as { id: string; payment_status: string } | undefined;
+
+  if (!existing) return null;
+
+  const nextPayStatus =
+    existing.payment_status === 'due_on_arrival' ||
+    existing.payment_status === 'due_before_departure'
+      ? 'settled'
+      : existing.payment_status;
+
+  db.prepare(
+    `UPDATE rose_bookings
+     SET booking_status = 'completed',
+         payment_status = ?,
+         updated_at = ?
+     WHERE id = ? AND member_user_id = ?`
+  ).run(nextPayStatus, nowIso, bookingId, memberUserId);
+
+  const updated = db
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       WHERE b.id = ? LIMIT 1`
+    )
+    .get(bookingId) as Record<string, unknown> | undefined;
+
+  return mapBookingRow(updated);
+}
+
+export function listAgentMessagesForMember(userId: string): AgentSupportMessage[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM agent_support_messages WHERE user_id = ? ORDER BY created_at ASC`
+    )
+    .all(userId) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    memberNickname: String(r.member_nickname),
+    memberEmail: String(r.member_email),
+    topic: String(r.topic),
+    message: String(r.message),
+    agentReply: r.agent_reply ? String(r.agent_reply) : null,
+    status: String(r.status) as AgentSupportMessage['status'],
+    createdAt: String(r.created_at),
+  }));
+}
+
+export function createAgentSupportMessage(params: {
+  userId: string;
+  memberNickname: string;
+  memberEmail: string;
+  topic: string;
+  message: string;
+}): AgentSupportMessage {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  const autoReply = `Hi ${params.memberNickname}, a MY ROSE Concierge Agent has received your message regarding "${params.topic}". Our dedicated member desk is reviewing this right now and will reach out shortly.`;
+
+  db.prepare(
+    `INSERT INTO agent_support_messages (
+       id, user_id, member_nickname, member_email, topic, message, agent_reply, status, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`
+  ).run(
+    id,
+    params.userId,
+    params.memberNickname,
+    params.memberEmail,
+    params.topic,
+    params.message,
+    autoReply,
+    nowIso
+  );
+
+  return {
+    id,
+    userId: params.userId,
+    memberNickname: params.memberNickname,
+    memberEmail: params.memberEmail,
+    topic: params.topic,
+    message: params.message,
+    agentReply: autoReply,
+    status: 'open',
+    createdAt: nowIso,
+  };
+}
+
 

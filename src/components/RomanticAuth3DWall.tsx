@@ -558,24 +558,10 @@ export function RomanticAuth3DWall({
                               className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-[#F43F6E]"
                             >
                               <span className="text-[11px] font-semibold text-white">
-                                Approved Rose (Set Price Tag &amp; 10% Split)
+                                Approved Rose (Dashboard, Upload &amp; Customer View)
                               </span>
                               <span className="w-full truncate text-[11px] text-[#FFD4E0]/80">
                                 imaobong.member@myrose.ng
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                fillDemo('artistryreclaimed@gmail.com', 'MyRoseAdmin!2026')
-                              }
-                              className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-[#F43F6E]"
-                            >
-                              <span className="text-[11px] font-semibold text-white">
-                                Administrator
-                              </span>
-                              <span className="w-full truncate text-[11px] text-[#FFD4E0]/80">
-                                artistryreclaimed@gmail.com
                               </span>
                             </button>
                           </div>

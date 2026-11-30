@@ -424,3 +424,40 @@
 .pb-dock {
   padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Modern Dual-Thumb Crimson Range Slider */
+.modern-dual-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  height: 20px;
+  width: 20px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #FFE4EC 0%, #F43F6E 60%, #9E0E35 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 12px rgba(244, 63, 110, 0.75);
+  cursor: grab;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.modern-dual-range::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  box-shadow: 0 0 18px rgba(244, 63, 110, 0.95);
+}
+
+.modern-dual-range::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(0.95);
+}
+
+.modern-dual-range::-moz-range-thumb {
+  pointer-events: auto;
+  height: 20px;
+  width: 20px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #FFE4EC 0%, #F43F6E 60%, #9E0E35 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 12px rgba(244, 63, 110, 0.75);
+  cursor: grab;
+}
+

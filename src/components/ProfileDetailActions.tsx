@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, Expand, Flag, X } from 'lucide-react';
+import { Ban, Flag, X } from 'lucide-react';
+import { ModernMediaSlider } from '@/components/ModernMediaSlider';
 import type { PublicPhoto } from '@/lib/types';
 
 interface ProfileDetailClientProps {
@@ -21,22 +22,6 @@ export function ProfileGalleryAndSafety({
   initiallyBlocked,
 }: ProfileDetailClientProps) {
   const router = useRouter();
-  const photos =
-    galleryPhotos.length > 0
-      ? galleryPhotos
-      : [
-          {
-            id: 'primary',
-            photoUrl: primaryPhotoUrl,
-            isPrimary: true,
-            approvalStatus: 'approved' as const,
-            displayOrder: 0,
-          },
-        ];
-
-  const [activePhoto, setActivePhoto] = useState(photos[0].photoUrl);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-
   const [reportOpen, setReportOpen] = useState(false);
   const [category, setCategory] = useState('Misleading photograph or information');
   const [description, setDescription] = useState('');
@@ -86,43 +71,12 @@ export function ProfileGalleryAndSafety({
 
   return (
     <div>
-      {/* Velvet Framed Portrait + Thumbnails */}
-      <div className="velvet-card rounded-3xl p-2.5">
-        <button
-          type="button"
-          onClick={() => setLightboxOpen(true)}
-          className="group relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-black/30"
-        >
-          <img
-            src={activePhoto}
-            alt={`${nickname} portrait`}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-          />
-          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-            <Expand className="h-3 w-3" />
-            Enlarge
-          </span>
-        </button>
-
-        {photos.length > 1 && (
-          <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
-            {photos.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setActivePhoto(p.photoUrl)}
-                className={`h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 transition-all ${
-                  activePhoto === p.photoUrl
-                    ? 'border-[#F43F6E] opacity-100 scale-105'
-                    : 'border-white/15 opacity-70 hover:opacity-100'
-                }`}
-              >
-                <img src={p.photoUrl} alt="" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Modern Interactive Photo & Video Slider */}
+      <ModernMediaSlider
+        nickname={nickname}
+        primaryPhotoUrl={primaryPhotoUrl}
+        mediaItems={galleryPhotos}
+      />
 
       {/* Discreet Moderation Row */}
       <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-4 py-2.5 text-xs">
@@ -144,30 +98,6 @@ export function ProfileGalleryAndSafety({
           {blocked ? 'Unblock' : 'Hide / Block'}
         </button>
       </div>
-
-      {/* Fullscreen Lightbox */}
-      {lightboxOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setLightboxOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4 backdrop-blur-md"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxOpen(false)}
-            className="absolute right-5 top-5 rounded-full border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
-          >
-            <X className="h-6 w-6" />
-          </button>
-          <img
-            src={activePhoto}
-            alt={nickname}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[86vh] max-w-full rounded-2xl object-contain shadow-2xl"
-          />
-        </div>
-      )}
 
       {/* Velvet Report Modal */}
       {reportOpen && (

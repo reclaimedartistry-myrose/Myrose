@@ -221,22 +221,35 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
               )}
 
               <nav className="mt-5 space-y-1 text-sm">
-                {[
-                  { href: '/', label: 'Center Rose Home' },
-                  ...(showFloatingRoseMenu || isAdmin
-                    ? [
-                        { href: '/discover', label: 'Browse Approved Roses' },
-                        { href: '/account/bookings', label: 'My Rose Bookings' },
-                      ]
-                    : []),
-                  { href: '/membership/paywall', label: '24-Hour Daily Pass (₦3,000)' },
-                  { href: '/member/register', label: 'Invited Female Member Portal' },
-                  ...(isAdmin ? [{ href: '/admin', label: 'Administrator Console' }] : []),
-                  { href: '/safety', label: 'Safety & Moderation' },
-                  { href: '/privacy', label: 'Privacy Policy' },
-                  { href: '/terms', label: 'Terms & Conditions' },
-                  { href: '/contact', label: 'Support & Enquiries' },
-                ].map((item) => (
+                {(user?.role === 'member'
+                  ? [
+                      { href: '/member/dashboard', label: 'Overview & Revenue' },
+                      {
+                        href: '/member/dashboard?tab=profile',
+                        label: 'How Customers See Your Profile',
+                      },
+                      { href: '/member/application', label: 'Edit Profile Details' },
+                      { href: '/member/status', label: 'Verification Status' },
+                      { href: '/safety', label: 'Safety & Moderation' },
+                      { href: '/privacy', label: 'Privacy Policy' },
+                    ]
+                  : [
+                      { href: '/', label: 'Center Rose Home' },
+                      ...(showFloatingRoseMenu || isAdmin
+                        ? [
+                            { href: '/discover', label: 'Browse Approved Roses' },
+                            { href: '/account/bookings', label: 'My Rose Bookings' },
+                          ]
+                        : []),
+                      { href: '/membership/paywall', label: '24-Hour Daily Pass (₦3,000)' },
+                      { href: '/member/register', label: 'Invited Female Member Portal' },
+                      ...(isAdmin ? [{ href: '/admin', label: 'Administrator Console' }] : []),
+                      { href: '/safety', label: 'Safety & Moderation' },
+                      { href: '/privacy', label: 'Privacy Policy' },
+                      { href: '/terms', label: 'Terms & Conditions' },
+                      { href: '/contact', label: 'Support & Enquiries' },
+                    ]
+                ).map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}

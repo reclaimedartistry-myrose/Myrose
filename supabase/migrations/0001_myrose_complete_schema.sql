@@ -518,3 +518,32 @@ CREATE POLICY rose_bookings_active_customer_insert ON public.rose_bookings
     OR public.is_admin()
   );
 
+-- ============================================================================
+-- ROSE DASHBOARD OVERVIEW STATS, 50MB VIDEO/PHOTO MEDIA & CONCIERGE AGENT DESK
+-- ============================================================================
+ALTER TABLE public.member_profiles
+  ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE public.member_photos
+  ADD COLUMN IF NOT EXISTS media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+  ADD COLUMN IF NOT EXISTS file_size_bytes BIGINT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.agent_support_messages (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  member_nickname TEXT NOT NULL,
+  member_email TEXT NOT NULL,
+  topic TEXT NOT NULL DEFAULT 'General Assistance',
+  message TEXT NOT NULL,
+  agent_reply TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'replied', 'resolved')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.agent_support_messages ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY agent_support_messages_own_or_admin ON public.agent_support_messages
+  FOR ALL USING (user_id = auth.uid() OR public.is_admin())
+  WITH CHECK (user_id = auth.uid() OR public.is_admin());
+
+

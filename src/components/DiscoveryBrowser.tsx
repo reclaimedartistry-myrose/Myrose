@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   Heart,
   Link2,
@@ -20,6 +22,7 @@ import {
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
 import { BookRoseModal } from '@/components/BookRoseModal';
+import { ModernRangeSlider } from '@/components/ModernRangeSlider';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
 
 interface DiscoveryBrowserProps {
@@ -55,6 +58,8 @@ export function DiscoveryBrowser({
   const [radarOpen, setRadarOpen] = useState(false);
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [cardAnim, setCardAnim] = useState<'idle' | 'next' | 'prev'>('idle');
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const swipeStartRef = useRef<number | null>(null);
   const [poppedHeartId, setPoppedHeartId] = useState<string | null>(null);
   const [rememberedIds, setRememberedIds] = useState<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
@@ -368,38 +373,33 @@ export function DiscoveryBrowser({
               </select>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#FFD4E0]/80">
-              <div className="flex items-center gap-2">
-                <span>Age:</span>
-                <input
-                  type="number"
+            <div className="mt-4 grid gap-3 border-t border-white/10 pt-3.5 sm:grid-cols-12 sm:items-center">
+              <div className="sm:col-span-8">
+                <ModernRangeSlider
                   min={18}
-                  max={70}
-                  value={minAge}
-                  onChange={(e) => setMinAge(Math.max(18, Number(e.target.value) || 18))}
-                  className="w-14 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white"
-                />
-                <span>–</span>
-                <input
-                  type="number"
-                  min={18}
-                  max={80}
-                  value={maxAge}
-                  onChange={(e) => setMaxAge(Math.max(minAge, Number(e.target.value) || 55))}
-                  className="w-14 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white"
+                  max={65}
+                  minValue={minAge}
+                  maxValue={maxAge}
+                  onChange={(nextMin, nextMax) => {
+                    setMinAge(nextMin);
+                    setMaxAge(nextMax);
+                    setActiveCardIndex(0);
+                  }}
+                  label="Preferred Age Range"
+                  unitSuffix=" yrs"
                 />
               </div>
-              <span>
+              <div className="text-right text-[11px] text-[#FFD4E0]/85 sm:col-span-4">
                 <strong className="text-white">{filteredProfiles.length}</strong> Roses •{' '}
                 <strong className="text-white">{rememberedIds.length}</strong> saved
-              </span>
+              </div>
             </div>
           </div>
         )}
 
         {/* Micro-caption line */}
         <p className="mt-3.5 text-center text-[11px] leading-snug text-[#FFE4EC]/75">
-          Tap <strong className="font-semibold text-white">✕</strong> to skip • Tap{' '}
+          Swipe or use arrows to slide • Tap{' '}
           <strong className="font-semibold text-white">✓</strong> to save •{' '}
           {filteredProfiles.length} verified {filteredProfiles.length === 1 ? 'Rose' : 'Roses'}
         </p>
@@ -421,142 +421,309 @@ export function DiscoveryBrowser({
           </div>
         )}
 
-        {/* ==================== VIEW MODE 1: INTERACTIVE 3D CARD VIEW ==================== */}
+        {/* ==================== VIEW MODE 1: MODERN COVERFLOW / SWIPE SLIDER ==================== */}
         {viewMode === 'card' && spotlightProfile && (
           <div className="mt-14 sm:mt-16">
-            <div className="relative mx-auto max-w-sm">
+            <div className="relative mx-auto max-w-lg px-2 sm:px-10">
+              {/* Peek-Ahead Previous & Next Depth Cards (Desktop/Tablet Coverflow) */}
               {filteredProfiles.length > 1 && (
-                <div
-                  aria-hidden="true"
-                  className="absolute -inset-x-1.5 top-2.5 -bottom-1.5 rounded-3xl border border-white/10 bg-[#5C0C23]/45 sm:-inset-x-2 sm:rounded-[28px]"
-                />
+                <>
+                  {(() => {
+                    const prevP =
+                      filteredProfiles[
+                        (safeIndex - 1 + filteredProfiles.length) % filteredProfiles.length
+                      ];
+                    const nextP =
+                      filteredProfiles[(safeIndex + 1) % filteredProfiles.length];
+                    return (
+                      <>
+                        <div
+                          aria-hidden="true"
+                          onClick={() =>
+                            animateCardSwitch(
+                              () =>
+                                setActiveCardIndex(
+                                  (safeIndex - 1 + filteredProfiles.length) %
+                                    filteredProfiles.length
+                                ),
+                              'prev'
+                            )
+                          }
+                          className="hidden cursor-pointer overflow-hidden rounded-3xl border border-white/15 bg-[#3A0716]/65 p-3 opacity-45 blur-[0.5px] transition-all duration-300 hover:opacity-75 sm:absolute sm:left-0 sm:top-10 sm:block sm:w-44 sm:-translate-x-5 sm:scale-90 sm:-rotate-6"
+                        >
+                          <img
+                            src={prevP.primaryPhotoUrl}
+                            alt=""
+                            className="mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
+                          />
+                          <p className="mt-2 truncate text-center text-xs font-semibold text-white">
+                            {prevP.nickname}, {prevP.age}
+                          </p>
+                        </div>
+
+                        <div
+                          aria-hidden="true"
+                          onClick={() =>
+                            animateCardSwitch(
+                              () =>
+                                setActiveCardIndex(
+                                  (safeIndex + 1) % filteredProfiles.length
+                                ),
+                              'next'
+                            )
+                          }
+                          className="hidden cursor-pointer overflow-hidden rounded-3xl border border-white/15 bg-[#3A0716]/65 p-3 opacity-45 blur-[0.5px] transition-all duration-300 hover:opacity-75 sm:absolute sm:right-0 sm:top-10 sm:block sm:w-44 sm:translate-x-5 sm:scale-90 sm:rotate-6"
+                        >
+                          <img
+                            src={nextP.primaryPhotoUrl}
+                            alt=""
+                            className="mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
+                          />
+                          <p className="mt-2 truncate text-center text-xs font-semibold text-white">
+                            {nextP.nickname}, {nextP.age}
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
+
+                  {/* Modern Frosted Prev / Next Slider Buttons */}
+                  <button
+                    type="button"
+                    aria-label="Previous Rose"
+                    onClick={() =>
+                      animateCardSwitch(
+                        () =>
+                          setActiveCardIndex(
+                            (safeIndex - 1 + filteredProfiles.length) %
+                              filteredProfiles.length
+                          ),
+                        'prev'
+                      )
+                    }
+                    className="absolute -left-1 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:left-0"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next Rose"
+                    onClick={() =>
+                      animateCardSwitch(
+                        () =>
+                          setActiveCardIndex(
+                            (safeIndex + 1) % filteredProfiles.length
+                          ),
+                        'next'
+                      )
+                    }
+                    className="absolute -right-1 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:right-0"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
               )}
 
-              <InteractiveTiltSurface maxTilt={6} className="rounded-3xl sm:rounded-[28px]">
-                <div
-                  className={`velvet-card relative rounded-3xl px-4 pb-5 pt-16 text-center transition-all duration-200 sm:rounded-[28px] sm:px-6 sm:pt-20 ${
-                    cardAnim === 'next'
-                      ? 'translate-x-4 scale-[0.97] opacity-40'
-                      : cardAnim === 'prev'
-                        ? '-translate-x-4 scale-[0.97] opacity-40'
-                        : 'translate-x-0 scale-100 opacity-100'
-                  }`}
-                >
-                  {/* Overlapping Circular Portrait */}
-                  <Link
-                    href={`/profiles/${spotlightProfile.id}`}
-                    className="group absolute -top-12 left-1/2 -translate-x-1/2 sm:-top-14"
+              {/* Active Center Slide with Gesture Drag */}
+              <div
+                onPointerDown={(e) => {
+                  if (filteredProfiles.length <= 1) return;
+                  swipeStartRef.current = e.clientX;
+                }}
+                onPointerMove={(e) => {
+                  if (swipeStartRef.current === null) return;
+                  const dx = e.clientX - swipeStartRef.current;
+                  setDragOffsetX(Math.max(-140, Math.min(140, dx)));
+                }}
+                onPointerUp={() => {
+                  if (swipeStartRef.current === null) return;
+                  if (dragOffsetX <= -50 && filteredProfiles.length > 1) {
+                    animateCardSwitch(
+                      () =>
+                        setActiveCardIndex(
+                          (safeIndex + 1) % filteredProfiles.length
+                        ),
+                      'next'
+                    );
+                  } else if (dragOffsetX >= 50 && filteredProfiles.length > 1) {
+                    animateCardSwitch(
+                      () =>
+                        setActiveCardIndex(
+                          (safeIndex - 1 + filteredProfiles.length) %
+                            filteredProfiles.length
+                        ),
+                      'prev'
+                    );
+                  }
+                  swipeStartRef.current = null;
+                  setDragOffsetX(0);
+                }}
+                onPointerCancel={() => {
+                  swipeStartRef.current = null;
+                  setDragOffsetX(0);
+                }}
+                className="relative z-10 mx-auto max-w-sm touch-pan-y select-none transition-transform duration-200 ease-out"
+                style={{
+                  transform: `translate3d(${dragOffsetX * 0.55}px, 0, 0) rotate(${(
+                    dragOffsetX * 0.03
+                  ).toFixed(2)}deg)`,
+                }}
+              >
+                <InteractiveTiltSurface maxTilt={5} className="rounded-3xl sm:rounded-[28px]">
+                  <div
+                    className={`velvet-card relative rounded-3xl px-4 pb-5 pt-16 text-center transition-all duration-200 sm:rounded-[28px] sm:px-6 sm:pt-20 ${
+                      cardAnim === 'next'
+                        ? 'translate-x-5 scale-[0.96] opacity-40'
+                        : cardAnim === 'prev'
+                          ? '-translate-x-5 scale-[0.96] opacity-40'
+                          : 'translate-x-0 scale-100 opacity-100'
+                    }`}
                   >
-                    <div className="relative h-28 w-28 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)] sm:h-32 sm:w-32">
-                      <img
-                        src={spotlightProfile.primaryPhotoUrl}
-                        alt={spotlightProfile.nickname}
-                        className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
-                      />
+                    {/* Overlapping Circular Portrait */}
+                    <Link
+                      href={`/profiles/${spotlightProfile.id}`}
+                      className="group absolute -top-12 left-1/2 -translate-x-1/2 sm:-top-14"
+                    >
+                      <div className="relative h-28 w-28 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)] sm:h-32 sm:w-32">
+                        <img
+                          src={spotlightProfile.primaryPhotoUrl}
+                          alt={spotlightProfile.nickname}
+                          draggable={false}
+                          className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      </div>
+                    </Link>
+
+                    <h2 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">
+                      {spotlightProfile.nickname}, {spotlightProfile.age}
+                    </h2>
+                    <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
+                        {spotlightProfile.generalLocation} • VERIFIED
+                      </span>
+                      <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                        ₦{spotlightProfile.priceTagNgn.toLocaleString()}
+                      </span>
                     </div>
-                  </Link>
+                    <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
+                      {spotlightProfile.shortBio}
+                    </p>
 
-                  <h2 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-white sm:text-xl">
-                    {spotlightProfile.nickname}, {spotlightProfile.age}
-                  </h2>
-                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-                    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
-                      {spotlightProfile.generalLocation} • VERIFIED
-                    </span>
-                    <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
-                      ₦{spotlightProfile.priceTagNgn.toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
-                    {spotlightProfile.shortBio}
-                  </p>
+                    {/* Interest Micro-Tags */}
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                      {spotlightProfile.interests.slice(0, 3).map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setInterestFilter((cur) => (cur === tag ? 'all' : tag))}
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition hover:-translate-y-0.5 active:scale-95 ${
+                            interestFilter === tag
+                              ? 'border-white/50 bg-[#E11D48] text-white'
+                              : 'border-white/16 bg-black/20 text-[#FFD4E0]/85 hover:border-white/35'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
 
-                  {/* Interest Micro-Tags */}
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                    {spotlightProfile.interests.slice(0, 3).map((tag) => (
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       <button
-                        key={tag}
                         type="button"
-                        onClick={() => setInterestFilter((cur) => (cur === tag ? 'all' : tag))}
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition hover:-translate-y-0.5 active:scale-95 ${
-                          interestFilter === tag
-                            ? 'border-white/50 bg-[#E11D48] text-white'
-                            : 'border-white/16 bg-black/20 text-[#FFD4E0]/85 hover:border-white/35'
-                        }`}
+                        onClick={() => setBookingProfile(spotlightProfile)}
+                        className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
                       >
-                        {tag}
+                        Book • ₦{spotlightProfile.priceTagNgn.toLocaleString()}
                       </button>
-                    ))}
+                      <Link
+                        href={`/profiles/${spotlightProfile.id}`}
+                        className="btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                      >
+                        Profile
+                      </Link>
+                    </div>
+
+                    {/* Tactile Bottom Action Strip inside Card */}
+                    <div className="mt-4 flex items-center justify-center gap-3 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3.5">
+                      <button
+                        type="button"
+                        onClick={handleRewind}
+                        title="Previous / Undo"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDismissCurrent(spotlightProfile.id)}
+                        title="Skip for now"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleRemember(spotlightProfile.id);
+                          if (filteredProfiles.length > 1) {
+                            animateCardSwitch(
+                              () =>
+                                setActiveCardIndex((i) => (i + 1) % filteredProfiles.length),
+                              'next'
+                            );
+                          }
+                        }}
+                        title="Save Rose"
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
+                          rememberedIds.includes(spotlightProfile.id)
+                            ? 'border-white/60 bg-[#E11D48] text-white shadow-[0_0_18px_rgba(225,29,72,0.65)]'
+                            : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
+                        } ${poppedHeartId === spotlightProfile.id ? 'animate-heart-pop' : ''}`}
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+
+                      <Link
+                        href={`/profiles/${spotlightProfile.id}`}
+                        title="Open full profile"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                      >
+                        <Link2 className="h-4 w-4" />
+                      </Link>
+                    </div>
                   </div>
+                </InteractiveTiltSurface>
+              </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {/* Modern Capsule Pagination Dots */}
+              {filteredProfiles.length > 1 && (
+                <div className="mt-4 flex items-center justify-center gap-1.5">
+                  {filteredProfiles.map((item, idx) => (
                     <button
+                      key={item.id}
                       type="button"
-                      onClick={() => setBookingProfile(spotlightProfile)}
-                      className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
-                    >
-                      Book • ₦{spotlightProfile.priceTagNgn.toLocaleString()}
-                    </button>
-                    <Link
-                      href={`/profiles/${spotlightProfile.id}`}
-                      className="btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
-                    >
-                      Profile
-                    </Link>
-                  </div>
-
-                  {/* Tactile Bottom Action Strip inside Card */}
-                  <div className="mt-4 flex items-center justify-center gap-3 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3.5">
-                    <button
-                      type="button"
-                      onClick={handleRewind}
-                      title="Previous / Undo"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDismissCurrent(spotlightProfile.id)}
-                      title="Skip for now"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        toggleRemember(spotlightProfile.id);
-                        if (filteredProfiles.length > 1) {
-                          animateCardSwitch(
-                            () =>
-                              setActiveCardIndex((i) => (i + 1) % filteredProfiles.length),
-                            'next'
-                          );
-                        }
-                      }}
-                      title="Save Rose"
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
-                        rememberedIds.includes(spotlightProfile.id)
-                          ? 'border-white/60 bg-[#E11D48] text-white shadow-[0_0_18px_rgba(225,29,72,0.65)]'
-                          : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
-                      } ${poppedHeartId === spotlightProfile.id ? 'animate-heart-pop' : ''}`}
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-
-                    <Link
-                      href={`/profiles/${spotlightProfile.id}`}
-                      title="Open full profile"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
-                    >
-                      <Link2 className="h-4 w-4" />
-                    </Link>
-                  </div>
+                      aria-label={`Slide to ${item.nickname}`}
+                      onClick={() =>
+                        animateCardSwitch(
+                          () => setActiveCardIndex(idx),
+                          idx > safeIndex ? 'next' : 'prev'
+                        )
+                      }
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        idx === safeIndex
+                          ? 'w-8 bg-gradient-to-r from-[#FDA4BA] to-[#F43F6E] shadow-[0_0_10px_rgba(244,63,110,0.75)]'
+                          : 'w-2 bg-white/25 hover:bg-white/50'
+                      }`}
+                    />
+                  ))}
+                  <span className="ml-2 text-[11px] font-medium tabular-nums text-[#FFD4E0]/75">
+                    {safeIndex + 1} / {filteredProfiles.length}
+                  </span>
                 </div>
-              </InteractiveTiltSurface>
+              )}
             </div>
 
             {/* Scroll-Revealed Interactive Grid of All Approved Roses — Roomy on Mobile! */}

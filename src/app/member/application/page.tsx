@@ -749,32 +749,45 @@ export default function MemberApplicationFormPage() {
             Curate your genuine photographs, biography, personality, and companionship interests.
           </p>
 
-          {/* Photographs Upload */}
+          {/* Photographs & Videos Upload */}
           <div className="mt-6">
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-              Profile &amp; Gallery Photographs (Genuine Portraits Required) *
+              Profile Photos &amp; Videos (Up to 50MB Each) *
             </label>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {photos.map((p) => (
-                <div
-                  key={p.id}
-                  className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/14 bg-warmwhite-subtle"
-                >
-                  <img src={p.photo_url} alt="" className="h-full w-full object-cover" />
-                  <span className="absolute left-2 top-2 rounded-full bg-charcoal/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                    {p.is_primary ? 'Primary' : p.approval_status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePhoto(p.id)}
-                    aria-label="Remove photo"
-                    className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-rose-300 hover:bg-black/90"
+              {photos.map((p) => {
+                const isVideo = /\.(mp4|webm|mov|ogv)(\?|$)/i.test(p.photo_url);
+                return (
+                  <div
+                    key={p.id}
+                    className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/14 bg-warmwhite-subtle"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+                    {isVideo ? (
+                      <video
+                        src={p.photo_url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full bg-black object-cover"
+                      />
+                    ) : (
+                      <img src={p.photo_url} alt="" className="h-full w-full object-cover" />
+                    )}
+                    <span className="absolute left-2 top-2 rounded-full bg-charcoal/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                      {p.is_primary ? 'Primary' : isVideo ? 'Video' : p.approval_status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePhoto(p.id)}
+                      aria-label="Remove media"
+                      className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-rose-300 hover:bg-black/90"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
 
               <label className="flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-burgundy-300 bg-warmwhite p-4 text-center text-xs font-semibold text-burgundy-700 hover:bg-burgundy-50">
                 <Camera className="h-6 w-6" />
@@ -783,11 +796,11 @@ export default function MemberApplicationFormPage() {
                     ? 'Uploading...'
                     : photos.length === 0
                       ? 'Upload Primary Photo'
-                      : 'Add Gallery Photo'}
+                      : 'Add Photo / Video (Max 50MB)'}
                 </span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
                   onChange={(e) => handlePhotoUpload(e, photos.length === 0)}
                   className="hidden"
                 />

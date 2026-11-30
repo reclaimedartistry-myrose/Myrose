@@ -8,6 +8,7 @@ import {
   listAllBookingsForAdmin,
   listBookingsForCustomer,
   listBookingsForMember,
+  markBookingMeetupCompleted,
 } from '@/lib/db';
 import { computeBookingPricing } from '@/lib/booking-pricing';
 import { initializeBookingPaystackPayment } from '@/lib/paystack';
@@ -234,3 +235,26 @@ export async function POST(req: NextRequest) {
     pricing,
   });
 }
+
+export async function PATCH(req: NextRequest) {
+  const ctx = await getAuthContext();
+  if (!ctx.user || ctx.user.role !== 'member') {
+    return NextResponse.json(
+      { error: 'Only the booked Rose can mark a meetup as completed.' },
+      { status: 403 }
+    );
+  }
+
+  const body = (await req.json()) as { bookingId?: string };
+  if (!body.bookingId) {
+    return NextResponse.json({ error: 'bookingId is required.' }, { status: 400 });
+  }
+
+  const updated = markBookingMeetupCompleted(body.bookingId, ctx.user.id);
+  if (!updated) {
+    return NextResponse.json({ error: 'Booking not found.' }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true, booking: updated });
+}
+

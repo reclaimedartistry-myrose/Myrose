@@ -45,6 +45,8 @@ export interface ActiveMembershipInfo {
 export interface PublicPhoto {
   id: string;
   photoUrl: string;
+  mediaType?: 'image' | 'video';
+  fileSizeBytes?: number;
   isPrimary: boolean;
   approvalStatus: 'pending' | 'approved' | 'rejected';
   displayOrder: number;
@@ -63,6 +65,7 @@ export interface PublicMemberProfile {
   state: string;
   lga: string;
   priceTagNgn: number;
+  viewsCount?: number;
   shortBio: string;
   aboutMe: string;
   interests: string[];
@@ -189,3 +192,16 @@ export interface LocationItem {
   latitude: number;
   longitude: number;
 }
+
+export interface AgentSupportMessage {
+  id: string;
+  userId: string;
+  memberNickname: string;
+  memberEmail: string;
+  topic: string;
+  message: string;
+  agentReply: string | null;
+  status: 'open' | 'replied' | 'resolved';
+  createdAt: string;
+}
+

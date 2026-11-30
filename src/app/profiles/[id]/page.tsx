@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, BadgeCheck, Globe, Heart, ShieldCheck } from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
-import { getApprovedPublicProfileById } from '@/lib/db';
+import { getApprovedPublicProfileById, incrementProfileViews } from '@/lib/db';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
 import { ProfileBookingCard } from '@/components/ProfileBookingCard';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
@@ -17,6 +17,10 @@ export default async function MemberProfileDetailPage({
 
   if (!ctx.user) {
     redirect(`/login?next=${encodeURIComponent(`/profiles/${id}`)}`);
+  }
+
+  if (ctx.user.role === 'member') {
+    redirect('/member/dashboard?tab=profile');
   }
 
   if (!ctx.isAdmin) {
@@ -34,6 +38,11 @@ export default async function MemberProfileDetailPage({
   const profile = getApprovedPublicProfileById(id, ctx.user.id);
   if (!profile) {
     notFound();
+  }
+
+  // Track real customer profile views for the Rose's Overview dashboard
+  if (ctx.user.role === 'customer') {
+    incrementProfileViews(profile.id);
   }
 
   return (

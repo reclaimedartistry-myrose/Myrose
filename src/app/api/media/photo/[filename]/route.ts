@@ -1,10 +1,11 @@
+import fs from 'node:fs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb } from '@/lib/db';
-import { readStoredPhotoFile } from '@/lib/storage';
+import { getStoredMediaPathAndMime } from '@/lib/storage';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ filename: string }> }
 ) {
   const { filename } = await context.params;
@@ -37,15 +38,53 @@ export async function GET(
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  const file = readStoredPhotoFile(filename);
-  if (!file) {
+  const meta = getStoredMediaPathAndMime(filename);
+  if (!meta) {
     return new NextResponse('Not found', { status: 404 });
   }
 
-  return new NextResponse(new Uint8Array(file.buffer), {
+  // Support HTTP Byte-Range streaming for smooth MP4/WebM/MOV video playback on mobile & desktop
+  const range = req.headers.get('range');
+  if (range && meta.isVideo) {
+    const match = /bytes=(\d*)-(\d*)/.exec(range);
+    const start = match && match[1] ? parseInt(match[1], 10) : 0;
+    const end =
+      match && match[2]
+        ? Math.min(meta.size - 1, parseInt(match[2], 10))
+        : Math.min(meta.size - 1, start + 2 * 1024 * 1024 - 1);
+
+    if (start >= meta.size || start > end) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${meta.size}` },
+      });
+    }
+
+    const chunkLen = end - start + 1;
+    const fd = fs.openSync(meta.fullPath, 'r');
+    const buf = Buffer.alloc(chunkLen);
+    fs.readSync(fd, buf, 0, chunkLen, start);
+    fs.closeSync(fd);
+
+    return new NextResponse(new Uint8Array(buf), {
+      status: 206,
+      headers: {
+        'Content-Type': meta.contentType,
+        'Content-Length': String(chunkLen),
+        'Content-Range': `bytes ${start}-${end}/${meta.size}`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'private, max-age=3600',
+      },
+    });
+  }
+
+  const fullBuf = fs.readFileSync(meta.fullPath);
+  return new NextResponse(new Uint8Array(fullBuf), {
     status: 200,
     headers: {
-      'Content-Type': file.contentType,
+      'Content-Type': meta.contentType,
+      'Content-Length': String(meta.size),
+      'Accept-Ranges': 'bytes',
       'Cache-Control': 'private, max-age=3600',
     },
   });
