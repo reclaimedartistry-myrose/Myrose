@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail, Sparkles } from '@/components/PremiumIcons';
 
 function MemberRegisterContent() {
   const router = useRouter();

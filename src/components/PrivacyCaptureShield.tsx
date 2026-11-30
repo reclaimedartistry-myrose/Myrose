@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeOff, Lock, ShieldAlert } from 'lucide-react';
+import { EyeOff, Lock, ShieldAlert } from '@/components/PremiumIcons';
 
 interface PrivacyCaptureShieldProps {
   children: React.ReactNode;

@@ -10,7 +10,7 @@ import {
   Lock,
   RotateCw,
   ShieldCheck,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 
 type AuthFace = 'signin' | 'signup';

@@ -28,7 +28,7 @@ import {
   Trash2,
   Upload,
   UserCheck,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { MemberPriceTagManager } from '@/components/MemberPriceTagManager';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';

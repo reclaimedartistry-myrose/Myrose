@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Clock, CreditCard, Crown } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, CreditCard, Crown } from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, listPaymentsForUser } from '@/lib/db';
 import { MembershipCountdown } from '@/components/MembershipCountdown';

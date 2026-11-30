@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { CreditCard, Lock } from 'lucide-react';
+import { CreditCard, Lock } from '@/components/PremiumIcons';
 
 interface PaywallPurchaseButtonProps {
   isSignedIn: boolean;

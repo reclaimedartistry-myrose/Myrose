@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
 import type { ApprovedEmailRecord } from '@/lib/types';
 

@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
   XCircle,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
 import type { PrivateMemberDetails } from '@/lib/types';
 

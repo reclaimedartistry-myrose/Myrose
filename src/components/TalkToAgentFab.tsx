@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Headset, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Headset, Loader2, Send, Sparkles, X } from '@/components/PremiumIcons';
 import type { AgentSupportMessage } from '@/lib/types';
 
 interface TalkToAgentFabProps {

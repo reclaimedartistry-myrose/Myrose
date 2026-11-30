@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, Flag, X } from 'lucide-react';
+import { Ban, Flag, X } from '@/components/PremiumIcons';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
 import type { PublicPhoto } from '@/lib/types';
 

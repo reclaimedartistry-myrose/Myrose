@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from '@/components/PremiumIcons';
 
 export default function AdminLoginPage() {
   const router = useRouter();

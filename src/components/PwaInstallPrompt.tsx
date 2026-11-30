@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Download, Smartphone, X } from 'lucide-react';
+import { Download, Smartphone, X } from '@/components/PremiumIcons';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;

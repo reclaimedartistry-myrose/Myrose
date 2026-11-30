@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Flag, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { CheckCircle2, Flag, Lock, ShieldCheck, UserCheck } from '@/components/PremiumIcons';
 
 export default function SafetyCentrePage() {
   const [category, setCategory] = useState('Profile or photograph concern');

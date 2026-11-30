@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Coins, Percent } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Coins, Percent } from '@/components/PremiumIcons';
 import { getAllBookingOptionBreakdowns } from '@/lib/booking-pricing';
 
 interface MemberPriceTagManagerProps {

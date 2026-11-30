@@ -12,7 +12,7 @@ import {
   Phone,
   Sparkles,
   X,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { getAllBookingOptionBreakdowns } from '@/lib/booking-pricing';
 import type { BookingPaymentOption, PublicMemberProfile } from '@/lib/types';
 

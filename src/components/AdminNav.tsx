@@ -10,7 +10,7 @@ import {
   LayoutDashboard,
   MailPlus,
   Users,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 
 const ADMIN_LINKS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },

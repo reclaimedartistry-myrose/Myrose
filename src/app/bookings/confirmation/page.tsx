@@ -14,7 +14,7 @@ import {
   MapPin,
   Phone,
   Sparkles,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import type { RoseBookingRecord } from '@/lib/types';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 

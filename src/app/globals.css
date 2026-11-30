@@ -504,6 +504,11 @@ html[data-privacy-shield='locked'] [data-privacy-blackout-veil] {
   visibility: visible !important;
 }
 
+/* Bespoke Duotone Luxury Icon Polish */
+.mr-lux-icon {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.36));
+}
+
 @media print {
   body * {
     display: none !important;

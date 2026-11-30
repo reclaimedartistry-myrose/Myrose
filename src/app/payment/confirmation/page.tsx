@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import type { ActiveMembershipInfo } from '@/lib/types';
 

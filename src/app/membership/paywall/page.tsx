@@ -8,7 +8,7 @@ import {
   MapPin,
   ShieldCheck,
   Smartphone,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { getPlatformSettings } from '@/lib/db';
 import { MembershipCountdown } from '@/components/MembershipCountdown';

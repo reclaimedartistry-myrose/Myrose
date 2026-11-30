@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Mail, MapPin, Send } from 'lucide-react';
+import { CheckCircle2, Mail, MapPin, Send } from '@/components/PremiumIcons';
 
 export default function ContactAndSupportPage() {
   const [name, setName] = useState('');

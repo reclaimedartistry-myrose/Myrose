@@ -8,7 +8,7 @@ import {
   Globe,
   Heart,
   ShieldCheck,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import {
   getApprovedPublicProfileById,

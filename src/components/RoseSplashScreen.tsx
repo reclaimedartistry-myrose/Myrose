@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '@/components/PremiumIcons';
 import { RomanticRose3DScene } from '@/components/RomanticRose3DScene';
 
 interface RoseSplashScreenProps {

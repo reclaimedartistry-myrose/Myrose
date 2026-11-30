@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock } from '@/components/PremiumIcons';
 
 interface MembershipCountdownProps {
   expiresAt: string;

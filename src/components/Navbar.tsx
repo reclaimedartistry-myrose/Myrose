@@ -15,7 +15,7 @@ import {
   Sparkles,
   User,
   X,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import type { ActiveMembershipInfo, SessionUser } from '@/lib/types';
 

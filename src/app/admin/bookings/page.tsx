@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { CalendarClock, Coins, Mail, MapPin, Phone } from 'lucide-react';
+import { CalendarClock, Coins, Mail, MapPin, Phone } from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { listAllBookingsForAdmin } from '@/lib/db';
 import { AdminNav } from '@/components/AdminNav';

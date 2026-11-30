@@ -12,7 +12,7 @@ import {
   Save,
   Send,
   Trash2,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { AKWA_IBOM_LGAS, NIGERIAN_STATES } from '@/lib/locations-data';
 
 const SUGGESTED_INTERESTS = [

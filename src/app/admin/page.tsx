@@ -9,7 +9,7 @@ import {
   MailPlus,
   ShieldAlert,
   Users,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, getPlatformSettings } from '@/lib/db';
 import { AdminNav } from '@/components/AdminNav';

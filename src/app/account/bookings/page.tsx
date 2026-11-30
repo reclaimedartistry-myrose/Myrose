@@ -8,7 +8,7 @@ import {
   MapPin,
   Phone,
   Sparkles,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { listBookingsForCustomer } from '@/lib/db';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';

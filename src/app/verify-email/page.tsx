@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle2, MailCheck, RefreshCw } from 'lucide-react';
+import { CheckCircle2, MailCheck, RefreshCw } from '@/components/PremiumIcons';
 
 function VerifyEmailContent() {
   const router = useRouter();

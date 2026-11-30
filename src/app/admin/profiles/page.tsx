@@ -10,7 +10,7 @@ import {
   PlayCircle,
   ShieldAlert,
   X,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
 
 interface ProfileRow {

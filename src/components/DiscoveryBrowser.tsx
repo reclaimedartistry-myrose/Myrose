@@ -18,7 +18,7 @@ import {
   RotateCcw,
   Search,
   X,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
 import { BookRoseModal } from '@/components/BookRoseModal';

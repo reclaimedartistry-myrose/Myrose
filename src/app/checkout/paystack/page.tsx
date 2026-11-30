@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, CreditCard, Lock, Percent, ShieldCheck, Smartphone } from 'lucide-react';
+import { Building2, CreditCard, Lock, Percent, ShieldCheck, Smartphone } from '@/components/PremiumIcons';
 
 function PaystackSandboxGatewayContent() {
   const router = useRouter();

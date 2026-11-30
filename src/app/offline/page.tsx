@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { WifiOff, RefreshCw } from 'lucide-react';
+import { WifiOff, RefreshCw } from '@/components/PremiumIcons';
 
 export default function OfflinePage() {
   return (

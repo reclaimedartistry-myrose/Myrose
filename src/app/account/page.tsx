@@ -11,7 +11,7 @@ import {
   MapPin,
   ShieldAlert,
   User,
-} from 'lucide-react';
+} from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type { ActiveMembershipInfo, SessionUser } from '@/lib/types';

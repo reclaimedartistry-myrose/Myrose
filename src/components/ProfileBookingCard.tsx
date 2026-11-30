@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CalendarHeart, CreditCard } from 'lucide-react';
+import { CalendarHeart, CreditCard } from '@/components/PremiumIcons';
 import { getAllBookingOptionBreakdowns } from '@/lib/booking-pricing';
 import { BookRoseModal } from '@/components/BookRoseModal';
 import type { PublicMemberProfile } from '@/lib/types';

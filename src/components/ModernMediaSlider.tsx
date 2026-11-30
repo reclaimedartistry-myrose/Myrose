@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Expand, Film, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Expand, Film, X } from '@/components/PremiumIcons';
 import type { PublicPhoto } from '@/lib/types';
 
 interface ModernMediaSliderProps {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut, ShieldCheck, Sparkles } from 'lucide-react';
+import { LogOut, ShieldCheck, Sparkles } from '@/components/PremiumIcons';
 import { RoseSplashScreen } from '@/components/RoseSplashScreen';
 
 interface MinimalRoseCanvasProps {

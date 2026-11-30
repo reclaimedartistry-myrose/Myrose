@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from '@/components/PremiumIcons';
 
 export default function PrivacyPolicyPage() {
   return (
