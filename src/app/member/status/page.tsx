@@ -81,43 +81,43 @@ export default async function MemberApplicationStatusPage() {
   const current = statusMeta[status] || statusMeta.draft;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-3xl px-3.5 pb-28 pt-6 sm:px-6 sm:pt-10">
       <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
         Member Application Tracker
       </span>
-      <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <h1 className="mt-1 text-xl font-bold leading-tight text-charcoal sm:text-3xl">
         Application Status
       </h1>
 
-      <div className="card-rose mt-6 p-7">
+      <div className="card-rose mt-6 p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-warmwhite-subtle">
+          <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-warmwhite-subtle sm:h-14 sm:w-14">
               {current.icon}
             </div>
-            <div>
+            <div className="min-w-0">
               <span
                 className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold uppercase ${current.badgeClass}`}
               >
                 {status.replace('_', ' ')}
               </span>
-              <h2 className="mt-2 text-2xl font-bold text-charcoal">
+              <h2 className="mt-2 text-lg font-bold text-charcoal sm:text-2xl">
                 {current.title}
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-charcoal-secondary">
+              <p className="mt-1.5 text-xs leading-relaxed text-charcoal-secondary sm:text-sm">
                 {current.desc}
               </p>
             </div>
           </div>
 
-          <div className="flex gap-2">
-            <Link href="/member/application" className="btn-burgundy text-xs">
-              <Edit3 className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap gap-2">
+            <Link href="/member/application" className="btn-burgundy whitespace-nowrap text-xs">
+              <Edit3 className="h-3.5 w-3.5 shrink-0" />
               {status === 'draft' || status === 'corrections_requested'
                 ? 'Continue Application'
                 : 'Update Profile'}
             </Link>
-            <Link href="/member/dashboard" className="btn-outline-rose text-xs">
+            <Link href="/member/dashboard" className="btn-outline-rose whitespace-nowrap text-xs">
               Member Dashboard
             </Link>
           </div>
@@ -129,7 +129,7 @@ export default async function MemberApplicationStatusPage() {
           </div>
         )}
 
-        <div className="mt-6 grid gap-3 border-t border-white/14 pt-5 text-xs text-charcoal-secondary sm:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/14 pt-5 text-xs text-charcoal-secondary sm:grid-cols-3">
           <div>
             <span className="block text-charcoal-muted">Last Saved</span>
             <strong className="text-charcoal">

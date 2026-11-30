@@ -117,17 +117,17 @@ export default function AdminProfileManagementPage() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Profile &amp; Moderation Management
         </h1>
-        <p className="mt-1 text-sm text-charcoal-secondary">
+        <p className="mt-1 text-xs text-charcoal-secondary sm:text-sm">
           Manage published profiles, suspend or reactivate members, edit authorised profile fields,
           and resolve customer reports.
         </p>
 
         {/* Published & Suspended Profiles Grid */}
-        <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {loading ? (
             <p className="text-sm text-charcoal-secondary">Loading profiles...</p>
           ) : (

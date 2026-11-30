@@ -58,7 +58,7 @@ export default function SafetyCentrePage() {
       </div>
 
       {/* Safety Pillars */}
-      <div className="mt-10 grid gap-5 md:grid-cols-3">
+      <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
         <div className="card-rose p-6">
           <UserCheck className="h-6 w-6 text-burgundy-700" />
           <h2 className="mt-3 text-xl font-bold text-charcoal">
@@ -113,7 +113,7 @@ export default function SafetyCentrePage() {
         )}
 
         <div className="mt-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                 Report Category

@@ -39,8 +39,8 @@ export default function ContactAndSupportPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      <div className="grid gap-8 md:grid-cols-12">
+    <div className="mx-auto max-w-4xl px-3.5 pb-24 pt-8 sm:px-6 sm:pb-12 sm:pt-12">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <div className="md:col-span-5">
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Concierge &amp; Member Desk

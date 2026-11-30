@@ -125,7 +125,7 @@ export default async function MembershipPaywallPage({
               {settings.paymentDescription}
             </p>
 
-            <ul className="mt-4 grid gap-2 text-xs text-[#FFE4EC]/90 sm:grid-cols-2 sm:gap-2.5">
+            <ul className="mt-4 grid grid-cols-1 gap-2 text-xs text-[#FFE4EC]/90 sm:grid-cols-2 sm:gap-2.5">
               {[
                 `Full ${settings.membershipDurationHours} hours from server verification`,
                 'View all approved Rose photographs & profiles',

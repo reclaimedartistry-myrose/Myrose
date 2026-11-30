@@ -406,13 +406,13 @@ export default function MemberApplicationFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+    <div className="mx-auto max-w-4xl px-3.5 pb-28 pt-6 sm:px-6 sm:pt-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
             Member Profile Application • Status: {appStatus.replace('_', ' ').toUpperCase()}
           </span>
-          <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+          <h1 className="mt-1 text-xl font-bold leading-tight text-charcoal sm:text-3xl">
             Complete Your My Rose Application
           </h1>
         </div>
@@ -461,7 +461,7 @@ export default function MemberApplicationFormPage() {
             visible only to administrators.
           </p>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                 Public Nickname *
@@ -632,7 +632,7 @@ export default function MemberApplicationFormPage() {
             view or query this information.
           </p>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                 Private Residential Address *
@@ -870,7 +870,7 @@ export default function MemberApplicationFormPage() {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                   Personality Description *

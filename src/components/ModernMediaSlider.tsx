@@ -71,7 +71,7 @@ export function ModernMediaSlider({
   };
 
   return (
-    <div>
+    <div className="min-w-0 max-w-full">
       <div className="velvet-card overflow-hidden rounded-[28px] p-2.5">
         {/* Main Modern Slide Stage */}
         <div
@@ -202,25 +202,25 @@ export function ModernMediaSlider({
 
         {/* Bottom Back / Forward Navigation Bar */}
         {items.length > 1 && (
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-black/25 px-3 py-1.5">
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-black/25 px-2.5 py-1.5 sm:px-3">
             <button
               type="button"
               onClick={goPrev}
-              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95 sm:px-3"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
               <span>Back</span>
             </button>
-            <span className="text-[11px] font-medium tabular-nums text-[#FFD4E0]/85">
-              Slide {safeIndex + 1} of {items.length}
+            <span className="shrink-0 whitespace-nowrap text-[11px] font-medium tabular-nums text-[#FFD4E0]/85">
+              {safeIndex + 1} / {items.length}
             </span>
             <button
               type="button"
               onClick={goNext}
-              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95 sm:px-3"
             >
               <span>Forward</span>
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           </div>
         )}

@@ -73,10 +73,10 @@ export default async function MemberProfileDetailPage({
 
   return (
     <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
-      <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
+      <section className="mx-auto max-w-4xl px-3 pb-24 pt-2 sm:px-6 sm:pb-12">
       <div
         data-reveal="up"
-        className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
         {/* Top Navigation Row inside Velvet Stage: All Roses + Back / Forward Rose Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -120,9 +120,9 @@ export default async function MemberProfileDetailPage({
           </div>
         </div>
 
-        <div className="mt-6 grid gap-7 lg:grid-cols-12">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-7">
           {/* Left / Top Column: Circular Halo + Full Portrait Gallery & Moderation Controls */}
-          <div data-reveal="scale" className="lg:col-span-5">
+          <div data-reveal="scale" className="min-w-0 lg:col-span-5">
             <ProfileGalleryAndSafety
               profileId={profile.id}
               nickname={profile.nickname}
@@ -133,7 +133,7 @@ export default async function MemberProfileDetailPage({
           </div>
 
           {/* Right Column: Clean Reference-Style Hairline Sections */}
-          <div data-reveal="up" className="lg:col-span-7">
+          <div data-reveal="up" className="min-w-0 lg:col-span-7">
             <div>
               <h1 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
                 {profile.nickname}, {profile.age}
@@ -170,7 +170,7 @@ export default async function MemberProfileDetailPage({
                 </p>
               </div>
 
-              <div className="grid gap-4 border-t hairline-rose pt-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 border-t hairline-rose pt-4 sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold text-white/90">Personality</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
@@ -209,17 +209,17 @@ export default async function MemberProfileDetailPage({
 
             {/* Bottom Back / Forward Rose Navigation */}
             {prevProfile && nextProfile && (
-              <div className="mt-5 flex items-center justify-between gap-2.5 border-t hairline-rose pt-4">
+              <div className="mt-5 grid grid-cols-2 gap-2 border-t hairline-rose pt-4">
                 <Link
                   href={`/profiles/${prevProfile.id}`}
-                  className="velvet-pill min-w-0 px-3.5 py-2 text-xs"
+                  className="velvet-pill min-w-0 w-full px-3 py-2 text-xs"
                 >
                   <ChevronLeft className="h-4 w-4 shrink-0" />
                   <span className="truncate">Back: {prevProfile.nickname}</span>
                 </Link>
                 <Link
                   href={`/profiles/${nextProfile.id}`}
-                  className="btn-burgundy min-w-0 px-4 py-2 text-xs"
+                  className="btn-burgundy min-w-0 w-full whitespace-nowrap px-3 py-2 text-xs"
                 >
                   <span className="truncate">Next: {nextProfile.nickname}</span>
                   <ChevronRight className="h-4 w-4 shrink-0" />

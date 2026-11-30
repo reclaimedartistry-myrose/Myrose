@@ -46,14 +46,16 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-screen flex-col bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white">
+      <body className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white">
         <InteractiveEffectsLayer />
         <Navbar
           user={ctx.user}
           isAdmin={ctx.isAdmin}
           activeMembership={ctx.activeMembership}
         />
-        <main className="relative z-10 flex-1">{children}</main>
+        <main className="relative z-10 min-w-0 w-full max-w-full flex-1 overflow-x-clip">
+          {children}
+        </main>
         <Footer hasBottomDock={hasPaidPass} />
         <PwaInstallPrompt />
       </body>

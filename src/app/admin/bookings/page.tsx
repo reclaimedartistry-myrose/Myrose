@@ -29,7 +29,7 @@ export default async function AdminBookingsPage() {
       <AdminNav />
 
       {/* Top Metrics */}
-      <div className="grid gap-3.5 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <div className="card-rose p-4 sm:p-5">
           <p className="text-xs text-[#FFD4E0]/80">Total Rose Bookings</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-white">{bookings.length}</p>
@@ -88,7 +88,7 @@ export default async function AdminBookingsPage() {
                 </div>
               </div>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <p className="font-semibold text-[#FDA4BA]">Meeting Location</p>
                   <p className="mt-0.5 flex items-start gap-1.5 text-white">

@@ -348,9 +348,9 @@ export function RomanticAuth3DWall({
             </div>
           </div>
 
-          <div className="mt-5 grid items-center gap-6 sm:mt-7 lg:grid-cols-12 lg:gap-8">
+          <div className="mt-5 grid grid-cols-1 items-center gap-6 sm:mt-7 lg:grid-cols-12 lg:gap-8">
             {/* Left / Top Identity Header (Compact on mobile so form fits right in view) */}
-            <div className="text-center lg:col-span-5 lg:text-left">
+            <div className="min-w-0 text-center lg:col-span-5 lg:text-left">
               <div className="animate-rose-float mx-auto flex h-20 w-20 items-center justify-center sm:h-28 sm:w-28 lg:mx-0">
                 <img
                   src="/images/center-rose.webp?v=3"
@@ -543,7 +543,7 @@ export function RomanticAuth3DWall({
                           <summary className="cursor-pointer select-none text-[11px] font-medium text-[#E2BEC8]">
                             Quick Test Accounts (1-Click Fill)
                           </summary>
-                          <div className="mt-2.5 grid gap-2 text-left">
+                          <div className="mt-2.5 grid grid-cols-1 gap-2 text-left">
                             <button
                               type="button"
                               onClick={() =>
@@ -787,7 +787,7 @@ export function RomanticAuth3DWall({
                     </div>
 
                     <form onSubmit={handleSignUp} className="space-y-3">
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <input
                           type="text"
                           required
@@ -806,8 +806,8 @@ export function RomanticAuth3DWall({
                         />
                       </div>
 
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        <div>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className="min-w-0">
                           <label className="mb-1 block text-[10px] font-medium text-[#E2BEC8]">
                             Birth Date (18+)
                           </label>
@@ -819,7 +819,7 @@ export function RomanticAuth3DWall({
                             className="input-rose py-2 text-xs"
                           />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <label className="mb-1 block text-[10px] font-medium text-[#E2BEC8]">
                             Gender
                           </label>
@@ -835,7 +835,7 @@ export function RomanticAuth3DWall({
                         </div>
                       </div>
 
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <select
                           value={preferredLocation}
                           onChange={(e) => setPreferredLocation(e.target.value)}

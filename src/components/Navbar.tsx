@@ -304,14 +304,14 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
 
           <nav
             aria-label="Primary bottom navigation"
-            className={`pointer-events-none fixed bottom-5 right-4 z-50 flex flex-col items-end gap-2.5 transition-all duration-300 sm:bottom-6 sm:right-6 ${
-              scrollingActive && !fabOpen ? 'scale-90 opacity-70' : 'scale-100 opacity-100'
+            className={`pointer-events-none fixed bottom-4 right-3.5 z-50 flex max-w-[calc(100vw-1.75rem)] flex-col items-end gap-2 transition-all duration-300 sm:bottom-6 sm:right-6 ${
+              scrollingActive && !fabOpen ? 'translate-y-1 scale-90 opacity-65' : 'scale-100 opacity-100'
             }`}
             style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
             {/* Staggered Fan-Out Menu Pills — only mounted when open so right-side controls stay 100% clickable */}
             {fabOpen && (
-              <div className="pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200">
+              <div className="pointer-events-auto flex max-w-full flex-col items-end gap-2 transition-all duration-200">
                 {/* Sign Out Quick Pill */}
               <button
                 type="button"

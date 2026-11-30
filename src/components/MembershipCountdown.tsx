@@ -42,8 +42,8 @@ export function MembershipCountdown({
 
   if (remainingSec <= 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF85A2]/25 bg-[#380816] px-3 py-1 text-xs font-medium text-[#FDA4BA]">
-        <Clock className="h-3.5 w-3.5" />
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF85A2]/25 bg-[#380816] px-3 py-1 text-xs font-medium text-[#FDA4BA]">
+        <Clock className="h-3.5 w-3.5 shrink-0" />
         Pass Expired
       </span>
     );
@@ -52,23 +52,23 @@ export function MembershipCountdown({
   if (compact) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 rounded-full border border-[#FF85A2]/30 bg-[#4A0B1D]/80 px-3 py-1 text-[11px] font-semibold tabular-nums text-[#FFE4EC]"
+        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF85A2]/30 bg-[#4A0B1D]/80 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#FFE4EC] sm:px-3"
         title="Remaining 24-hour discovery access"
       >
-        <Clock className="h-3 w-3 text-[#F43F6E]" />
+        <Clock className="h-3 w-3 shrink-0 text-[#F43F6E]" />
         {pad(hours)}:{pad(minutes)}:{pad(seconds)}
       </span>
     );
   }
 
   return (
-    <div className="inline-flex items-center gap-3 rounded-2xl border border-[#FF85A2]/28 bg-[#2E0713]/85 px-4 py-2.5">
-      <Clock className="h-4 w-4 text-[#F43F6E]" />
-      <div className="text-left">
-        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E2BEC8]">
+    <div className="inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-[#FF85A2]/28 bg-[#2E0713]/85 px-3.5 py-2.5 sm:gap-3 sm:px-4">
+      <Clock className="h-4 w-4 shrink-0 text-[#F43F6E]" />
+      <div className="min-w-0 text-left">
+        <div className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E2BEC8]">
           24h Access Remaining
         </div>
-        <div className="text-base font-semibold tabular-nums text-white">
+        <div className="whitespace-nowrap text-sm font-semibold tabular-nums text-white sm:text-base">
           {pad(hours)}h : {pad(minutes)}m : {pad(seconds)}s
         </div>
       </div>

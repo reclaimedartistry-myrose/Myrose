@@ -18,27 +18,27 @@ export default async function MembershipHistoryPage() {
   const payments = listPaymentsForUser(ctx.user.id);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-4xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       <Link
         href="/account"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-burgundy-700 hover:underline"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
         Back to Account
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
             Membership &amp; Payment History
           </h1>
-          <p className="mt-1 text-sm text-charcoal-secondary">
+          <p className="mt-1 text-xs text-charcoal-secondary sm:text-sm">
             Complete record of your 24-hour My Rose passes and Paystack NGN transactions.
           </p>
         </div>
 
-        <Link href="/membership/paywall" className="btn-burgundy">
-          <Crown className="h-4 w-4" />
+        <Link href="/membership/paywall" className="btn-burgundy shrink-0 whitespace-nowrap text-xs">
+          <Crown className="h-4 w-4 shrink-0" />
           {ctx.activeMembership ? 'Renew Daily Pass' : 'Purchase 24-Hour Pass'}
         </Link>
       </div>
@@ -76,10 +76,10 @@ export default async function MembershipHistoryPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
                 <tr>
-                  <th className="px-6 py-3">Activated</th>
-                  <th className="px-6 py-3">Expires (Exact 24h)</th>
-                  <th className="px-6 py-3">Duration</th>
-                  <th className="px-6 py-3">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Activated</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Expires (Exact 24h)</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Duration</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
@@ -89,16 +89,16 @@ export default async function MembershipHistoryPage() {
                     new Date(String(m.expires_at)).getTime() > Date.now();
                   return (
                     <tr key={String(m.id)}>
-                      <td className="px-6 py-3.5 text-xs text-charcoal">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-charcoal sm:px-6">
                         {new Date(String(m.starts_at)).toLocaleString()}
                       </td>
-                      <td className="px-6 py-3.5 text-xs text-charcoal">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-charcoal sm:px-6">
                         {new Date(String(m.expires_at)).toLocaleString()}
                       </td>
-                      <td className="px-6 py-3.5 text-xs tabular-nums text-charcoal-secondary">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-charcoal-secondary sm:px-6">
                         {Number(m.duration_hours)} hours
                       </td>
-                      <td className="px-6 py-3.5">
+                      <td className="whitespace-nowrap px-4 py-3.5 sm:px-6">
                         {isLive ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/55 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" /> Active
@@ -131,21 +131,21 @@ export default async function MembershipHistoryPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
                 <tr>
-                  <th className="px-6 py-3">Reference</th>
-                  <th className="px-6 py-3">Amount (NGN)</th>
-                  <th className="px-6 py-3">Channel</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3">Date</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Reference</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Amount (NGN)</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Channel</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 sm:px-6">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
                 {payments.map((p) => (
                   <tr key={p.id}>
-                    <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{p.reference}</td>
-                    <td className="px-6 py-3.5 font-semibold tabular-nums text-charcoal">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-charcoal sm:px-6">{p.reference}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold tabular-nums text-charcoal sm:px-6">
                       ₦{p.amountNgn.toLocaleString()}
                     </td>
-                    <td className="px-6 py-3.5 text-xs capitalize text-charcoal-secondary">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs capitalize text-charcoal-secondary sm:px-6">
                       {p.channel || 'Paystack'}
                     </td>
                     <td className="px-6 py-3.5">

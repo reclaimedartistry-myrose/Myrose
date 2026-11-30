@@ -61,20 +61,20 @@ export default function AdminPaymentManagementPage() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Payment &amp; Daily Pass Configuration
         </h1>
-        <p className="mt-1 text-sm text-charcoal-secondary">
+        <p className="mt-1 text-xs text-charcoal-secondary sm:text-sm">
           Configure the Nigerian Naira (₦) daily pass price, duration, paywall copy, purchase
           availability, and administrator alert email.
         </p>
 
         {paystackStatus && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-950/45 p-4 text-xs">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <CreditCard className="h-4 w-4 shrink-0 text-emerald-300" />
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold text-white">
                   Paystack Gateway:{' '}
                   <span className="uppercase text-emerald-300">{paystackStatus.mode} MODE</span>
@@ -86,7 +86,7 @@ export default function AdminPaymentManagementPage() {
                 </p>
               </div>
             </div>
-            <div className="rounded-xl border border-white/15 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-[#FFD4E0]">
+            <div className="min-w-0 max-w-full break-all rounded-xl border border-white/15 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-[#FFD4E0]">
               Webhook: {paystackStatus.webhookUrl}
             </div>
           </div>
@@ -107,7 +107,7 @@ export default function AdminPaymentManagementPage() {
               </div>
             )}
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                   Daily Membership Price (₦ NGN)

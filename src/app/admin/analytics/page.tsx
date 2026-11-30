@@ -86,21 +86,23 @@ export default function AdminAnalyticsPage() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Platform Analytics &amp; Audit Trail
         </h1>
-        <p className="mt-1 text-sm text-charcoal-secondary">
+        <p className="mt-1 text-xs text-charcoal-secondary sm:text-sm">
           Real-time performance metrics, Naira revenue trends, membership purchases, and security
           audit records.
         </p>
 
         {/* All Required KPI Metrics */}
-        <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {metricCards.map((item) => (
-            <div key={item.label} className="card-rose p-4 sm:p-5">
-              <span className="text-xs font-medium text-charcoal-secondary">{item.label}</span>
-              <p className="mt-1.5 text-3xl font-bold tabular-nums text-charcoal">
+            <div key={item.label} className="card-rose min-w-0 p-3.5 sm:p-5">
+              <span className="block text-[11px] font-medium leading-snug text-charcoal-secondary sm:text-xs">
+                {item.label}
+              </span>
+              <p className="mt-1.5 truncate text-xl font-bold tabular-nums text-charcoal sm:text-3xl">
                 {item.value}
               </p>
             </div>
@@ -108,7 +110,7 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Charts: Revenue Trends & Membership Purchases */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="card-rose p-6">
             <h2 className="text-xl font-bold text-charcoal">
               14-Day Revenue Trend (₦ NGN)
@@ -177,19 +179,19 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Recent Registrations & Recent Payments */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <div className="card-rose p-6">
-            <h2 className="text-xl font-bold text-charcoal">Recent Registrations</h2>
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="card-rose min-w-0 p-5 sm:p-6">
+            <h2 className="text-lg font-bold text-charcoal sm:text-xl">Recent Registrations</h2>
             <ul className="mt-4 divide-y divide-white/10 text-xs">
               {data.recentRegistrations.map((u) => (
-                <li key={String(u.id)} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="font-semibold text-charcoal">{String(u.full_name)}</p>
-                    <p className="text-charcoal-muted">
+                <li key={String(u.id)} className="flex items-center justify-between gap-2 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-charcoal">{String(u.full_name)}</p>
+                    <p className="truncate text-charcoal-muted">
                       {String(u.email)} • {String(u.preferred_location)}
                     </p>
                   </div>
-                  <span className="rounded-full bg-warmwhite-subtle px-2.5 py-0.5 font-semibold capitalize text-burgundy-700">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-warmwhite-subtle px-2.5 py-0.5 font-semibold capitalize text-burgundy-700">
                     {String(u.role)}
                   </span>
                 </li>
@@ -197,19 +199,19 @@ export default function AdminAnalyticsPage() {
             </ul>
           </div>
 
-          <div className="card-rose p-6">
-            <h2 className="text-xl font-bold text-charcoal">Recent Payments</h2>
+          <div className="card-rose min-w-0 p-5 sm:p-6">
+            <h2 className="text-lg font-bold text-charcoal sm:text-xl">Recent Payments</h2>
             <ul className="mt-4 divide-y divide-white/10 text-xs">
               {data.recentPayments.map((p) => (
-                <li key={String(p.id)} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="font-semibold text-charcoal">
+                <li key={String(p.id)} className="flex items-center justify-between gap-2 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-charcoal">
                       ₦{Number(p.amount_ngn).toLocaleString()} — {String(p.user_name)}
                     </p>
-                    <p className="font-mono text-charcoal-muted">{String(p.reference)}</p>
+                    <p className="truncate font-mono text-charcoal-muted">{String(p.reference)}</p>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-semibold capitalize ${
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold capitalize ${
                       p.status === 'success'
                         ? 'bg-emerald-950/55 text-emerald-300'
                         : 'bg-amber-950/55 text-amber-300'
@@ -224,7 +226,7 @@ export default function AdminAnalyticsPage() {
         </div>
 
         {/* Audit Logs & Notification Outbox */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="card-rose p-6">
             <h2 className="text-xl font-bold text-charcoal">
               Administrative Audit Logs

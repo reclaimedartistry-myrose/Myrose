@@ -74,8 +74,8 @@ export default function ApprovedEmailManagementPage() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mx-auto max-w-5xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Approved Female Member Emails
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -100,7 +100,7 @@ export default function ApprovedEmailManagementPage() {
             </div>
           )}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-12">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
             <div className="sm:col-span-5">
               <input
                 type="email"

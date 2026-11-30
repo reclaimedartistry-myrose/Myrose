@@ -23,7 +23,7 @@ export default async function CustomerBookingsPage() {
 
   return (
     <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
-      <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-4xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
@@ -100,7 +100,7 @@ export default async function CustomerBookingsPage() {
                 </div>
               </div>
 
-              <div className="mt-3.5 grid gap-3 text-xs sm:grid-cols-2">
+              <div className="mt-3.5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold text-[#FDA4BA]">Meeting Location</p>
                   <p className="mt-0.5 flex items-start gap-1.5 text-white">

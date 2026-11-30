@@ -154,7 +154,7 @@ export function MemberPriceTagManager({
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FDA4BA]">
             How Customers See Your Price Options
           </p>
-          <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {tiers.map((t) => (
               <div
                 key={t.paymentOption}

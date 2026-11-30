@@ -145,8 +145,8 @@ function AdminApplicationsContent() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+      <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Member Application Management
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
@@ -308,7 +308,7 @@ function AdminApplicationsContent() {
               </div>
             )}
 
-            <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
               {/* Public Profile Info */}
               <div className="rounded-2xl border border-white/14 bg-warmwhite p-5 text-xs">
                 <h3 className="text-lg font-bold text-charcoal">

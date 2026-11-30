@@ -113,7 +113,7 @@ export default function CustomerAccountPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-4xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
@@ -182,7 +182,7 @@ export default function CustomerAccountPage() {
       </div>
 
       {/* Verification Status Badges */}
-      <div className="mt-5 grid gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-4">
+      <div className="mt-5 grid grid-cols-1 gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-4">
         <div className="card-rose flex items-center justify-between gap-3 p-4">
           <div className="flex min-w-0 items-center gap-3">
             <CheckCircle2
@@ -249,7 +249,7 @@ export default function CustomerAccountPage() {
           </div>
         )}
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
               Full Name
@@ -313,7 +313,7 @@ export default function CustomerAccountPage() {
             <Lock className="h-4 w-4 text-burgundy-700" />
             Change Password (Optional)
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <input
               type="password"
               value={currentPassword}

@@ -98,7 +98,7 @@ function BookingConfirmationContent() {
           : 'Awaiting Online Payment';
 
   return (
-    <div className="mx-auto max-w-xl px-3.5 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       <div className="velvet-stage rounded-3xl p-5 sm:rounded-[2rem] sm:p-8">
         <div className="text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-300/45 bg-emerald-500/20 text-emerald-300">
@@ -154,7 +154,7 @@ function BookingConfirmationContent() {
 
           <div className="border-t border-white/10 pt-3">
             <p className="text-[11px] font-semibold text-[#FDA4BA]">Your Contact Details</p>
-            <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+            <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               <p className="flex items-center gap-1.5 text-white">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
                 <span>{booking.customerPhone}</span>

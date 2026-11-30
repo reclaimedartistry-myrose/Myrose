@@ -101,7 +101,7 @@ function MemberRegisterContent() {
           Pre-Approved Female Member Portal
         </div>
 
-        <h1 className="mt-3 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+        <h1 className="mt-3 text-xl font-bold leading-tight text-charcoal sm:text-3xl">
           Become a My Rose Member
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-charcoal-secondary">

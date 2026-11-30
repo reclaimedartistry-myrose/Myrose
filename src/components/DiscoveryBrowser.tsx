@@ -215,10 +215,10 @@ export function DiscoveryBrowser({
   const otherLocs = locations.filter((l) => !l.isAkwaIbom);
 
   return (
-    <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
+    <section className="mx-auto max-w-4xl px-3 pb-24 pt-2 sm:px-6 sm:pb-12">
       <div
         data-reveal="up"
-        className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
         {/* Top Mode & Active Pass Strip — Clean single-row alignment on mobile */}
         <div className="flex items-center justify-between gap-2">
@@ -327,8 +327,8 @@ export function DiscoveryBrowser({
         {/* Expandable Radar & Filter Panel */}
         {radarOpen && (
           <div className="mt-4 rounded-2xl border border-white/18 bg-black/35 p-3.5 backdrop-blur-md transition-all duration-300 sm:p-4">
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="relative">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative min-w-0">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E2BEC8]" />
                 <input
                   type="text"
@@ -393,8 +393,8 @@ export function DiscoveryBrowser({
               </select>
             </div>
 
-            <div className="mt-4 grid gap-3 border-t border-white/10 pt-3.5 sm:grid-cols-12 sm:items-center">
-              <div className="sm:col-span-8">
+            <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/10 pt-3.5 sm:grid-cols-12 sm:items-center">
+              <div className="min-w-0 sm:col-span-8">
                 <ModernRangeSlider
                   min={18}
                   max={65}
@@ -620,14 +620,14 @@ export function DiscoveryBrowser({
                     </div>
 
                     {/* Tactile Bottom Action Strip inside Card: Symmetric Back & Forward + Skip / Save / Profile */}
-                    <div className="mt-4 flex items-center justify-center gap-2.5 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3">
+                    <div className="mt-4 flex items-center justify-center gap-2 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3">
                       <button
                         type="button"
                         onClick={handleRewind}
                         disabled={filteredProfiles.length <= 1 && dismissedIds.length === 0}
                         aria-label="Back to previous Rose"
                         title="Back / Previous Rose"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40 sm:h-10 sm:w-10"
                       >
                         {dismissedIds.length > 0 ? (
                           <RotateCcw className="h-4 w-4" />
@@ -641,7 +641,7 @@ export function DiscoveryBrowser({
                         onClick={() => handleDismissCurrent(spotlightProfile.id)}
                         aria-label="Skip for now"
                         title="Skip for now"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90 sm:h-10 sm:w-10"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -656,7 +656,7 @@ export function DiscoveryBrowser({
                         }}
                         aria-label="Save Rose"
                         title="Save Rose"
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 sm:h-10 sm:w-10 ${
                           rememberedIds.includes(spotlightProfile.id)
                             ? 'border-white/60 bg-[#E11D48] text-white shadow-[0_0_18px_rgba(225,29,72,0.65)]'
                             : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
@@ -669,7 +669,7 @@ export function DiscoveryBrowser({
                         href={`/profiles/${spotlightProfile.id}`}
                         aria-label="Open full profile"
                         title="Open full profile"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90 sm:h-10 sm:w-10"
                       >
                         <Link2 className="h-4 w-4" />
                       </Link>
@@ -680,7 +680,7 @@ export function DiscoveryBrowser({
                         disabled={filteredProfiles.length <= 1}
                         aria-label="Forward to next Rose"
                         title="Forward / Next Rose"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40 sm:h-10 sm:w-10"
                       >
                         <ChevronRight className="h-4.5 w-4.5" />
                       </button>
@@ -720,19 +720,34 @@ export function DiscoveryBrowser({
                 </>
               )}
 
-              {/* Modern Capsule Pagination Bar with Back / Forward Controls */}
+              {/* Modern Capsule Pagination Bar with Back / Forward Controls — Never wraps '1 / 6' vertically! */}
               {filteredProfiles.length > 1 && (
-                <div className="mt-4 flex items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handlePrevRose}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>Back</span>
-                  </button>
+                <div className="mt-4 flex flex-col items-center gap-2.5">
+                  <div className="flex w-full max-w-xs items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePrevRose}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
+                      <span>Back</span>
+                    </button>
 
-                  <div className="flex items-center gap-1.5">
+                    <span className="shrink-0 whitespace-nowrap rounded-full border border-white/14 bg-black/28 px-3 py-1 text-[11px] font-semibold tabular-nums text-[#FFE4EC]">
+                      {safeIndex + 1} / {filteredProfiles.length}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={handleNextRose}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+                    >
+                      <span>Forward</span>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  </div>
+
+                  <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 px-2">
                     {filteredProfiles.map((item, idx) => (
                       <button
                         key={item.id}
@@ -744,7 +759,7 @@ export function DiscoveryBrowser({
                             idx > safeIndex ? 'next' : 'prev'
                           )
                         }
-                        className={`h-2 rounded-full transition-all duration-300 ${
+                        className={`h-2 shrink-0 rounded-full transition-all duration-300 ${
                           idx === safeIndex
                             ? 'w-7 bg-gradient-to-r from-[#FDA4BA] to-[#F43F6E] shadow-[0_0_10px_rgba(244,63,110,0.75)]'
                             : 'w-2 bg-white/25 hover:bg-white/50'
@@ -752,40 +767,27 @@ export function DiscoveryBrowser({
                       />
                     ))}
                   </div>
-
-                  <span className="text-[11px] font-medium tabular-nums text-[#FFD4E0]/80">
-                    {safeIndex + 1} / {filteredProfiles.length}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={handleNextRose}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
-                  >
-                    <span>Forward</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
                 </div>
               )}
             </div>
 
-            {/* Scroll-Revealed Interactive Grid of All Approved Roses — Roomy on Mobile! */}
+            {/* Scroll-Revealed Interactive Grid of All Approved Roses — Zero Overflow on Any Mobile Screen! */}
             {filteredProfiles.length > 0 && (
-              <div className="mt-8 border-t hairline-rose pt-5 sm:mt-9 sm:pt-6">
+              <div className="mt-7 border-t hairline-rose pt-5 sm:mt-9 sm:pt-6">
                 <div className="mb-3 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-white/95">
+                  <span className="min-w-0 truncate font-semibold text-white/95">
                     All Approved Roses ({filteredProfiles.length})
                   </span>
                   <button
                     type="button"
                     onClick={() => setViewMode('list')}
-                    className="whitespace-nowrap text-[11px] font-medium text-[#FDA4BA] transition hover:translate-x-0.5 hover:text-white"
+                    className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#FDA4BA] transition hover:translate-x-0.5 hover:text-white"
                   >
                     List View →
                   </button>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                   {filteredProfiles.map((p, idx) => {
                     const isCurrent = p.id === spotlightProfile.id;
                     const isSaved = rememberedIds.includes(p.id);
@@ -797,11 +799,11 @@ export function DiscoveryBrowser({
                         onClick={() => {
                           animateCardSwitch(() => setActiveCardIndex(idx), 'next');
                         }}
-                        className={`velvet-row group flex cursor-pointer items-center gap-3 rounded-2xl p-3 ${
+                        className={`velvet-row group flex min-w-0 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl p-2.5 sm:gap-3 sm:p-3 ${
                           isCurrent ? 'ring-1 ring-[#FF85A2]/75 bg-[#B81442]/35' : ''
                         }`}
                       >
-                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25 transition-all duration-300 group-hover:ring-[#FDA4BA] sm:h-12 sm:w-12">
                           <img
                             src={p.primaryPhotoUrl}
                             alt={p.nickname}
@@ -816,7 +818,7 @@ export function DiscoveryBrowser({
                             {isSaved ? ' ♥' : ''}
                           </p>
                           <p className="truncate text-[11px] text-[#FFD4E0]/85">
-                            <span className="font-semibold text-white">
+                            <span className="whitespace-nowrap font-semibold text-white">
                               ₦{p.priceTagNgn.toLocaleString()}
                             </span>{' '}
                             • {p.generalLocation}
@@ -830,7 +832,7 @@ export function DiscoveryBrowser({
                               e.stopPropagation();
                               setBookingProfile(p);
                             }}
-                            className="inline-flex items-center whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] active:scale-95"
+                            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] active:scale-95"
                           >
                             Book
                           </button>
@@ -839,7 +841,7 @@ export function DiscoveryBrowser({
                             href={`/profiles/${p.id}`}
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`View ${p.nickname} profile`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white transition-all duration-200 hover:border-white/55 hover:bg-black/45 active:scale-95"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white transition-all duration-200 hover:border-white/55 hover:bg-black/45 active:scale-95"
                           >
                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                           </Link>
@@ -863,10 +865,10 @@ export function DiscoveryBrowser({
                   key={p.id}
                   data-reveal="up"
                   style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
-                  className="velvet-row group flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3 sm:px-4"
+                  className="velvet-row group flex min-w-0 w-full items-center justify-between gap-2.5 overflow-hidden rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3"
                 >
-                  <Link href={`/profiles/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                  <Link href={`/profiles/${p.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA] sm:h-12 sm:w-12">
                       <img
                         src={p.primaryPhotoUrl}
                         alt={p.nickname}
@@ -874,13 +876,15 @@ export function DiscoveryBrowser({
                         className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-white">
                         {p.nickname}, {p.age} {isSaved ? '♥' : ''}
                       </p>
                       <p className="truncate text-[11px] text-[#FFD4E0]/85">
-                        <strong className="text-white">₦{p.priceTagNgn.toLocaleString()}</strong> •{' '}
-                        {p.generalLocation}
+                        <strong className="whitespace-nowrap text-white">
+                          ₦{p.priceTagNgn.toLocaleString()}
+                        </strong>{' '}
+                        • {p.generalLocation}
                       </p>
                     </div>
                   </Link>
@@ -889,7 +893,7 @@ export function DiscoveryBrowser({
                     <button
                       type="button"
                       onClick={() => setBookingProfile(p)}
-                      className="rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E]"
+                      className="shrink-0 whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] sm:px-3"
                     >
                       Book
                     </button>
@@ -898,7 +902,7 @@ export function DiscoveryBrowser({
                       aria-label={`Open ${p.nickname}`}
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:border-white/55 hover:bg-black/40 hover:text-white"
                     >
-                      <MoreHorizontal className="h-4 w-4" />
+                      <MoreHorizontal className="h-4 w-4 shrink-0" />
                     </Link>
                   </div>
                 </div>

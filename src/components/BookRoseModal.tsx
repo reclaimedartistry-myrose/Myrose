@@ -165,11 +165,11 @@ export function BookRoseModal({
           {/* Step 1: Meeting Location */}
           <div className="rounded-2xl border border-white/12 bg-black/25 p-3.5">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <MapPin className="h-3.5 w-3.5 text-[#F43F6E]" />
-              1. Where Should {profile.nickname} Come &amp; Meet You?
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
+              <span>1. Where Should {profile.nickname} Come &amp; Meet You?</span>
             </p>
 
-            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-[#FFD4E0]">
                   City / Area *
@@ -225,11 +225,11 @@ export function BookRoseModal({
           {/* Step 2: Customer Contact Details (Email & Phone) */}
           <div className="rounded-2xl border border-white/12 bg-black/25 p-3.5">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <Phone className="h-3.5 w-3.5 text-[#F43F6E]" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
               2. Your Contact Details (Email &amp; Phone Number)
             </p>
 
-            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-[#FFD4E0]">
                   Your Email Address *

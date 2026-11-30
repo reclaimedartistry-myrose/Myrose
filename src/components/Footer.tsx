@@ -12,30 +12,30 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
   }
 
   return (
-    <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-20' : 'pb-8'}`}>
+    <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-24' : 'pb-8'}`}>
       <div className="mx-auto max-w-3xl px-4 text-center">
-        <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[11px] font-medium text-[#8C616F]">
-          <Link href="/member/register" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium text-[#8C616F]">
+          <Link href="/member/register" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Become a Rose
           </Link>
           <span>•</span>
-          <Link href="/safety" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+          <Link href="/safety" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Safety
           </Link>
           <span>•</span>
-          <Link href="/privacy" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+          <Link href="/privacy" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Privacy
           </Link>
           <span>•</span>
-          <Link href="/terms" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+          <Link href="/terms" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Terms
           </Link>
           <span>•</span>
-          <Link href="/contact" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+          <Link href="/contact" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Support
           </Link>
           <span>•</span>
-          <Link href="/admin/login" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+          <Link href="/admin/login" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Staff
           </Link>
         </div>

@@ -60,31 +60,31 @@ export default async function AdminDashboardPage() {
     <div>
       <AdminNav />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
               MY ROSE Operations Console
             </span>
-            <h1 className="mt-1 text-3xl font-bold text-charcoal sm:text-2xl sm:text-4xl">
+            <h1 className="mt-1 text-xl font-bold leading-tight text-charcoal sm:text-3xl">
               Administrator Dashboard
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
-            <Link href="/admin/approved-emails" className="btn-burgundy text-xs">
-              <MailPlus className="h-3.5 w-3.5" />
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/approved-emails" className="btn-burgundy whitespace-nowrap text-xs">
+              <MailPlus className="h-3.5 w-3.5 shrink-0" />
               Authorise Member Email
             </Link>
-            <Link href="/admin/payments" className="btn-outline-rose text-xs">
-              <CreditCard className="h-3.5 w-3.5" />
+            <Link href="/admin/payments" className="btn-outline-rose whitespace-nowrap text-xs">
+              <CreditCard className="h-3.5 w-3.5 shrink-0" />
               Pass Price: ₦{settings.dailyMembershipPriceNgn.toLocaleString()}
             </Link>
           </div>
         </div>
 
         {/* Summary KPI Cards */}
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Link href="/admin/applications?status=pending_review" className="card-rose p-5 hover:border-burgundy-300">
             <div className="flex items-center justify-between text-xs font-semibold text-charcoal-secondary">
               <span>Pending Applications</span>
@@ -134,18 +134,18 @@ export default async function AdminDashboardPage() {
           </Link>
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-12">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Pending Review Queue */}
-          <div className="card-rose p-6 lg:col-span-8">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-charcoal">
+          <div className="card-rose min-w-0 p-5 sm:p-6 lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-charcoal sm:text-2xl">
                 Applications Awaiting Review
               </h2>
               <Link
                 href="/admin/applications"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy-700 hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-burgundy-700 hover:underline"
               >
-                All applications <ArrowRight className="h-3.5 w-3.5" />
+                All applications <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
 
@@ -228,9 +228,9 @@ export default async function AdminDashboardPage() {
                     {settings.membershipDurationHours} hours
                   </dd>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-charcoal-muted">Admin Alert Email:</dt>
-                  <dd className="font-mono text-charcoal">{settings.adminEmail}</dd>
+                <div className="flex items-start justify-between gap-2">
+                  <dt className="shrink-0 text-charcoal-muted">Admin Alert Email:</dt>
+                  <dd className="min-w-0 break-all text-right font-mono text-charcoal">{settings.adminEmail}</dd>
                 </div>
               </dl>
               <Link href="/admin/payments" className="btn-outline-rose mt-4 w-full text-xs">

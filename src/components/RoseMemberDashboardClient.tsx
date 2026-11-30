@@ -397,57 +397,57 @@ export function RoseMemberDashboardClient({
         <div className="mt-6 space-y-6">
           {/* 4 Requested Overview Metric Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="card-rose p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDA4BA]">
+            <div className="card-rose min-w-0 p-3.5 sm:p-5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#FDA4BA] sm:text-[11px]">
                   Total Views
                 </span>
-                <Eye className="h-4 w-4 text-[#F43F6E]" />
+                <Eye className="h-4 w-4 shrink-0 text-[#F43F6E]" />
               </div>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              <p className="mt-2 truncate text-xl font-bold tabular-nums text-white sm:text-3xl">
                 {totalViews.toLocaleString()}
               </p>
               <p className="mt-1 text-[11px] text-[#FFD4E0]/75">Customer profile impressions</p>
             </div>
 
-            <div className="card-rose p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDA4BA]">
+            <div className="card-rose min-w-0 p-3.5 sm:p-5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#FDA4BA] sm:text-[11px]">
                   Total Booked
                 </span>
-                <CalendarCheck2 className="h-4 w-4 text-[#F43F6E]" />
+                <CalendarCheck2 className="h-4 w-4 shrink-0 text-[#F43F6E]" />
               </div>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              <p className="mt-2 truncate text-xl font-bold tabular-nums text-white sm:text-3xl">
                 {totalBooked.toLocaleString()}
               </p>
               <p className="mt-1 text-[11px] text-[#FFD4E0]/75">Confirmed &amp; active requests</p>
             </div>
 
-            <div className="card-rose p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDA4BA]">
-                  Successful Meet Ups
+            <div className="card-rose min-w-0 p-3.5 sm:p-5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#FDA4BA] sm:text-[11px]">
+                  Meet Ups
                 </span>
-                <UserCheck className="h-4 w-4 text-emerald-400" />
+                <UserCheck className="h-4 w-4 shrink-0 text-emerald-400" />
               </div>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              <p className="mt-2 truncate text-xl font-bold tabular-nums text-white sm:text-3xl">
                 {successfulMeetups.toLocaleString()}
               </p>
               <p className="mt-1 text-[11px] text-emerald-300/90">Completed gentleman dates</p>
             </div>
 
-            <div className="velvet-stage rounded-2xl p-4 sm:p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDA4BA]">
+            <div className="velvet-stage min-w-0 rounded-2xl p-3.5 sm:p-5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#FDA4BA] sm:text-[11px]">
                   Total Revenue
                 </span>
-                <Coins className="h-4 w-4 text-amber-300" />
+                <Coins className="h-4 w-4 shrink-0 text-amber-300" />
               </div>
-              <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              <p className="mt-2 truncate text-xl font-bold tabular-nums text-white sm:text-3xl">
                 ₦{totalRoseRevenueNgn.toLocaleString()}
               </p>
-              <p className="mt-1 text-[11px] text-[#FFD4E0]/80">
-                Your 90% share (Gross: ₦{totalGrossBookingsNgn.toLocaleString()})
+              <p className="mt-1 truncate text-[11px] text-[#FFD4E0]/80">
+                Your 90% (Gross: ₦{totalGrossBookingsNgn.toLocaleString()})
               </p>
             </div>
           </div>
@@ -645,7 +645,7 @@ export function RoseMemberDashboardClient({
                 contact email, phone number, and payment status appear right here.
               </p>
             ) : (
-              <div className="mt-4 grid gap-3.5">
+              <div className="mt-4 grid grid-cols-1 gap-3.5">
                 {bookings.map((b) => (
                   <div
                     key={b.id}
@@ -682,7 +682,7 @@ export function RoseMemberDashboardClient({
                       </div>
                     </div>
 
-                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div>
                         <p className="text-[11px] font-semibold text-[#FDA4BA]">
                           Meeting Location
@@ -796,9 +796,9 @@ export function RoseMemberDashboardClient({
 
           {customerViewStyle === 'full' ? (
             /* Exact Customer Full Profile View with Modern Media Slider */
-            <div className="velvet-stage rounded-3xl px-4 py-6 sm:rounded-[32px] sm:px-8 sm:py-8">
-              <div className="grid gap-7 lg:grid-cols-12">
-                <div className="lg:col-span-5">
+            <div className="velvet-stage overflow-hidden rounded-3xl px-4 py-6 sm:rounded-[32px] sm:px-8 sm:py-8">
+              <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-5">
                   <ModernMediaSlider
                     nickname={profile.nickname}
                     primaryPhotoUrl={coverPortraitUrl}
@@ -806,7 +806,7 @@ export function RoseMemberDashboardClient({
                   />
                 </div>
 
-                <div className="lg:col-span-7">
+                <div className="min-w-0 lg:col-span-7">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
@@ -835,7 +835,7 @@ export function RoseMemberDashboardClient({
                       </span>
                     </div>
 
-                    <div className="mt-3.5 grid gap-2 sm:grid-cols-3">
+                    <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {customerPricingOptions.map((o) => (
                         <div
                           key={o.paymentOption}
@@ -867,7 +867,7 @@ export function RoseMemberDashboardClient({
                       </p>
                     </div>
 
-                    <div className="grid gap-4 border-t hairline-rose pt-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 border-t hairline-rose pt-4 sm:grid-cols-2">
                       <div>
                         <p className="text-[11px] font-semibold text-white/90">Personality</p>
                         <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
