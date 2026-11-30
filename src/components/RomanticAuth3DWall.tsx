@@ -341,11 +341,12 @@ export function RomanticAuth3DWall({
           <div className="mt-5 grid items-center gap-6 sm:mt-7 lg:grid-cols-12 lg:gap-8">
             {/* Left / Top Identity Header (Compact on mobile so form fits right in view) */}
             <div className="text-center lg:col-span-5 lg:text-left">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-black p-1.5 shadow-[0_0_40px_rgba(244,63,110,0.35)] sm:h-24 sm:w-24 lg:mx-0">
+              <div className="animate-rose-float mx-auto flex h-20 w-20 items-center justify-center sm:h-28 sm:w-28 lg:mx-0">
                 <img
-                  src="/images/center-rose.webp?v=2"
+                  src="/images/center-rose.webp?v=3"
                   alt="My Rose"
-                  className="h-full w-full rounded-full object-cover"
+                  draggable={false}
+                  className="h-full w-full object-contain drop-shadow-[0_14px_32px_rgba(244,63,110,0.48)]"
                 />
               </div>
 

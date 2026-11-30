@@ -53,13 +53,14 @@ export default async function MembershipPaywallPage({
           </span>
         </div>
 
-        {/* Center Halo Emblem & Primary Headline */}
+        {/* Center Floating Rose Emblem & Primary Headline */}
         <div data-reveal="scale" className="mt-5 text-center sm:mt-6">
-          <div className="animate-rose-float mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-black p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24">
+          <div className="animate-rose-float mx-auto flex h-24 w-24 items-center justify-center sm:h-28 sm:w-28">
             <img
-              src="/images/center-rose.webp?v=2"
+              src="/images/center-rose.webp?v=3"
               alt="My Rose"
-              className="h-full w-full rounded-full object-cover"
+              draggable={false}
+              className="h-full w-full object-contain drop-shadow-[0_14px_30px_rgba(225,29,72,0.48)]"
             />
           </div>
 

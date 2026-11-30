@@ -206,15 +206,10 @@ export function MinimalRoseCanvas({
               }}
             >
               <img
-                src="/images/center-rose.webp?v=2"
+                src="/images/center-rose.webp?v=3"
                 alt="My Rose"
                 draggable={false}
-                className="h-64 w-64 object-contain mix-blend-lighten transition-all duration-500 group-hover:brightness-110 sm:h-80 sm:w-80 md:h-96 md:w-96"
-                style={{
-                  WebkitMaskImage:
-                    'radial-gradient(circle, rgba(0,0,0,1) 88%, rgba(0,0,0,0) 100%)',
-                  maskImage: 'radial-gradient(circle, rgba(0,0,0,1) 88%, rgba(0,0,0,0) 100%)',
-                }}
+                className="h-64 w-64 object-contain drop-shadow-[0_22px_48px_rgba(212,22,72,0.42)] transition-all duration-500 group-hover:brightness-110 sm:h-80 sm:w-80 md:h-96 md:w-96"
               />
             </div>
           </div>

@@ -71,9 +71,9 @@ export function PwaInstallPrompt() {
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/images/center-rose.webp?v=2"
+              src="/images/center-rose.webp?v=3"
               alt="My Rose App"
-              className="h-9 w-9 shrink-0 rounded-full bg-black object-cover ring-1 ring-[#F43F6E]/45"
+              className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_4px_12px_rgba(244,63,110,0.5)]"
             />
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-white">Install MY ROSE</p>
