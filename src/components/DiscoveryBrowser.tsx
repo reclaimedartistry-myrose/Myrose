@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowUpRight,
   Check,
   ChevronDown,
   CreditCard,
+  Heart,
   Link2,
   List as ListIcon,
   MoreHorizontal,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
+import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
 
 interface DiscoveryBrowserProps {
@@ -41,10 +44,11 @@ export function DiscoveryBrowser({
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'location' | 'age_asc' | 'age_desc'>('recent');
 
-  // View modes matching Reference Screen 2 ("card") & Reference Screen 3 ("list")
   const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
   const [radarOpen, setRadarOpen] = useState(false);
   const [activeCardIndex, setActiveCardIndex] = useState(0);
+  const [cardAnim, setCardAnim] = useState<'idle' | 'next' | 'prev'>('idle');
+  const [poppedHeartId, setPoppedHeartId] = useState<string | null>(null);
   const [rememberedIds, setRememberedIds] = useState<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
@@ -56,6 +60,8 @@ export function DiscoveryBrowser({
   }, []);
 
   const toggleRemember = (id: string) => {
+    setPoppedHeartId(id);
+    window.setTimeout(() => setPoppedHeartId(null), 420);
     setRememberedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try {
@@ -63,6 +69,14 @@ export function DiscoveryBrowser({
       } catch {}
       return next;
     });
+  };
+
+  const animateCardSwitch = (nextIdxFn: () => void, dir: 'next' | 'prev' = 'next') => {
+    setCardAnim(dir);
+    window.setTimeout(() => {
+      nextIdxFn();
+      setCardAnim('idle');
+    }, 150);
   };
 
   const allInterests = useMemo(() => {
@@ -130,16 +144,22 @@ export function DiscoveryBrowser({
   };
 
   const handleDismissCurrent = (id: string) => {
-    setDismissedIds((prev) => [...prev, id]);
-    setActiveCardIndex(0);
+    animateCardSwitch(() => {
+      setDismissedIds((prev) => [...prev, id]);
+      setActiveCardIndex(0);
+    }, 'next');
   };
 
   const handleRewind = () => {
-    if (dismissedIds.length > 0) {
-      setDismissedIds((prev) => prev.slice(0, -1));
-    } else if (filteredProfiles.length > 1) {
-      setActiveCardIndex((prev) => (prev - 1 + filteredProfiles.length) % filteredProfiles.length);
-    }
+    animateCardSwitch(() => {
+      if (dismissedIds.length > 0) {
+        setDismissedIds((prev) => prev.slice(0, -1));
+      } else if (filteredProfiles.length > 1) {
+        setActiveCardIndex(
+          (prev) => (prev - 1 + filteredProfiles.length) % filteredProfiles.length
+        );
+      }
+    }, 'prev');
   };
 
   const akwaIbomLocs = locations.filter((l) => l.isAkwaIbom);
@@ -147,20 +167,28 @@ export function DiscoveryBrowser({
 
   return (
     <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
-      <div className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
-        {/* Top Mode & Active Pass Strip (matches Reference Screens 2 & 3) */}
+      <div data-reveal="up" className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+        {/* Top Mode & Active Pass Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <button
+            type="button"
+            onClick={() => setRadarOpen((v) => !v)}
+            className="group text-left transition hover:opacity-95 active:scale-[0.98]"
+          >
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90">
               PROFILE MODE
             </p>
-            <div className="mt-0.5 flex items-center gap-1 text-xs font-medium uppercase tracking-[0.06em] text-[#FFD4E0]">
+            <div className="mt-0.5 flex items-center gap-1 text-xs font-medium uppercase tracking-[0.06em] text-[#FFD4E0] group-hover:text-white">
               <span>
                 {locationFilter === 'all' ? 'ROMANCE • ALL CITIES' : `ROMANCE • ${locationFilter}`}
               </span>
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                  radarOpen ? 'rotate-180' : ''
+                }`}
+              />
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-3">
             {activeMembership ? (
@@ -184,7 +212,7 @@ export function DiscoveryBrowser({
                 </span>
                 <span className="block text-[10px] font-medium text-[#FFD4E0]/80">ON</span>
               </div>
-              <div className="flex h-7 w-12 items-center justify-end rounded-full border border-white/25 bg-[#5A0B21]/80 p-0.5">
+              <div className="flex h-7 w-12 items-center justify-end rounded-full border border-white/25 bg-[#5A0B21]/80 p-0.5 shadow-inner">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#9E0E35] shadow">
                   ||
                 </span>
@@ -193,7 +221,7 @@ export function DiscoveryBrowser({
           </div>
         </div>
 
-        {/* Exact 3-Pill Control Bar from Reference Screens 2 & 3: Clear | Radar | Card / List */}
+        {/* Interactive 3-Pill Control Bar: Clear | Radar | Card / List */}
         <div className="mt-5 grid grid-cols-3 gap-2.5 sm:mx-auto sm:max-w-lg">
           <button type="button" onClick={handleClearAll} className="velvet-pill">
             <X className="h-3.5 w-3.5" />
@@ -203,9 +231,13 @@ export function DiscoveryBrowser({
           <button
             type="button"
             onClick={() => setRadarOpen((v) => !v)}
-            className={radarOpen || locationFilter !== 'all' ? 'velvet-pill-active rounded-full px-4 py-2 text-xs font-medium inline-flex items-center justify-center gap-1.5' : 'velvet-pill'}
+            className={
+              radarOpen || locationFilter !== 'all'
+                ? 'velvet-pill-active inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium'
+                : 'velvet-pill'
+            }
           >
-            <Radio className="h-3.5 w-3.5" />
+            <Radio className={`h-3.5 w-3.5 ${radarOpen ? 'animate-pulse' : ''}`} />
             <span className="truncate">
               {locationFilter === 'all' ? 'Radar' : locationFilter}
             </span>
@@ -233,7 +265,7 @@ export function DiscoveryBrowser({
 
         {/* Expandable Radar & Filter Panel */}
         {radarOpen && (
-          <div className="mt-4 rounded-2xl border border-white/18 bg-black/30 p-4 backdrop-blur-md">
+          <div className="mt-4 rounded-2xl border border-white/18 bg-black/30 p-4 backdrop-blur-md transition-all duration-300">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E2BEC8]" />
@@ -329,8 +361,8 @@ export function DiscoveryBrowser({
           </div>
         )}
 
-        {/* Micro-caption line matching Reference Screens 2 & 3 */}
-        <p className="mt-4 text-center text-[11px] text-[#FFE4EC]/72">
+        {/* Micro-caption line */}
+        <p className="mt-4 text-center text-[11px] text-[#FFE4EC]/75">
           Tap <strong className="font-semibold text-white">✕</strong> to skip • Tap{' '}
           <strong className="font-semibold text-white">✓</strong> to remember •{' '}
           {filteredProfiles.length} verified {filteredProfiles.length === 1 ? 'Rose' : 'Roses'}
@@ -349,148 +381,205 @@ export function DiscoveryBrowser({
           </div>
         )}
 
-        {/* ==================== VIEW MODE 1: CARD VIEW (Reference Screen 2) ==================== */}
+        {/* ==================== VIEW MODE 1: INTERACTIVE 3D CARD VIEW ==================== */}
         {viewMode === 'card' && spotlightProfile && (
           <div className="mt-16">
-            {/* Spotlight Overlapping Circular Portrait Card */}
+            {/* Spotlight Overlapping Circular Portrait Card with 3D Tilt & Directional Transition */}
             <div className="relative mx-auto max-w-sm">
-              {/* Background stacked deck illusion */}
               {filteredProfiles.length > 1 && (
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-x-2 top-3 -bottom-2 rounded-[28px] border border-white/10 bg-[#5C0C23]/45"
+                  className="absolute -inset-x-2 top-3 -bottom-2 rounded-[28px] border border-white/10 bg-[#5C0C23]/45 transition-transform duration-300"
                 />
               )}
 
-              <div className="velvet-card relative rounded-[28px] px-6 pb-5 pt-20 text-center">
-                {/* Overlapping Circular Portrait */}
-                <Link
-                  href={`/profiles/${spotlightProfile.id}`}
-                  className="group absolute -top-14 left-1/2 -translate-x-1/2"
+              <InteractiveTiltSurface maxTilt={6} className="rounded-[28px]">
+                <div
+                  className={`velvet-card relative rounded-[28px] px-6 pb-5 pt-20 text-center transition-all duration-200 ${
+                    cardAnim === 'next'
+                      ? 'translate-x-4 scale-[0.97] opacity-40'
+                      : cardAnim === 'prev'
+                        ? '-translate-x-4 scale-[0.97] opacity-40'
+                        : 'translate-x-0 scale-100 opacity-100'
+                  }`}
                 >
-                  <div className="h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/70 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105">
-                    <img
-                      src={spotlightProfile.primaryPhotoUrl}
-                      alt={spotlightProfile.nickname}
-                      className="h-full w-full rounded-full object-cover"
-                    />
+                  {/* Overlapping Circular Portrait with Hover Halo */}
+                  <Link
+                    href={`/profiles/${spotlightProfile.id}`}
+                    className="group absolute -top-14 left-1/2 -translate-x-1/2"
+                  >
+                    <div className="relative h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)]">
+                      <img
+                        src={spotlightProfile.primaryPhotoUrl}
+                        alt={spotlightProfile.nickname}
+                        className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                    </div>
+                  </Link>
+
+                  <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white">
+                    {spotlightProfile.nickname}, {spotlightProfile.age}
+                  </h2>
+                  <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.09em] text-[#FFD4E0]/78">
+                    {spotlightProfile.generalLocation} • {spotlightProfile.age} YRS • VERIFIED
+                  </p>
+                  <p className="mx-auto mt-2.5 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
+                    {spotlightProfile.shortBio}
+                  </p>
+
+                  {/* Interest Micro-Tags */}
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    {spotlightProfile.interests.slice(0, 3).map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setInterestFilter((cur) => (cur === tag ? 'all' : tag))}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition hover:-translate-y-0.5 active:scale-95 ${
+                          interestFilter === tag
+                            ? 'border-white/50 bg-[#E11D48] text-white'
+                            : 'border-white/16 bg-black/20 text-[#FFD4E0]/85 hover:border-white/35'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    ))}
                   </div>
-                </Link>
 
-                <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white">
-                  {spotlightProfile.nickname}, {spotlightProfile.age}
-                </h2>
-                <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.09em] text-[#FFD4E0]/78">
-                  {spotlightProfile.generalLocation} • {spotlightProfile.age} YRS • VERIFIED
-                </p>
-                <p className="mx-auto mt-2.5 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/80">
-                  {spotlightProfile.shortBio}
-                </p>
+                  <div className="mt-4">
+                    <Link
+                      href={`/profiles/${spotlightProfile.id}`}
+                      className="btn-burgundy px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.1em]"
+                    >
+                      VIEW PROFILE
+                    </Link>
+                  </div>
 
-                <div className="mt-4">
-                  <Link
-                    href={`/profiles/${spotlightProfile.id}`}
-                    className="btn-burgundy px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.1em]"
-                  >
-                    VIEW PROFILE
-                  </Link>
+                  {/* Tactile Bottom Action Strip inside Card */}
+                  <div className="mt-5 flex items-center justify-center gap-3.5 border-t hairline-rose pt-4">
+                    <button
+                      type="button"
+                      onClick={handleRewind}
+                      title="Previous / Undo"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDismissCurrent(spotlightProfile.id)}
+                      title="Skip for now"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleRemember(spotlightProfile.id);
+                        if (filteredProfiles.length > 1) {
+                          animateCardSwitch(
+                            () =>
+                              setActiveCardIndex((i) => (i + 1) % filteredProfiles.length),
+                            'next'
+                          );
+                        }
+                      }}
+                      title="Remember Rose"
+                      className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
+                        rememberedIds.includes(spotlightProfile.id)
+                          ? 'border-white/60 bg-[#E11D48] text-white shadow-[0_0_18px_rgba(225,29,72,0.65)]'
+                          : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
+                      } ${poppedHeartId === spotlightProfile.id ? 'animate-heart-pop' : ''}`}
+                    >
+                      <Check className="h-4 w-4" />
+                    </button>
+
+                    <Link
+                      href={`/profiles/${spotlightProfile.id}`}
+                      title="Open full profile"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                    >
+                      <Link2 className="h-4 w-4" />
+                    </Link>
+                  </div>
                 </div>
-
-                {/* Bottom Action Strip inside Card (matches Reference Screen 2: Rewind, Skip, Remember, Open) */}
-                <div className="mt-5 flex items-center justify-center gap-3.5 border-t hairline-rose pt-4">
-                  <button
-                    type="button"
-                    onClick={handleRewind}
-                    title="Previous / Undo"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-white/50 hover:bg-black/35"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDismissCurrent(spotlightProfile.id)}
-                    title="Skip for now"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-rose-300 hover:bg-rose-950/60"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleRemember(spotlightProfile.id);
-                      if (filteredProfiles.length > 1) {
-                        setActiveCardIndex((i) => (i + 1) % filteredProfiles.length);
-                      }
-                    }}
-                    title="Remember Rose"
-                    className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
-                      rememberedIds.includes(spotlightProfile.id)
-                        ? 'border-white/60 bg-[#E11D48] text-white'
-                        : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
-                    }`}
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
-
-                  <Link
-                    href={`/profiles/${spotlightProfile.id}`}
-                    title="Open full profile"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-white/50 hover:bg-black/35"
-                  >
-                    <Link2 className="h-4 w-4" />
-                  </Link>
-                </div>
-              </div>
+              </InteractiveTiltSurface>
             </div>
 
-            {/* Secondary Quick-Select Strip for All Verified Profiles */}
-            {filteredProfiles.length > 1 && (
-              <div className="mt-8 border-t hairline-rose pt-6">
-                <div className="mb-3 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white/90">All Verified Roses</span>
+            {/* Scroll-Revealed Interactive Grid of All Approved Roses */}
+            {filteredProfiles.length > 0 && (
+              <div className="mt-9 border-t hairline-rose pt-6">
+                <div className="mb-3.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-white/95">
+                    All Approved Roses ({filteredProfiles.length})
+                  </span>
                   <button
                     type="button"
                     onClick={() => setViewMode('list')}
-                    className="text-[11px] font-medium text-[#FDA4BA] hover:text-white"
+                    className="text-[11px] font-medium text-[#FDA4BA] transition hover:translate-x-0.5 hover:text-white"
                   >
                     Switch to List View →
                   </button>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredProfiles.map((p, idx) => {
                     const isCurrent = p.id === spotlightProfile.id;
                     const isSaved = rememberedIds.includes(p.id);
                     return (
                       <div
                         key={p.id}
-                        onClick={() => setActiveCardIndex(idx)}
-                        className={`velvet-row flex cursor-pointer items-center gap-3 rounded-2xl p-3 ${
-                          isCurrent ? 'ring-1 ring-[#FF85A2]/60' : ''
+                        data-reveal="up"
+                        style={{ '--reveal-delay': `${idx * 55}ms` } as React.CSSProperties}
+                        onClick={() => {
+                          animateCardSwitch(() => setActiveCardIndex(idx), 'next');
+                        }}
+                        className={`velvet-row group flex cursor-pointer items-center gap-3 rounded-2xl p-3 ${
+                          isCurrent ? 'ring-1 ring-[#FF85A2]/75 bg-[#B81442]/35' : ''
                         }`}
                       >
-                        <img
-                          src={p.primaryPhotoUrl}
-                          alt={p.nickname}
-                          className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/20"
-                        />
+                        <div className="relative h-13 w-13 shrink-0 overflow-hidden rounded-full ring-2 ring-white/25 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                          <img
+                            src={p.primaryPhotoUrl}
+                            alt={p.nickname}
+                            className="h-12 w-12 rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                          />
+                        </div>
+
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-white">
                             {p.nickname}, {p.age}
-                            {isSaved ? ' ♥' : ''}
                           </p>
                           <p className="truncate text-[10px] uppercase tracking-[0.06em] text-[#FFD4E0]/75">
                             {p.generalLocation}
                           </p>
                         </div>
+
+                        <button
+                          type="button"
+                          aria-label={`Favourite ${p.nickname}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleRemember(p.id);
+                          }}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition hover:scale-110 active:scale-90 ${
+                            isSaved
+                              ? 'border-[#FDA4BA]/60 bg-[#E11D48] text-white'
+                              : 'border-white/20 bg-black/20 text-[#FFD4E0]/75 hover:border-white/45 hover:text-white'
+                          } ${poppedHeartId === p.id ? 'animate-heart-pop' : ''}`}
+                        >
+                          <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        </button>
+
                         <Link
                           href={`/profiles/${p.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="rounded-full border border-white/25 bg-black/20 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/15"
+                          className="inline-flex items-center gap-0.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[10px] font-semibold text-white transition-all duration-200 hover:border-white/55 hover:bg-[#E11D48] active:scale-95"
                         >
                           Open
+                          <ArrowUpRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </Link>
                       </div>
                     );
@@ -501,23 +590,27 @@ export function DiscoveryBrowser({
           </div>
         )}
 
-        {/* ==================== VIEW MODE 2: LIST VIEW (Reference Screen 3) ==================== */}
+        {/* ==================== VIEW MODE 2: INTERACTIVE LIST VIEW ==================== */}
         {viewMode === 'list' && filteredProfiles.length > 0 && (
           <div className="mx-auto mt-5 max-w-lg space-y-2.5">
-            {filteredProfiles.map((p) => {
+            {filteredProfiles.map((p, idx) => {
               const isSaved = rememberedIds.includes(p.id);
               return (
                 <Link
                   key={p.id}
                   href={`/profiles/${p.id}`}
-                  className="velvet-row flex items-center justify-between gap-3.5 rounded-2xl px-4 py-3"
+                  data-reveal="up"
+                  style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
+                  className="velvet-row group flex items-center justify-between gap-3.5 rounded-2xl px-4 py-3"
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
-                    <img
-                      src={p.primaryPhotoUrl}
-                      alt={p.nickname}
-                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#FF85A2]/35"
-                    />
+                    <div className="overflow-hidden rounded-full ring-2 ring-[#FF85A2]/35 transition-all duration-300 group-hover:ring-[#FDA4BA]">
+                      <img
+                        src={p.primaryPhotoUrl}
+                        alt={p.nickname}
+                        className="h-12 w-12 shrink-0 rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                    </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-white">
                         {p.nickname}, {p.age} {isSaved ? '♥' : ''}
@@ -528,7 +621,7 @@ export function DiscoveryBrowser({
                     </div>
                   </div>
 
-                  <span className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC]">
+                  <span className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-white/55 group-hover:bg-[#E11D48] group-hover:text-white">
                     <MoreHorizontal className="h-4 w-4" />
                   </span>
                 </Link>

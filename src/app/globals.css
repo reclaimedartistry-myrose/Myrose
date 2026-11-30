@@ -54,7 +54,7 @@
 }
 
 @layer components {
-  /* Signature Curved Velvet-Ruby Stage Sheet (matches reference screens 1, 2, 3) */
+  /* Signature Curved Velvet-Ruby Stage Sheet */
   .velvet-stage {
     background:
       radial-gradient(115% 68% at 28% 0%, rgba(226, 24, 77, 0.92) 0%, rgba(154, 15, 53, 0.78) 34%, rgba(74, 9, 27, 0.92) 70%, rgba(28, 5, 12, 0.98) 100%);
@@ -64,7 +64,7 @@
       inset 0 1px 0 rgba(255, 195, 212, 0.28);
   }
 
-  /* Translucent Crimson Portrait & Content Card (reference screen 2) */
+  /* Translucent Crimson Portrait & Content Card */
   .velvet-card {
     background: linear-gradient(
       180deg,
@@ -77,9 +77,20 @@
       0 18px 40px -10px rgba(8, 1, 4, 0.68),
       inset 0 1px 0 rgba(255, 195, 212, 0.22);
     backdrop-filter: blur(16px);
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms ease,
+      box-shadow 260ms ease;
   }
 
-  /* Sleek Horizontal Velvet List Row (reference screen 3) */
+  .velvet-card:hover {
+    border-color: rgba(255, 175, 198, 0.42);
+    box-shadow:
+      0 24px 52px -12px rgba(225, 29, 72, 0.26),
+      inset 0 1px 0 rgba(255, 210, 224, 0.32);
+  }
+
+  /* Sleek Horizontal Velvet List Row with Hover Lift + Press Spring */
   .velvet-row {
     background: linear-gradient(
       90deg,
@@ -90,25 +101,52 @@
     box-shadow:
       0 10px 24px -8px rgba(0, 0, 0, 0.52),
       inset 0 1px 0 rgba(255, 196, 212, 0.18);
-    transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms ease,
+      background 200ms ease,
+      box-shadow 220ms ease;
   }
 
   .velvet-row:hover {
-    border-color: rgba(255, 172, 196, 0.44);
-    transform: translateY(-1px);
+    border-color: rgba(255, 182, 204, 0.52);
+    background: linear-gradient(
+      90deg,
+      rgba(186, 28, 72, 0.68) 0%,
+      rgba(132, 19, 52, 0.74) 100%
+    );
+    transform: translateY(-3px) scale(1.008);
+    box-shadow:
+      0 16px 32px -10px rgba(200, 20, 68, 0.36),
+      inset 0 1px 0 rgba(255, 214, 226, 0.28);
   }
 
-  /* Outlined / Active Filter Pill (reference top bar: Clear / Radar / Card / List) */
+  .velvet-row:active {
+    transform: translateY(0px) scale(0.985);
+  }
+
+  /* Outlined / Active Filter Pill */
   .velvet-pill {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-all duration-150;
+    @apply relative inline-flex items-center justify-center gap-1.5 overflow-hidden rounded-full px-4 py-2 text-xs font-medium;
     background: rgba(58, 7, 22, 0.42);
     border: 1px solid rgba(255, 166, 190, 0.28);
     color: #FFEAF0;
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      background 180ms ease,
+      box-shadow 180ms ease;
   }
 
   .velvet-pill:hover {
-    border-color: rgba(255, 185, 205, 0.52);
-    background: rgba(110, 15, 42, 0.58);
+    border-color: rgba(255, 185, 205, 0.6);
+    background: rgba(118, 16, 45, 0.64);
+    transform: translateY(-1.5px);
+    box-shadow: 0 8px 20px -6px rgba(225, 29, 72, 0.4);
+  }
+
+  .velvet-pill:active {
+    transform: translateY(0px) scale(0.96);
   }
 
   .velvet-pill-active {
@@ -116,9 +154,21 @@
     border: 1px solid rgba(255, 210, 224, 0.55);
     color: #FFFFFF;
     box-shadow: 0 6px 18px -4px rgba(225, 29, 72, 0.6);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease;
   }
 
-  /* Center Raised 3D Glowing Orb Button in Bottom Dock (reference PING orb) */
+  .velvet-pill-active:hover {
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 24px -4px rgba(244, 63, 110, 0.72);
+  }
+
+  .velvet-pill-active:active {
+    transform: scale(0.96);
+  }
+
+  /* Center Raised 3D Glowing Orb Button in Bottom Dock */
   .ping-orb {
     background: radial-gradient(
       circle at 50% 26%,
@@ -133,42 +183,89 @@
       inset 0 -6px 14px rgba(32, 3, 11, 0.82);
   }
 
-  /* Global component classes shared across all 29 routes */
+  /* Primary Interactive Shimmer + Spring Button */
   .btn-burgundy {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold tracking-wide text-white transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rosepink-400/60 disabled:cursor-not-allowed disabled:opacity-55;
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-6 py-3 text-xs font-semibold tracking-wide text-white focus:outline-none focus:ring-2 focus:ring-rosepink-400/60 disabled:cursor-not-allowed disabled:opacity-55;
     background: linear-gradient(180deg, #EC295B 0%, #B8113D 100%);
     border: 1px solid rgba(255, 192, 209, 0.38);
     box-shadow:
       0 10px 24px -6px rgba(200, 20, 68, 0.55),
       inset 0 1px 0 rgba(255, 218, 228, 0.35);
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease,
+      background 200ms ease;
+  }
+
+  .btn-burgundy::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-120%) skewX(-18deg);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.26) 50%,
+      transparent 100%
+    );
+    transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
   }
 
   .btn-burgundy:hover:not(:disabled) {
     background: linear-gradient(180deg, #F63B6B 0%, #CA1545 100%);
-    transform: translateY(-1px);
+    transform: translateY(-2px) scale(1.015);
+    box-shadow:
+      0 16px 34px -6px rgba(225, 29, 72, 0.72),
+      inset 0 1px 0 rgba(255, 228, 236, 0.48);
+  }
+
+  .btn-burgundy:hover:not(:disabled)::after {
+    transform: translateX(120%) skewX(-18deg);
+  }
+
+  .btn-burgundy:active:not(:disabled) {
+    transform: translateY(0px) scale(0.965);
   }
 
   .btn-outline-rose {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-rosepink-50 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rosepink-400/40;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium text-rosepink-50 focus:outline-none focus:ring-2 focus:ring-rosepink-400/40;
     background: rgba(64, 9, 25, 0.52);
     border: 1px solid rgba(255, 152, 180, 0.28);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
   }
 
   .btn-outline-rose:hover {
-    background: rgba(112, 16, 44, 0.68);
-    border-color: rgba(255, 178, 200, 0.52);
+    background: rgba(112, 16, 44, 0.72);
+    border-color: rgba(255, 184, 204, 0.58);
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 24px -8px rgba(200, 20, 68, 0.42);
+  }
+
+  .btn-outline-rose:active {
+    transform: translateY(0px) scale(0.965);
   }
 
   .input-rose {
-    @apply w-full rounded-2xl px-4 py-3 text-sm text-white placeholder:text-[#B98A98] transition-all focus:outline-none;
+    @apply w-full rounded-2xl px-4 py-3 text-sm text-white placeholder:text-[#B98A98] transition-all duration-200 focus:outline-none;
     background: rgba(24, 4, 10, 0.62);
     border: 1px solid rgba(255, 148, 178, 0.22);
   }
 
+  .input-rose:hover:not(:focus) {
+    border-color: rgba(255, 168, 194, 0.38);
+    background: rgba(30, 5, 13, 0.74);
+  }
+
   .input-rose:focus {
-    background: rgba(34, 6, 15, 0.82);
-    border-color: rgba(244, 63, 110, 0.72);
-    box-shadow: 0 0 0 3px rgba(244, 63, 110, 0.18);
+    background: rgba(34, 6, 15, 0.86);
+    border-color: rgba(244, 63, 110, 0.78);
+    box-shadow: 0 0 0 3px rgba(244, 63, 110, 0.2);
+    transform: translateY(-1px);
   }
 
   .card-rose {
@@ -183,11 +280,143 @@
       0 20px 48px -12px rgba(0, 0, 0, 0.72),
       inset 0 1px 0 rgba(255, 190, 208, 0.16);
     backdrop-filter: blur(14px);
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms ease,
+      box-shadow 240ms ease;
+  }
+
+  .card-rose:hover {
+    border-color: rgba(255, 168, 192, 0.34);
+    box-shadow:
+      0 24px 54px -12px rgba(180, 16, 60, 0.24),
+      inset 0 1px 0 rgba(255, 205, 220, 0.24);
   }
 
   .hairline-rose {
     border-color: rgba(255, 168, 192, 0.14);
   }
+}
+
+/* Scroll-Reveal Entrance System */
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.985);
+  transition:
+    opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+[data-reveal='scale'] {
+  transform: scale(0.94);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Click Burst, Floating Rose, Halo & Bottom Dock Keyframes */
+@keyframes clickRing {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+@keyframes clickSpark {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--spark-dx, 20px)), calc(-50% + var(--spark-dy, -20px)))
+      scale(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes roseFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes moteFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(8px, -18px, 0) scale(1.25);
+    opacity: 0.68;
+  }
+}
+
+@keyframes dockSlideUp {
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes heartPop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.32);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-click-ring {
+  animation: clickRing 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-click-spark {
+  animation: clickSpark 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-rose-float {
+  animation: roseFloat 5.6s ease-in-out infinite;
+}
+
+.animate-mote-float {
+  animation: moteFloat var(--mote-dur, 6s) ease-in-out infinite;
+}
+
+.animate-dock-enter {
+  animation: dockSlideUp 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-heart-pop {
+  animation: heartPop 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pb-dock {

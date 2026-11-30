@@ -37,7 +37,7 @@ export default async function MemberProfileDetailPage({
 
   return (
     <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
-      <div className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+      <div data-reveal="up" className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
         {/* Top Navigation Row inside Velvet Stage */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/discover" className="velvet-pill px-3.5 py-1.5 text-xs">
@@ -60,7 +60,7 @@ export default async function MemberProfileDetailPage({
 
         <div className="mt-6 grid gap-7 lg:grid-cols-12">
           {/* Left / Top Column: Circular Halo + Full Portrait Gallery & Moderation Controls */}
-          <div className="lg:col-span-5">
+          <div data-reveal="scale" className="lg:col-span-5">
             <ProfileGalleryAndSafety
               profileId={profile.id}
               nickname={profile.nickname}
@@ -71,7 +71,7 @@ export default async function MemberProfileDetailPage({
           </div>
 
           {/* Right Column: Clean Reference-Style Hairline Sections */}
-          <div className="lg:col-span-7">
+          <div data-reveal="up" className="lg:col-span-7">
             <div>
               <h1 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
                 {profile.nickname}, {profile.age}

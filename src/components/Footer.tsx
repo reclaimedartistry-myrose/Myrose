@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export function Footer() {
+export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
   const pathname = usePathname();
 
   // Keep the home page (/) a pure blank space with only the Rose
@@ -12,30 +12,30 @@ export function Footer() {
   }
 
   return (
-    <footer className="pb-dock pt-6">
+    <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-dock' : 'pb-8'}`}>
       <div className="mx-auto max-w-3xl px-4 text-center">
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] font-medium text-[#8C616F]">
-          <Link href="/member/register" className="transition hover:text-[#FFE4EC]">
+          <Link href="/member/register" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Become a Rose
           </Link>
           <span>•</span>
-          <Link href="/safety" className="transition hover:text-[#FFE4EC]">
+          <Link href="/safety" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Safety
           </Link>
           <span>•</span>
-          <Link href="/privacy" className="transition hover:text-[#FFE4EC]">
+          <Link href="/privacy" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Privacy
           </Link>
           <span>•</span>
-          <Link href="/terms" className="transition hover:text-[#FFE4EC]">
+          <Link href="/terms" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Terms
           </Link>
           <span>•</span>
-          <Link href="/contact" className="transition hover:text-[#FFE4EC]">
+          <Link href="/contact" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Support
           </Link>
           <span>•</span>
-          <Link href="/admin/login" className="transition hover:text-[#FFE4EC]">
+          <Link href="/admin/login" className="transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Staff
           </Link>
         </div>

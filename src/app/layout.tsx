@@ -6,6 +6,7 @@ import { getAuthContext } from '@/lib/auth';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
+import { InteractiveEffectsLayer } from '@/components/InteractiveEffectsLayer';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,17 +42,19 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const ctx = await getAuthContext();
+  const hasPaidPass = Boolean(ctx.activeMembership);
 
   return (
     <html lang="en" className="dark">
       <body className="flex min-h-screen flex-col bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white">
+        <InteractiveEffectsLayer />
         <Navbar
           user={ctx.user}
           isAdmin={ctx.isAdmin}
           activeMembership={ctx.activeMembership}
         />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <main className="relative z-10 flex-1">{children}</main>
+        <Footer hasBottomDock={hasPaidPass} />
         <PwaInstallPrompt />
       </body>
     </html>

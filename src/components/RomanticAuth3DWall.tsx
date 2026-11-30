@@ -295,7 +295,7 @@ export function RomanticAuth3DWall({
 
   return (
     <section className="mx-auto max-w-5xl px-3 pb-8 pt-2 sm:px-6">
-      <div className="velvet-stage relative overflow-hidden rounded-[32px] px-5 py-7 sm:px-9 sm:py-10">
+      <div data-reveal="up" className="velvet-stage relative overflow-hidden rounded-[32px] px-5 py-7 sm:px-9 sm:py-10">
         {/* Subtle 3D Blooming Velvet Rose & Floating Petals integrated inside the crimson stage */}
         <RomanticRose3DScene variant="wall" className="absolute inset-0 z-0 opacity-55" />
 
