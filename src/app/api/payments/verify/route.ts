@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  clearCapturePenaltyCookie,
   getAuthContext,
   issueMembershipPassCookie,
   SETTLEMENT_COOKIE_NAME,
@@ -139,6 +140,9 @@ export async function GET(req: NextRequest) {
 
   const verification = await verifyAndActivatePayment(reference);
   if (verification.verified && verification.membership) {
+    if (!verification.alreadyProcessed) {
+      await clearCapturePenaltyCookie();
+    }
     await issueMembershipPassCookie(verification.membership);
   }
 

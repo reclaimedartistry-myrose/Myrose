@@ -9,6 +9,22 @@ export const SESSION_COOKIE_NAME = 'myrose_session';
 export const PASS_COOKIE_NAME = 'myrose_pass';
 export const SETTLEMENT_COOKIE_NAME = 'myrose_settlement';
 export const OTP_COOKIE_NAME = 'myrose_otp_challenge';
+export const CAPTURE_PENALTY_COOKIE_NAME = 'myrose_capture_penalty';
+
+export interface SignedCapturePenalty {
+  uid: string;
+  mid: string;
+  strikes: number;
+  adjustedExpiresAt?: string;
+  revoked?: boolean;
+  revokedAtMs?: number;
+  exp: number;
+}
+
+export async function clearCapturePenaltyCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(CAPTURE_PENALTY_COOKIE_NAME);
+}
 
 const SESSION_TTL_MS = 14 * 24 * 3_600_000; // 14 days
 
@@ -238,6 +254,50 @@ export async function getAuthContext(): Promise<AuthContext> {
             durationHours: verifiedPass.durationHours || 24,
             remainingSeconds: remSec,
             status: 'active',
+          };
+        }
+      }
+    }
+  }
+
+  // Enforce cross-instance capture penalties (-30 mins on Strike 1; full revocation until new payment on Strike 2)
+  if (user.role === 'customer' && activeMembership) {
+    const rawPenalty = cookieStore.get(CAPTURE_PENALTY_COOKIE_NAME)?.value;
+    const penalty = rawPenalty
+      ? verifySignedPayload<SignedCapturePenalty>(rawPenalty)
+      : null;
+
+    if (penalty && penalty.uid === user.id) {
+      const startsMs = new Date(activeMembership.startsAt).getTime();
+      const matchesRevokedPass =
+        penalty.mid === activeMembership.id ||
+        (typeof penalty.revokedAtMs === 'number' && startsMs <= penalty.revokedAtMs);
+
+      if (penalty.revoked && matchesRevokedPass) {
+        db.prepare(
+          `UPDATE memberships SET status = 'revoked', capture_strikes = 2 WHERE id = ?`
+        ).run(activeMembership.id);
+        activeMembership = null;
+      } else if (
+        penalty.strikes === 1 &&
+        penalty.adjustedExpiresAt &&
+        penalty.mid === activeMembership.id
+      ) {
+        const adjMs = new Date(penalty.adjustedExpiresAt).getTime();
+        const curMs = new Date(activeMembership.expiresAt).getTime();
+        if (adjMs <= Date.now()) {
+          db.prepare(
+            `UPDATE memberships SET status = 'revoked', expires_at = ?, capture_strikes = 1 WHERE id = ?`
+          ).run(penalty.adjustedExpiresAt, activeMembership.id);
+          activeMembership = null;
+        } else if (adjMs < curMs) {
+          db.prepare(
+            `UPDATE memberships SET expires_at = ?, capture_strikes = 1 WHERE id = ?`
+          ).run(penalty.adjustedExpiresAt, activeMembership.id);
+          activeMembership = {
+            ...activeMembership,
+            expiresAt: penalty.adjustedExpiresAt,
+            remainingSeconds: Math.max(0, Math.floor((adjMs - Date.now()) / 1000)),
           };
         }
       }

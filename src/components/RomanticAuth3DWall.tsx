@@ -32,7 +32,9 @@ export function RomanticAuth3DWall({
   const [subView, setSubView] = useState<SignInSubView>('default');
 
   const cardContainerRef = useRef<HTMLDivElement | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const [isFlipping, setIsFlipping] = useState(false);
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -75,10 +77,18 @@ export function RomanticAuth3DWall({
   };
 
   const flipTo = (target: AuthFace) => {
+    if (target === face) return;
+    if (flipTimerRef.current) {
+      window.clearTimeout(flipTimerRef.current);
+    }
+    setIsFlipping(true);
     setError(null);
     setInfoMessage(null);
     setSubView('default');
     setFace(target);
+    flipTimerRef.current = window.setTimeout(() => {
+      setIsFlipping(false);
+    }, 720);
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -363,22 +373,33 @@ export function RomanticAuth3DWall({
               </div>
             </div>
 
-            {/* Right: Height-Safe Auth Container (No inner box-border clutter on mobile!) */}
+            {/* Right: 3D Two-Sided Flip Auth Card (Sign In Front <-> Register Back) */}
             <div
               ref={cardContainerRef}
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}
-              className="min-w-0 lg:col-span-7"
+              className="auth-flip-scene min-w-0 lg:col-span-7"
             >
               <div
-                className="mx-auto w-full max-w-md transition-transform duration-200 ease-out"
+                className="auth-flip-card mx-auto w-full max-w-md"
                 style={{
-                  transform: `perspective(1200px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+                  transform: `rotateX(${tilt.rx}deg) rotateY(${(isFlipped ? 180 : 0) + tilt.ry}deg) scale(${isFlipping ? 1.02 : 1})`,
                 }}
               >
-                {/* ================= SIGN IN / OTP / RECOVERY VIEW ================= */}
-                {!isFlipped && (
-                  <div className="rounded-2xl border border-white/15 bg-black/30 p-4 backdrop-blur-md sm:velvet-card sm:rounded-[28px] sm:p-7">
+                {/* ================= FRONT FACE: SIGN IN / OTP / RECOVERY VIEW ================= */}
+                <div
+                  aria-hidden={isFlipped}
+                  className={`auth-flip-face auth-flip-face-front ${
+                    isFlipped && !isFlipping
+                      ? 'pointer-events-none h-0 overflow-hidden opacity-0'
+                      : 'pointer-events-auto'
+                  }`}
+                >
+                  <div
+                    className={`rounded-2xl border border-white/18 bg-black/35 p-4 backdrop-blur-md sm:velvet-card sm:rounded-[28px] sm:p-7 ${
+                      isFlipping ? 'animate-auth-flip-glow' : ''
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h2 className="text-base font-semibold text-white sm:text-lg">
@@ -390,7 +411,7 @@ export function RomanticAuth3DWall({
                         </h2>
                         <p className="mt-0.5 text-xs text-[#E2BEC8]">
                           {subView === 'default'
-                            ? 'Sign in or register to pick your Rose'
+                            ? 'Sign in or flip card to register'
                             : 'Complete verification to continue'}
                         </p>
                       </div>
@@ -399,10 +420,10 @@ export function RomanticAuth3DWall({
                         <button
                           type="button"
                           onClick={() => flipTo('signup')}
-                          className="velvet-pill shrink-0 px-3 py-1.5 text-[11px]"
+                          className="velvet-pill group shrink-0 px-3 py-1.5 text-[11px]"
                         >
-                          <RotateCw className="h-3 w-3 shrink-0" />
-                          <span>Register</span>
+                          <RotateCw className="h-3 w-3 shrink-0 transition-transform duration-500 group-hover:rotate-180" />
+                          <span>Flip to Register</span>
                         </button>
                       )}
                     </div>
@@ -673,29 +694,56 @@ export function RomanticAuth3DWall({
                         </button>
                       </form>
                     )}
-                  </div>
-                )}
 
-                {/* ================= CREATE 18+ ACCOUNT VIEW ================= */}
-                {isFlipped && (
-                  <div className="rounded-2xl border border-white/15 bg-black/30 p-4 backdrop-blur-md sm:velvet-card sm:rounded-[28px] sm:p-7">
+                    {subView === 'default' && (
+                      <div className="mt-4 border-t hairline-rose pt-3.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => flipTo('signup')}
+                          className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#FFD4E0]/85 transition hover:text-white"
+                        >
+                          <span>New to MY ROSE?</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#FDA4BA] underline underline-offset-4 group-hover:text-white">
+                            Flip to Register
+                            <RotateCw className="h-3.5 w-3.5 transition-transform duration-500 group-hover:rotate-180" />
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* ================= BACK FACE: CREATE 18+ ACCOUNT VIEW ================= */}
+                <div
+                  aria-hidden={!isFlipped}
+                  className={`auth-flip-face auth-flip-face-back ${
+                    !isFlipped && !isFlipping
+                      ? 'pointer-events-none h-0 overflow-hidden opacity-0'
+                      : 'pointer-events-auto'
+                  }`}
+                >
+                  <div
+                    className={`rounded-2xl border border-white/18 bg-black/35 p-4 backdrop-blur-md sm:velvet-card sm:rounded-[28px] sm:p-7 ${
+                      isFlipping ? 'animate-auth-flip-glow' : ''
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h2 className="text-base font-semibold text-white sm:text-lg">
                           Create 18+ Account
                         </h2>
                         <p className="mt-0.5 text-xs text-[#E2BEC8]">
-                          Join MY ROSE to unlock curated discovery
+                          Join MY ROSE or flip card to sign in
                         </p>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => flipTo('signin')}
-                        className="velvet-pill shrink-0 px-3 py-1.5 text-[11px]"
+                        className="velvet-pill group shrink-0 px-3 py-1.5 text-[11px]"
                       >
-                        <RotateCw className="h-3 w-3 shrink-0" />
-                        <span>Sign In</span>
+                        <RotateCw className="h-3 w-3 shrink-0 transition-transform duration-500 group-hover:-rotate-180" />
+                        <span>Flip to Sign In</span>
                       </button>
                     </div>
 
@@ -848,8 +896,22 @@ export function RomanticAuth3DWall({
                         <span>{loading ? 'Creating Account...' : 'Create Account & Continue'}</span>
                       </button>
                     </form>
+
+                    <div className="mt-4 border-t hairline-rose pt-3.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => flipTo('signin')}
+                        className="group inline-flex items-center gap-1.5 text-xs font-medium text-[#FFD4E0]/85 transition hover:text-white"
+                      >
+                        <span>Already registered?</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#FDA4BA] underline underline-offset-4 group-hover:text-white">
+                          Flip to Sign In
+                          <RotateCw className="h-3.5 w-3.5 transition-transform duration-500 group-hover:-rotate-180" />
+                        </span>
+                      </button>
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             </div>
           </div>

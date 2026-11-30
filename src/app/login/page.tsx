@@ -5,7 +5,7 @@ import { RomanticAuth3DWall } from '@/components/RomanticAuth3DWall';
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; auth_error?: string }>;
+  searchParams: Promise<{ next?: string; auth_error?: string; violation?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await getAuthContext();
@@ -15,11 +15,16 @@ export default async function LoginPage({
     redirect(sp.next?.startsWith('/') ? sp.next : '/');
   }
 
+  const revokedMessage =
+    sp.violation === 'revoked'
+      ? 'You have been logged out and your 24-hour access pass has been revoked after repeated capture attempts. Sign in and pay again to restore access.'
+      : null;
+
   return (
     <RomanticAuth3DWall
       initialMode="signin"
       nextRedirect={sp.next || null}
-      authError={sp.auth_error || null}
+      authError={revokedMessage || sp.auth_error || null}
     />
   );
 }

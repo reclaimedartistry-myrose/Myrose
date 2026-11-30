@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS public.memberships (
   starts_at TIMESTAMPTZ NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   duration_hours INTEGER NOT NULL DEFAULT 24,
+  capture_strikes INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active', 'expired', 'revoked')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

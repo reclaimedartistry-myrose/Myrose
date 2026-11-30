@@ -299,6 +299,7 @@ function initializeSchema(db: DatabaseSync) {
       starts_at TEXT NOT NULL,
       expires_at TEXT NOT NULL,
       duration_hours INTEGER NOT NULL DEFAULT 24,
+      capture_strikes INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'expired', 'revoked')),
       created_at TEXT NOT NULL
@@ -453,6 +454,11 @@ function initializeSchema(db: DatabaseSync) {
   }
   if (!photoCols.some((c) => c.name === 'file_size_bytes')) {
     db.exec(`ALTER TABLE member_photos ADD COLUMN file_size_bytes INTEGER NOT NULL DEFAULT 0;`);
+  }
+
+  const memCols = db.prepare(`PRAGMA table_info(memberships)`).all() as Array<{ name: string }>;
+  if (!memCols.some((c) => c.name === 'capture_strikes')) {
+    db.exec(`ALTER TABLE memberships ADD COLUMN capture_strikes INTEGER NOT NULL DEFAULT 0;`);
   }
 }
 

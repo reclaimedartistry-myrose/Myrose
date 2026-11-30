@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Globe,
   Heart,
-  ShieldCheck,
 } from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import {
@@ -206,18 +205,6 @@ export default async function MemberProfileDetailPage({
                   </span>
                 </div>
               )}
-            </div>
-
-            {/* Dignity & Privacy Notice */}
-            <div className="mt-6 rounded-2xl border border-white/14 bg-black/25 p-4 text-[11px] leading-relaxed text-[#FFD4E0]/75">
-              <div className="flex items-center gap-1.5 font-semibold text-white">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#F43F6E]" />
-                Member Privacy &amp; Dignity Standard
-              </div>
-              <p className="mt-1">
-                Only approved public discovery information is shown. Private residential addresses,
-                telephone numbers, and government verification records remain strictly protected.
-              </p>
             </div>
 
             {/* Bottom Back / Forward Rose Navigation */}
