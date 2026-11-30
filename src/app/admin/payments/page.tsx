@@ -11,6 +11,12 @@ export default function AdminPaymentManagementPage() {
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [payments, setPayments] = useState<Array<Record<string, unknown>>>([]);
   const [memberships, setMemberships] = useState<Array<Record<string, unknown>>>([]);
+  const [paystackStatus, setPaystackStatus] = useState<{
+    mode: 'live' | 'sandbox';
+    publicKeyConfigured: boolean;
+    publicKeyMasked: string | null;
+    webhookUrl: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -24,6 +30,7 @@ export default function AdminPaymentManagementPage() {
     setSettings(data.settings);
     setPayments(data.payments || []);
     setMemberships(data.memberships || []);
+    if (data.paystackStatus) setPaystackStatus(data.paystackStatus);
   };
 
   useEffect(() => {
@@ -62,6 +69,28 @@ export default function AdminPaymentManagementPage() {
           Configure the Nigerian Naira (₦) daily pass price, duration, paywall copy, purchase
           availability, and administrator alert email.
         </p>
+
+        {paystackStatus && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-950/45 p-4 text-xs">
+            <div className="flex items-center gap-2.5">
+              <CreditCard className="h-4 w-4 shrink-0 text-emerald-300" />
+              <div>
+                <p className="font-semibold text-white">
+                  Paystack Gateway:{' '}
+                  <span className="uppercase text-emerald-300">{paystackStatus.mode} MODE</span>
+                  {paystackStatus.publicKeyMasked ? ` (${paystackStatus.publicKeyMasked})` : ''}
+                </p>
+                <p className="mt-0.5 text-[#FFD4E0]/80">
+                  Powering both ₦3,000 24h Discovery Passes &amp; Approved Rose Site Bookings (Auto
+                  10% Company Split).
+                </p>
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-[#FFD4E0]">
+              Webhook: {paystackStatus.webhookUrl}
+            </div>
+          </div>
+        )}
 
         {/* Configurable Paywall & Admin Email Form */}
         {settings && (

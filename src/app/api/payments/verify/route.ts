@@ -6,7 +6,7 @@ import {
   issueMembershipPassCookie,
   SETTLEMENT_COOKIE_NAME,
 } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import { getDb, getPlatformSettings } from '@/lib/db';
 import { isLivePaystackConfigured, verifyAndActivatePayment } from '@/lib/paystack';
 import { verifySignedPayload } from '@/lib/security';
 
@@ -26,7 +26,63 @@ export async function GET(req: NextRequest) {
     .prepare(`SELECT user_id, gateway_settled FROM payments WHERE reference = ? LIMIT 1`)
     .get(reference) as { user_id: string; gateway_settled: number } | undefined;
 
-  // Hydrate server-signed settlement receipt across serverless instances if needed
+  // Live Paystack Cross-Lambda Hydration: if initialize ran on another serverless instance,
+  // verify ownership against Paystack's authoritative API and hydrate the payment record locally.
+  if (!ownerRow && isLivePaystackConfigured()) {
+    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const paystackRes = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      {
+        headers: { Authorization: `Bearer ${secretKey}` },
+        cache: 'no-store',
+      }
+    );
+    const paystackPayload = (await paystackRes.json()) as {
+      status?: boolean;
+      data?: {
+        amount?: number;
+        currency?: string;
+        channel?: string;
+        customer?: { email?: string };
+        metadata?: { user_id?: string };
+      };
+    };
+
+    const metaUid = paystackPayload.data?.metadata?.user_id;
+    const custEmail = paystackPayload.data?.customer?.email?.toLowerCase().trim();
+    const belongsToViewer =
+      ctx.isAdmin ||
+      (metaUid && metaUid === ctx.user.id) ||
+      (custEmail && custEmail === ctx.user.email.toLowerCase().trim());
+
+    if (paystackRes.ok && paystackPayload.status && belongsToViewer) {
+      const settings = getPlatformSettings();
+      const expectedKobo = settings.dailyMembershipPriceNgn * 100;
+      const amtKobo = Math.max(expectedKobo, Number(paystackPayload.data?.amount || expectedKobo));
+      const nowIso = new Date().toISOString();
+
+      db.prepare(
+        `INSERT OR IGNORE INTO payments (
+           id, user_id, reference, amount_ngn, amount_kobo, currency,
+           provider, status, channel, gateway_settled, created_at
+         ) VALUES (?, ?, ?, ?, ?, 'NGN', 'paystack', 'pending', ?, 0, ?)`
+      ).run(
+        crypto.randomUUID(),
+        ctx.user.id,
+        reference,
+        Math.floor(amtKobo / 100),
+        amtKobo,
+        paystackPayload.data?.channel || 'card',
+        nowIso
+      );
+
+      ownerRow = db
+        .prepare(`SELECT user_id, gateway_settled FROM payments WHERE reference = ? LIMIT 1`)
+        .get(reference) as { user_id: string; gateway_settled: number } | undefined;
+    }
+  }
+
+  // Hydrate server-signed sandbox settlement receipt across serverless instances when in sandbox mode
   if ((!ownerRow || Number(ownerRow.gateway_settled) !== 1) && !isLivePaystackConfigured()) {
     const cookieStore = await cookies();
     const settlementCookie = cookieStore.get(SETTLEMENT_COOKIE_NAME)?.value;

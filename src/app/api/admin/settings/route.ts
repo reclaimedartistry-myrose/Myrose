@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, getPlatformSettings, updatePlatformSettings } from '@/lib/db';
+import { isLivePaystackConfigured } from '@/lib/paystack';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -36,10 +37,20 @@ export async function GET() {
     )
     .all();
 
+  const pubKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '';
+
   return NextResponse.json({
     settings,
     payments,
     memberships,
+    paystackStatus: {
+      mode: isLivePaystackConfigured() ? 'live' : 'sandbox',
+      publicKeyConfigured: Boolean(pubKey.startsWith('pk_')),
+      publicKeyMasked: pubKey ? `${pubKey.slice(0, 12)}••••••••${pubKey.slice(-4)}` : null,
+      webhookUrl: `${
+        process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || 'https://myrose-livid.vercel.app'
+      }/api/webhooks/paystack`,
+    },
   });
 }
 

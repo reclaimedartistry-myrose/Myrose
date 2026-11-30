@@ -131,6 +131,21 @@ export async function GET(req: NextRequest) {
 
     if (settled) {
       db.prepare(
+        `INSERT OR IGNORE INTO payments (
+           id, user_id, reference, amount_ngn, amount_kobo, currency,
+           provider, status, gateway_settled, verified_at, created_at
+         ) VALUES (?, ?, ?, ?, ?, 'NGN', 'paystack', 'success', 1, ?, ?)`
+      ).run(
+        `pay-${booking.id}`,
+        booking.customerUserId,
+        reference,
+        booking.totalAmountNgn,
+        booking.totalAmountNgn * 100,
+        nowIso,
+        nowIso
+      );
+
+      db.prepare(
         `UPDATE payments SET status = 'success', gateway_settled = 1, verified_at = ? WHERE reference = ?`
       ).run(nowIso, reference);
 

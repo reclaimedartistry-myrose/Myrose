@@ -42,7 +42,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const originUrl = req.nextUrl.origin;
+    const originUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || req.nextUrl.origin;
     const checkout = await initializeDailyPassPayment({
       userId: ctx.user.id,
       email: ctx.user.email,
