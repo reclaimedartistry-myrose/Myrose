@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
 import { getAllLocations, listApprovedPublicProfiles } from '@/lib/db';
 import { DiscoveryBrowser } from '@/components/DiscoveryBrowser';
+import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
 export default async function DiscoverPage({
   searchParams,
@@ -49,14 +50,16 @@ export default async function DiscoverPage({
   }
 
   return (
-    <DiscoveryBrowser
-      initialProfiles={profiles}
-      locations={locations}
-      initialLocationFilter={initialLoc}
-      initialSavedOnly={sp.saved === '1'}
-      activeMembership={ctx.activeMembership}
-      isAdminPreview={ctx.isAdmin}
-      viewerEmail={ctx.user.email}
-    />
+    <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
+      <DiscoveryBrowser
+        initialProfiles={profiles}
+        locations={locations}
+        initialLocationFilter={initialLoc}
+        initialSavedOnly={sp.saved === '1'}
+        activeMembership={ctx.activeMembership}
+        isAdminPreview={ctx.isAdmin}
+        viewerEmail={ctx.user.email}
+      />
+    </PrivacyCaptureShield>
   );
 }

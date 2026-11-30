@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { RoseBookingRecord } from '@/lib/types';
+import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
 function BookingConfirmationContent() {
   const sp = useSearchParams();
@@ -192,14 +193,16 @@ function BookingConfirmationContent() {
 
 export default function BookingConfirmationPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-white/80">
-          Loading booking confirmation...
-        </div>
-      }
-    >
-      <BookingConfirmationContent />
-    </Suspense>
+    <PrivacyCaptureShield>
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-white/80">
+            Loading booking confirmation...
+          </div>
+        }
+      >
+        <BookingConfirmationContent />
+      </Suspense>
+    </PrivacyCaptureShield>
   );
 }

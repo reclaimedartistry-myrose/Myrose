@@ -44,7 +44,7 @@ export function MinimalRoseCanvas({
       ? '/discover'
       : '/membership/paywall';
 
-  const ctaLabel = isSignedIn ? 'Click here to pick a rose' : 'Click here to find a rose';
+  const ctaLabel = isSignedIn ? 'Click the Rose to pick a rose' : 'Click the Rose to find a rose';
 
   // Show the luxury Rose Splash Screen briefly while waiting for Find a Rose / Pick a Rose
   useEffect(() => {
@@ -196,7 +196,7 @@ export function MinimalRoseCanvas({
           onPointerEnter={() => setHovered(true)}
           onPointerLeave={() => setHovered(false)}
           aria-label={ctaLabel}
-          className="group relative z-10 flex flex-col items-center text-center focus:outline-none"
+          className="group relative z-10 flex cursor-pointer flex-col items-center text-center focus:outline-none"
         >
           <div className="animate-rose-float">
             <div
@@ -206,13 +206,14 @@ export function MinimalRoseCanvas({
               }}
             >
               <img
-                src="/images/center-rose.webp"
+                src="/images/center-rose.webp?v=2"
                 alt="My Rose"
+                draggable={false}
                 className="h-64 w-64 object-contain mix-blend-lighten transition-all duration-500 group-hover:brightness-110 sm:h-80 sm:w-80 md:h-96 md:w-96"
                 style={{
                   WebkitMaskImage:
-                    'radial-gradient(circle, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 98%)',
-                  maskImage: 'radial-gradient(circle, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 98%)',
+                    'radial-gradient(circle, rgba(0,0,0,1) 88%, rgba(0,0,0,0) 100%)',
+                  maskImage: 'radial-gradient(circle, rgba(0,0,0,1) 88%, rgba(0,0,0,0) 100%)',
                 }}
               />
             </div>

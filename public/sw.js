@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-rose-pwa-v1';
+const CACHE_NAME = 'my-rose-pwa-v3';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -43,8 +43,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache private API, admin, payment, or auth endpoints
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
+  // Never cache private API, admin, payment, auth, or protected Rose member media
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/images/profiles/') ||
+    url.pathname.startsWith('/discover') ||
+    url.pathname.startsWith('/profiles/')
+  ) {
     return;
   }
 

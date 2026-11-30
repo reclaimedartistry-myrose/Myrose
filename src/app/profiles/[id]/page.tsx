@@ -18,6 +18,7 @@ import {
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
 import { ProfileBookingCard } from '@/components/ProfileBookingCard';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
+import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
 export default async function MemberProfileDetailPage({
   params,
@@ -72,7 +73,8 @@ export default async function MemberProfileDetailPage({
       : null;
 
   return (
-    <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
+    <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
+      <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
       <div
         data-reveal="up"
         className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
@@ -240,6 +242,7 @@ export default async function MemberProfileDetailPage({
           </div>
         </div>
       </div>
-    </section>
+      </section>
+    </PrivacyCaptureShield>
   );
 }

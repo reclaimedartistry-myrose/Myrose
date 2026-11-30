@@ -461,3 +461,70 @@
   cursor: grab;
 }
 
+/* ============================================================================
+   POST-PAYWALL ANTI-SCREENSHOT, ANTI-RECORDING & ROSE MEDIA PRIVACY ARMOR
+   ============================================================================ */
+.rose-protected-scope {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.rose-protected-scope input,
+.rose-protected-scope textarea,
+.rose-protected-scope select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+.rose-protected-scope img,
+.rose-protected-scope video {
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+  user-select: none !important;
+}
+
+.rose-media-armor {
+  pointer-events: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+
+/* Instant Zero-Latency Blackout when OS Capture / Control Center / App Switcher / Blur fires */
+html[data-privacy-shield='locked'] [data-protected-rose-stage] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  filter: brightness(0) blur(40px) !important;
+  transition: none !important;
+}
+
+html[data-privacy-shield='locked'] [data-privacy-blackout-veil] {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+@media print {
+  body * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  body::before {
+    content: 'PROTECTED MY ROSE MEMBER CONTENT — PRINTING, PDF EXPORT & SCREEN CAPTURE ARE STRICTLY PROHIBITED.';
+    display: flex !important;
+    visibility: visible !important;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    background: #000000 !important;
+    color: #ffffff !important;
+    padding: 3rem;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+}
+
+

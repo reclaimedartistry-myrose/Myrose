@@ -119,9 +119,9 @@ export function ModernMediaSlider({
             )}
           </div>
 
-          {/* Slide Media */}
+          {/* Slide Media — Armored against Save / Download / PiP / Long-Press */}
           <div
-            className="h-full w-full transition-transform duration-200 ease-out"
+            className="relative h-full w-full transition-transform duration-200 ease-out"
             style={{ transform: `translate3d(${dragX * 0.45}px, 0, 0)` }}
           >
             {currentIsVideo ? (
@@ -131,17 +131,28 @@ export function ModernMediaSlider({
                 controls
                 playsInline
                 preload="metadata"
+                controlsList="nodownload noplaybackrate noremoteplayback"
+                disablePictureInPicture
+                disableRemotePlayback
+                onContextMenu={(e) => e.preventDefault()}
                 className="h-full w-full bg-black object-cover"
               />
             ) : (
-              <img
-                key={current.photoUrl}
-                src={current.photoUrl}
-                alt={`${nickname} slide ${safeIndex + 1}`}
-                draggable={false}
+              <div
                 onClick={() => setLightboxOpen(true)}
-                className="h-full w-full cursor-zoom-in object-cover transition duration-500 group-hover:scale-[1.02]"
-              />
+                onContextMenu={(e) => e.preventDefault()}
+                className="relative h-full w-full cursor-zoom-in select-none"
+              >
+                <img
+                  key={current.photoUrl}
+                  src={current.photoUrl}
+                  alt={`${nickname} slide ${safeIndex + 1}`}
+                  draggable={false}
+                  className="rose-media-armor h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+                />
+                {/* Transparent Anti-Save Touch Shield */}
+                <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
+              </div>
             )}
           </div>
 
@@ -237,7 +248,12 @@ export function ModernMediaSlider({
                       <span>Clip</span>
                     </div>
                   ) : (
-                    <img src={m.photoUrl} alt="" className="h-full w-full object-cover" />
+                    <img
+                      src={m.photoUrl}
+                      alt=""
+                      draggable={false}
+                      className="rose-media-armor h-full w-full object-cover"
+                    />
                   )}
                 </button>
               );
@@ -246,28 +262,32 @@ export function ModernMediaSlider({
         )}
       </div>
 
-      {/* Fullscreen Lightbox for Images */}
+      {/* Fullscreen Lightbox for Images — Protected against Save / Long-Press */}
       {lightboxOpen && !currentIsVideo && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/92 p-4 backdrop-blur-md"
+          onContextMenu={(e) => e.preventDefault()}
+          className="fixed inset-0 z-[90] flex select-none items-center justify-center bg-black/92 p-4 backdrop-blur-md"
           onClick={() => setLightboxOpen(false)}
         >
           <button
             type="button"
             onClick={() => setLightboxOpen(false)}
             aria-label="Close fullscreen image"
-            className="absolute right-4 top-4 rounded-full border border-white/25 bg-white/10 p-2.5 text-white hover:bg-white/20"
+            className="absolute right-4 top-4 z-20 rounded-full border border-white/25 bg-white/10 p-2.5 text-white hover:bg-white/20"
           >
             <X className="h-5 w-5" />
           </button>
-          <img
-            src={current.photoUrl}
-            alt={nickname}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[88dvh] max-w-full rounded-2xl object-contain shadow-2xl"
-          />
+          <div onClick={(e) => e.stopPropagation()} className="relative">
+            <img
+              src={current.photoUrl}
+              alt={nickname}
+              draggable={false}
+              className="rose-media-armor max-h-[88dvh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+            <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
+          </div>
         </div>
       )}
     </div>

@@ -38,10 +38,24 @@ export async function GET(
     return new NextResponse('Forbidden', { status: 403 });
   }
 
+  // Block direct address-bar navigation / external saving ("Open Image in New Tab" -> 403)
+  const fetchDest = req.headers.get('sec-fetch-dest');
+  if (fetchDest === 'document' && !ctx.isAdmin) {
+    return new NextResponse('Direct media download is prohibited.', { status: 403 });
+  }
+
   const meta = getStoredMediaPathAndMime(filename);
   if (!meta) {
     return new NextResponse('Not found', { status: 404 });
   }
+
+  const securityHeaders: Record<string, string> = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, noimageindex, noarchive, nosnippet',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Content-Disposition': 'inline',
+    'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+  };
 
   // Support HTTP Byte-Range streaming for smooth MP4/WebM/MOV video playback on mobile & desktop
   const range = req.headers.get('range');
@@ -56,7 +70,7 @@ export async function GET(
     if (start >= meta.size || start > end) {
       return new NextResponse(null, {
         status: 416,
-        headers: { 'Content-Range': `bytes */${meta.size}` },
+        headers: { ...securityHeaders, 'Content-Range': `bytes */${meta.size}` },
       });
     }
 
@@ -69,11 +83,11 @@ export async function GET(
     return new NextResponse(new Uint8Array(buf), {
       status: 206,
       headers: {
+        ...securityHeaders,
         'Content-Type': meta.contentType,
         'Content-Length': String(chunkLen),
         'Content-Range': `bytes ${start}-${end}/${meta.size}`,
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'private, max-age=3600',
       },
     });
   }
@@ -82,10 +96,10 @@ export async function GET(
   return new NextResponse(new Uint8Array(fullBuf), {
     status: 200,
     headers: {
+      ...securityHeaders,
       'Content-Type': meta.contentType,
       'Content-Length': String(meta.size),
       'Accept-Ranges': 'bytes',
-      'Cache-Control': 'private, max-age=3600',
     },
   });
 }

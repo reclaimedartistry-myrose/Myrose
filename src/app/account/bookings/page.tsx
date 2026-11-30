@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
 import { listBookingsForCustomer } from '@/lib/db';
+import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
 export default async function CustomerBookingsPage() {
   const ctx = await getAuthContext();
@@ -21,7 +22,8 @@ export default async function CustomerBookingsPage() {
   const bookings = listBookingsForCustomer(ctx.user.id);
 
   return (
-    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+    <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
+      <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
@@ -145,6 +147,7 @@ export default async function CustomerBookingsPage() {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </PrivacyCaptureShield>
   );
 }

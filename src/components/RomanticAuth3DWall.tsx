@@ -343,7 +343,7 @@ export function RomanticAuth3DWall({
             <div className="text-center lg:col-span-5 lg:text-left">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-black p-1.5 shadow-[0_0_40px_rgba(244,63,110,0.35)] sm:h-24 sm:w-24 lg:mx-0">
                 <img
-                  src="/images/center-rose.webp"
+                  src="/images/center-rose.webp?v=2"
                   alt="My Rose"
                   className="h-full w-full rounded-full object-cover"
                 />

@@ -57,7 +57,7 @@ export default async function MembershipPaywallPage({
         <div data-reveal="scale" className="mt-5 text-center sm:mt-6">
           <div className="animate-rose-float mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-black p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24">
             <img
-              src="/images/center-rose.webp"
+              src="/images/center-rose.webp?v=2"
               alt="My Rose"
               className="h-full w-full rounded-full object-cover"
             />

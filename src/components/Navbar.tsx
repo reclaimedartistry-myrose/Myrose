@@ -185,7 +185,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <img
-                    src="/images/center-rose.webp"
+                    src="/images/center-rose.webp?v=2"
                     alt="My Rose"
                     className="h-9 w-9 shrink-0 rounded-full bg-black object-cover ring-2 ring-[#F43F6E]/40"
                   />
@@ -431,7 +431,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                 <X className="h-6 w-6 text-white transition-transform duration-200 rotate-0" />
               ) : (
                 <img
-                  src="/images/center-rose.webp"
+                  src="/images/center-rose.webp?v=2"
                   alt=""
                   className="h-10 w-10 rounded-full object-cover mix-blend-lighten transition-transform duration-300 group-hover:scale-110"
                 />

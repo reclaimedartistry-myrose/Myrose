@@ -40,8 +40,9 @@ export function RoseSplashScreen({ visible, headline, sublabel }: RoseSplashScre
           <span className="absolute inset-0 animate-ping rounded-full border border-[#F43F6E]/35" />
           <span className="absolute inset-3 rounded-full border border-[#FDA4BA]/25" />
           <img
-            src="/images/center-rose.webp"
+            src="/images/center-rose.webp?v=2"
             alt="My Rose"
+            draggable={false}
             className="animate-rose-float h-32 w-32 object-contain mix-blend-lighten sm:h-40 sm:w-40"
           />
         </div>

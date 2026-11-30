@@ -474,7 +474,8 @@ export function DiscoveryBrowser({
                           <img
                             src={prevP.primaryPhotoUrl}
                             alt=""
-                            className="mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
+                            draggable={false}
+                            className="rose-media-armor mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
                           />
                           <p className="mt-2 truncate text-center text-xs font-semibold text-white">
                             {prevP.nickname}, {prevP.age}
@@ -497,7 +498,8 @@ export function DiscoveryBrowser({
                           <img
                             src={nextP.primaryPhotoUrl}
                             alt=""
-                            className="mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
+                            draggable={false}
+                            className="rose-media-armor mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
                           />
                           <p className="mt-2 truncate text-center text-xs font-semibold text-white">
                             {nextP.nickname}, {nextP.age}
@@ -563,7 +565,7 @@ export function DiscoveryBrowser({
                           src={spotlightProfile.primaryPhotoUrl}
                           alt={spotlightProfile.nickname}
                           draggable={false}
-                          className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                          className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                       </div>
                     </Link>
@@ -803,7 +805,8 @@ export function DiscoveryBrowser({
                           <img
                             src={p.primaryPhotoUrl}
                             alt={p.nickname}
-                            className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                            draggable={false}
+                            className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                           />
                         </div>
 
@@ -867,7 +870,8 @@ export function DiscoveryBrowser({
                       <img
                         src={p.primaryPhotoUrl}
                         alt={p.nickname}
-                        className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        draggable={false}
+                        className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>
                     <div className="min-w-0">
