@@ -242,7 +242,6 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                           ]
                         : []),
                       { href: '/membership/paywall', label: '24-Hour Daily Pass (₦3,000)' },
-                      { href: '/member/register', label: 'Invited Female Member Portal' },
                       ...(isAdmin ? [{ href: '/admin', label: 'Administrator Console' }] : []),
                       { href: '/safety', label: 'Safety & Moderation' },
                       { href: '/privacy', label: 'Privacy Policy' },

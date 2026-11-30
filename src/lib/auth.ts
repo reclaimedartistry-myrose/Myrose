@@ -9,13 +9,15 @@ export const SESSION_COOKIE_NAME = 'myrose_session';
 export const PASS_COOKIE_NAME = 'myrose_pass';
 export const SETTLEMENT_COOKIE_NAME = 'myrose_settlement';
 export const OTP_COOKIE_NAME = 'myrose_otp_challenge';
-export const CAPTURE_PENALTY_COOKIE_NAME = 'myrose_capture_penalty';
+export const CAPTURE_PENALTY_COOKIE_NAME = 'myrose_capture_penalty_v2';
 
 export interface SignedCapturePenalty {
   uid: string;
   mid: string;
   strikes: number;
   adjustedExpiresAt?: string;
+  lastStrikeAtMs?: number;
+  signal?: string;
   revoked?: boolean;
   revokedAtMs?: number;
   exp: number;
@@ -24,6 +26,7 @@ export interface SignedCapturePenalty {
 export async function clearCapturePenaltyCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(CAPTURE_PENALTY_COOKIE_NAME);
+  cookieStore.delete('myrose_capture_penalty');
 }
 
 const SESSION_TTL_MS = 14 * 24 * 3_600_000; // 14 days

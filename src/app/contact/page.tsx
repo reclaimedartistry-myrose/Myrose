@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Mail, MapPin, Send } from '@/components/PremiumIcons';
+import { CheckCircle2, MapPin, Send } from '@/components/PremiumIcons';
 
 export default function ContactAndSupportPage() {
   const [name, setName] = useState('');
@@ -49,8 +49,8 @@ export default function ContactAndSupportPage() {
             Contact &amp; Support
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-charcoal-secondary">
-            Need help with a Paystack daily pass transaction, account verification, or requesting
-            female member email pre-authorisation? Our Akwa Ibom desk responds promptly.
+            Need help with a Paystack daily pass transaction, Rose booking, or account
+            verification? Our Akwa Ibom desk responds promptly.
           </p>
 
           <div className="mt-6 space-y-4">
@@ -61,17 +61,6 @@ export default function ContactAndSupportPage() {
               </div>
               <p className="mt-1 text-charcoal-secondary">
                 Uyo, Akwa Ibom State, Nigeria (Serving Eket, Ikot Ekpene, Oron &amp; Nationwide)
-              </p>
-            </div>
-
-            <div className="card-rose p-4 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-charcoal">
-                <Mail className="h-4 w-4 text-burgundy-700" />
-                Female Candidate Pre-Approval
-              </div>
-              <p className="mt-1 text-charcoal-secondary">
-                Select &ldquo;Female Member Email Pre-Approval Request&rdquo; in the form to request
-                an invitation from the administrator.
               </p>
             </div>
           </div>
@@ -135,11 +124,11 @@ export default function ContactAndSupportPage() {
                   <option value="Customer Membership & Paystack Support">
                     Customer Membership &amp; Paystack Support
                   </option>
-                  <option value="Female Member Email Pre-Approval Request">
-                    Female Member Email Pre-Approval Request
+                  <option value="Rose Booking Assistance">
+                    Rose Booking Assistance
                   </option>
-                  <option value="Member Application Assistance">
-                    Member Application Assistance
+                  <option value="Account Verification Support">
+                    Account Verification Support
                   </option>
                   <option value="Privacy & Data Request">Privacy &amp; Data Request</option>
                 </select>

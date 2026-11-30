@@ -15,10 +15,6 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
     <footer className={`relative z-10 pt-6 ${hasBottomDock ? 'pb-24' : 'pb-8'}`}>
       <div className="mx-auto max-w-3xl px-4 text-center">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium text-[#8C616F]">
-          <Link href="/member/register" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
-            Become a Rose
-          </Link>
-          <span>•</span>
           <Link href="/safety" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Safety
           </Link>
