@@ -402,7 +402,7 @@ export function RomanticAuth3DWall({
                           </h2>
                           <p className="mt-0.5 text-xs text-[#E2BEC8]">
                             {subView === 'default'
-                              ? 'Sign in to select your location and meet a Rose'
+                              ? 'Sign in or register to pick your Rose'
                               : 'Complete verification to continue'}
                           </p>
                         </div>
@@ -514,7 +514,7 @@ export function RomanticAuth3DWall({
                               className="btn-burgundy mt-1 w-full py-3.5"
                             >
                               <Lock className="h-3.5 w-3.5" />
-                              {loading ? 'Signing In...' : 'Sign In & Choose Location'}
+                              {loading ? 'Signing In...' : 'Sign In'}
                               <ArrowRight className="h-3.5 w-3.5" />
                             </button>
                           </form>
@@ -542,7 +542,7 @@ export function RomanticAuth3DWall({
                                 }
                                 className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-[#FFE4EC] hover:border-[#F43F6E]"
                               >
-                                <strong className="text-white">Customer (Concierge → Paywall):</strong>{' '}
+                                <strong className="text-white">Customer (Rose → Paywall → Roses):</strong>{' '}
                                 chidi.ph@myrose.ng
                               </button>
                               <button

@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 
     let redirectTo = '/';
     if (role === 'admin') {
-      redirectTo = '/admin';
+      redirectTo = parsed.data.expectedRole === 'admin' ? '/admin' : '/';
     } else if (role === 'member') {
       redirectTo = '/member/dashboard';
     } else {

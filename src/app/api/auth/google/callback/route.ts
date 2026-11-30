@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
       userRole === 'admin'
         ? parsedState.next?.startsWith('/admin')
           ? parsedState.next
-          : '/admin'
+          : '/'
         : userRole === 'member'
           ? '/member/dashboard'
           : parsedState.next?.startsWith('/')

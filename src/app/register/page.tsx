@@ -11,7 +11,6 @@ export default async function CustomerRegisterPage({
   const ctx = await getAuthContext();
 
   if (ctx.user) {
-    if (ctx.isAdmin) redirect('/admin');
     if (ctx.user.role === 'member') redirect('/member/dashboard');
     redirect(sp.next?.startsWith('/') ? sp.next : '/');
   }

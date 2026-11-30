@@ -1,6 +1,16 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 export function Footer() {
+  const pathname = usePathname();
+
+  // Keep the home page (/) a pure blank space with only the Rose
+  if (pathname === '/') {
+    return null;
+  }
+
   return (
     <footer className="pb-dock pt-6">
       <div className="mx-auto max-w-3xl px-4 text-center">

@@ -42,6 +42,9 @@ function PaymentConfirmationContent() {
             setAmountNgn(data.amountNgn || 0);
             setMessage(data.message || 'Payment verified.');
             router.refresh();
+            setTimeout(() => {
+              router.replace('/discover');
+            }, 1100);
           } else {
             setStatus('failed');
             setMessage(data.message || data.error || 'Payment could not be verified.');

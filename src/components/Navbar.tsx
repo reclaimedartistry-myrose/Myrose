@@ -43,6 +43,11 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Keep the home page (/) a pure, distraction-free blank space with the center Rose
+  if (pathname === '/') {
+    return null;
+  }
+
   const handleSignOut = async () => {
     setDrawerOpen(false);
     await fetch('/api/auth/logout', { method: 'POST' });

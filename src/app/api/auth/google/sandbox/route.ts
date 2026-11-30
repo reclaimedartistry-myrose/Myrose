@@ -84,7 +84,9 @@ export async function POST(req: NextRequest) {
 
   const redirectTo =
     role === 'admin'
-      ? '/admin'
+      ? body.next?.startsWith('/admin')
+        ? body.next
+        : '/'
       : role === 'member'
         ? '/member/dashboard'
         : body.next?.startsWith('/')
