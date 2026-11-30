@@ -71,6 +71,7 @@ export async function GET(req: NextRequest) {
       .get(email) as { id: string; role: string; is_active: number } | undefined;
 
     let userId: string;
+    let userRole = 'customer';
     if (existing) {
       if (Number(existing.is_active) !== 1) {
         return NextResponse.redirect(
@@ -78,6 +79,7 @@ export async function GET(req: NextRequest) {
         );
       }
       userId = existing.id;
+      userRole = existing.role;
       db.prepare(`UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?`).run(
         nowIso,
         userId
@@ -95,7 +97,16 @@ export async function GET(req: NextRequest) {
     }
 
     await createSessionCookie(userId);
-    const targetPath = parsedState.next?.startsWith('/') ? parsedState.next : '/';
+    const targetPath =
+      userRole === 'admin'
+        ? parsedState.next?.startsWith('/admin')
+          ? parsedState.next
+          : '/admin'
+        : userRole === 'member'
+          ? '/member/dashboard'
+          : parsedState.next?.startsWith('/')
+            ? parsedState.next
+            : '/';
     return NextResponse.redirect(new URL(targetPath, req.nextUrl.origin));
   } catch {
     return NextResponse.redirect(new URL('/?auth_error=google_oauth_failed', req.nextUrl.origin));

@@ -56,9 +56,107 @@ export function getDb(): DatabaseSync {
 
   initializeSchema(db);
   seedDatabaseIfNeeded(db);
+  ensureConfiguredAdmins(db);
 
   global.__myrose_db__ = db;
   return db;
+}
+
+const DEFAULT_SUPER_ADMIN_EMAILS: Array<{
+  id: string;
+  email: string;
+  fullName: string;
+}> = [
+  {
+    id: 'usr-admin-artistryreclaimed',
+    email: 'artistryreclaimed@gmail.com',
+    fullName: 'Artistry Reclaimed (Administrator)',
+  },
+];
+
+export function isConfiguredAdminEmail(email: string): boolean {
+  const normalized = email.toLowerCase().trim();
+  const initialAdmin = (process.env.INITIAL_ADMIN_EMAIL || 'admin@myrose.ng').toLowerCase().trim();
+  const envList = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.toLowerCase().trim())
+    .filter(Boolean);
+
+  return (
+    normalized === initialAdmin ||
+    DEFAULT_SUPER_ADMIN_EMAILS.some((a) => a.email === normalized) ||
+    envList.includes(normalized)
+  );
+}
+
+function ensureConfiguredAdmins(db: DatabaseSync) {
+  const nowIso = new Date().toISOString();
+  const defaultPassHash = hashPassword(
+    process.env.INITIAL_ADMIN_PASSWORD || 'MyRoseAdmin!2026'
+  );
+
+  const envExtras = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.toLowerCase().trim())
+    .filter(Boolean)
+    .filter(
+      (email) =>
+        email !== (process.env.INITIAL_ADMIN_EMAIL || 'admin@myrose.ng').toLowerCase().trim() &&
+        !DEFAULT_SUPER_ADMIN_EMAILS.some((d) => d.email === email)
+    )
+    .map((email) => ({
+      id: `usr-admin-${email.replace(/[^a-z0-9]/g, '').slice(0, 24)}`,
+      email,
+      fullName: 'My Rose Administrator',
+    }));
+
+  const adminsToEnsure = [...DEFAULT_SUPER_ADMIN_EMAILS, ...envExtras];
+
+  for (const admin of adminsToEnsure) {
+    const existing = db
+      .prepare(`SELECT id, role FROM users WHERE email = ? LIMIT 1`)
+      .get(admin.email) as { id: string; role: string } | undefined;
+
+    let userId = admin.id;
+    if (!existing) {
+      db.prepare(
+        `INSERT INTO users (
+           id, email, password_hash, full_name, role, gender, date_of_birth,
+           preferred_location, email_verified, age_verified, age_verified_at,
+           is_active, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, 'admin', 'Prefer not to say', '1992-04-12', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+      ).run(userId, admin.email, defaultPassHash, admin.fullName, nowIso, nowIso, nowIso);
+    } else {
+      userId = existing.id;
+      if (existing.role !== 'admin') {
+        db.prepare(
+          `UPDATE users
+           SET role = 'admin',
+               email_verified = 1,
+               age_verified = 1,
+               age_verified_at = COALESCE(age_verified_at, ?),
+               is_active = 1,
+               updated_at = ?
+           WHERE id = ?`
+        ).run(nowIso, nowIso, userId);
+      }
+    }
+
+    const adminRow = db
+      .prepare(`SELECT id FROM admin_users WHERE user_id = ? LIMIT 1`)
+      .get(userId) as { id: string } | undefined;
+
+    if (!adminRow) {
+      db.prepare(
+        `INSERT INTO admin_users (id, user_id, role_level, is_active, created_at)
+         VALUES (?, ?, 'super_admin', 1, ?)`
+      ).run(`adm-${userId}`, userId, nowIso);
+    } else {
+      db.prepare(
+        `UPDATE admin_users SET role_level = 'super_admin', is_active = 1 WHERE user_id = ?`
+      ).run(userId);
+    }
+  }
 }
 
 function initializeSchema(db: DatabaseSync) {

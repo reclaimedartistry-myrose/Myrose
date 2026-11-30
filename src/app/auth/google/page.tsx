@@ -7,6 +7,11 @@ import { ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 const SUGGESTED_GOOGLE_ACCOUNTS = [
   {
+    name: 'Artistry Reclaimed (Super Admin)',
+    email: 'artistryreclaimed@gmail.com',
+    avatarInitials: 'AR',
+  },
+  {
     name: 'Iniobong Ekpo',
     email: 'iniobong.ekpo@gmail.com',
     avatarInitials: 'IE',

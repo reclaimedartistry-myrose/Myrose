@@ -555,10 +555,13 @@ export function RomanticAuth3DWall({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => fillDemo('admin@myrose.ng', 'MyRoseAdmin!2026')}
+                                onClick={() =>
+                                  fillDemo('artistryreclaimed@gmail.com', 'MyRoseAdmin!2026')
+                                }
                                 className="rounded-xl border border-[#E5D7DA] bg-warmwhite px-3 py-2 text-xs hover:border-burgundy-500"
                               >
-                                <strong className="text-charcoal">Administrator:</strong> admin@myrose.ng
+                                <strong className="text-charcoal">Administrator:</strong>{' '}
+                                artistryreclaimed@gmail.com
                               </button>
                             </div>
                           </details>

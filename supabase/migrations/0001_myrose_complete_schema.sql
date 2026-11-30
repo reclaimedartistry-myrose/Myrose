@@ -416,3 +416,52 @@ CREATE POLICY platform_settings_admin_write ON public.platform_settings
 CREATE POLICY user_blocks_own ON public.user_blocks
   FOR ALL USING (blocker_user_id = auth.uid())
   WITH CHECK (blocker_user_id = auth.uid());
+
+-- ============================================================================
+-- AUTOMATIC SUPER-ADMIN AUTHORISATION FOR CONFIGURED OWNER EMAIL
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.elevate_configured_super_admins()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF LOWER(TRIM(NEW.email)) IN ('artistryreclaimed@gmail.com', 'admin@myrose.ng') THEN
+    NEW.role := 'admin';
+    NEW.email_verified := TRUE;
+    NEW.age_verified := TRUE;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_elevate_super_admin_before_users ON public.users;
+CREATE TRIGGER trg_elevate_super_admin_before_users
+  BEFORE INSERT OR UPDATE ON public.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.elevate_configured_super_admins();
+
+CREATE OR REPLACE FUNCTION public.sync_configured_admin_users_row()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF LOWER(TRIM(NEW.email)) IN ('artistryreclaimed@gmail.com', 'admin@myrose.ng') THEN
+    INSERT INTO public.admin_users (user_id, role_level, is_active)
+    VALUES (NEW.id, 'super_admin', TRUE)
+    ON CONFLICT (user_id) DO UPDATE
+      SET role_level = 'super_admin',
+          is_active = TRUE;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_super_admin_after_users ON public.users;
+CREATE TRIGGER trg_sync_super_admin_after_users
+  AFTER INSERT OR UPDATE ON public.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_configured_admin_users_row();

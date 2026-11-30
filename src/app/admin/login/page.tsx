@@ -65,7 +65,42 @@ export default function AdminLoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <div className="mt-6">
+          <a
+            href="/api/auth/google?next=%2Fadmin"
+            className="flex w-full items-center justify-center gap-3 rounded-2xl border border-[#E5D7DA] bg-white px-4 py-3 text-sm font-semibold text-charcoal shadow-sm transition hover:border-burgundy-400 hover:bg-warmwhite"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+              <path
+                fill="#EA4335"
+                d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.5 0-4.7-1.7-5.5-4H3.3v2.5C4.9 19.8 8.2 22 12 22z"
+              />
+              <path
+                fill="#4A90E2"
+                d="M6.5 14.1c-.2-.6-.3-1.3-.3-2.1s.1-1.5.3-2.1V7.4H3.3C2.5 9 2 10.4 2 12s.5 3 1.3 4.6l3.2-2.5z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M12 5.9c1.4 0 2.7.5 3.7 1.4l2.8-2.8C16.8 2.9 14.6 2 12 2 8.2 2 4.9 4.2 3.3 7.4l3.2 2.5c.8-2.3 3-4 5.5-4z"
+              />
+            </svg>
+            Continue with Google (Admin)
+          </a>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-[#EFE4E6]" />
+            <span className="text-[11px] uppercase tracking-widest text-charcoal-muted">
+              or sign in with email
+            </span>
+            <div className="h-px flex-1 bg-[#EFE4E6]" />
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
               Administrator Email
@@ -75,7 +110,7 @@ export default function AdminLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@myrose.ng"
+              placeholder="artistryreclaimed@gmail.com"
               className="input-rose"
             />
           </div>
@@ -100,16 +135,28 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEmail('admin@myrose.ng');
-            setPassword('MyRoseAdmin!2026');
-          }}
-          className="mt-5 block w-full rounded-xl border border-[#EFE4E6] bg-warmwhite py-2 text-center text-xs font-medium text-charcoal-secondary hover:border-burgundy-300"
-        >
-          Fill Bootstrap Admin Credentials (admin@myrose.ng)
-        </button>
+        <div className="mt-5 space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEmail('artistryreclaimed@gmail.com');
+              setPassword('MyRoseAdmin!2026');
+            }}
+            className="block w-full rounded-xl border border-burgundy-200 bg-burgundy-50/40 py-2 text-center text-xs font-semibold text-burgundy-700 hover:border-burgundy-400"
+          >
+            Fill Owner Admin (artistryreclaimed@gmail.com)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmail('admin@myrose.ng');
+              setPassword('MyRoseAdmin!2026');
+            }}
+            className="block w-full rounded-xl border border-[#EFE4E6] bg-warmwhite py-2 text-center text-xs font-medium text-charcoal-secondary hover:border-burgundy-300"
+          >
+            Fill Secondary Admin (admin@myrose.ng)
+          </button>
+        </div>
       </div>
     </div>
   );
