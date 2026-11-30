@@ -1,0 +1,185 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  FileText,
+  XCircle,
+} from 'lucide-react';
+import { getAuthContext } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+
+export default async function MemberApplicationStatusPage() {
+  const ctx = await getAuthContext();
+  if (!ctx.user) {
+    redirect('/login?next=/member/status');
+  }
+  if (ctx.user.role !== 'member') {
+    redirect('/account');
+  }
+
+  const db = getDb();
+  const appRow = db
+    .prepare(`SELECT * FROM profile_applications WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as Record<string, unknown> | undefined;
+
+  const notifications = db
+    .prepare(
+      `SELECT id, subject, body_text, created_at
+       FROM notifications
+       WHERE user_id = ? OR recipient_email = ?
+       ORDER BY created_at DESC LIMIT 10`
+    )
+    .all(ctx.user.id, ctx.user.email) as Array<Record<string, unknown>>;
+
+  const status = String(appRow?.status || 'draft');
+
+  const statusMeta: Record<
+    string,
+    { title: string; desc: string; badgeClass: string; icon: React.ReactNode }
+  > = {
+    draft: {
+      title: 'Application in Draft',
+      desc: 'Your progress is saved. Complete all four sections and submit whenever you are ready.',
+      badgeClass: 'bg-warmwhite-subtle text-charcoal',
+      icon: <FileText className="h-7 w-7 text-burgundy-700" />,
+    },
+    pending_review: {
+      title: 'Pending Administrator Review',
+      desc: 'Your application has been submitted successfully. Our team will review your information and notify you once a decision has been made.',
+      badgeClass: 'bg-amber-50 text-amber-800',
+      icon: <Clock className="h-7 w-7 text-amber-600" />,
+    },
+    corrections_requested: {
+      title: 'Corrections Requested',
+      desc: 'Our review team has left feedback below. Please update your application and resubmit.',
+      badgeClass: 'bg-amber-100 text-amber-900',
+      icon: <AlertTriangle className="h-7 w-7 text-amber-700" />,
+    },
+    approved: {
+      title: 'Approved & Published',
+      desc: 'Congratulations! Your profile is verified and visible to active daily membership holders.',
+      badgeClass: 'bg-emerald-50 text-emerald-800',
+      icon: <CheckCircle2 className="h-7 w-7 text-emerald-600" />,
+    },
+    rejected: {
+      title: 'Application Not Approved',
+      desc: 'Following review, your application was declined. Contact the administrator for inquiries.',
+      badgeClass: 'bg-red-50 text-red-800',
+      icon: <XCircle className="h-7 w-7 text-red-600" />,
+    },
+    suspended: {
+      title: 'Profile Suspended',
+      desc: 'Your public profile is currently paused from discovery. Contact support for assistance.',
+      badgeClass: 'bg-red-50 text-red-800',
+      icon: <AlertTriangle className="h-7 w-7 text-red-600" />,
+    },
+  };
+
+  const current = statusMeta[status] || statusMeta.draft;
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
+        Member Application Tracker
+      </span>
+      <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+        Application Status
+      </h1>
+
+      <div className="card-rose mt-6 p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-warmwhite-subtle">
+              {current.icon}
+            </div>
+            <div>
+              <span
+                className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold uppercase ${current.badgeClass}`}
+              >
+                {status.replace('_', ' ')}
+              </span>
+              <h2 className="mt-2 font-serif text-2xl font-bold text-charcoal">
+                {current.title}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-charcoal-secondary">
+                {current.desc}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <Link href="/member/application" className="btn-burgundy text-xs">
+              <Edit3 className="h-3.5 w-3.5" />
+              {status === 'draft' || status === 'corrections_requested'
+                ? 'Continue Application'
+                : 'Update Profile'}
+            </Link>
+            <Link href="/member/dashboard" className="btn-outline-rose text-xs">
+              Member Dashboard
+            </Link>
+          </div>
+        </div>
+
+        {Boolean(appRow?.correction_notes) && (
+          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+            <strong>Reviewer Correction Notes:</strong> {String(appRow?.correction_notes)}
+          </div>
+        )}
+
+        <div className="mt-6 grid gap-3 border-t border-[#EFE4E6] pt-5 text-xs text-charcoal-secondary sm:grid-cols-3">
+          <div>
+            <span className="block text-charcoal-muted">Last Saved</span>
+            <strong className="text-charcoal">
+              {appRow?.last_saved_at
+                ? new Date(String(appRow.last_saved_at)).toLocaleString()
+                : '—'}
+            </strong>
+          </div>
+          <div>
+            <span className="block text-charcoal-muted">Submitted At</span>
+            <strong className="text-charcoal">
+              {appRow?.submitted_at
+                ? new Date(String(appRow.submitted_at)).toLocaleString()
+                : 'Not yet submitted'}
+            </strong>
+          </div>
+          <div>
+            <span className="block text-charcoal-muted">Reviewed At</span>
+            <strong className="text-charcoal">
+              {appRow?.reviewed_at
+                ? new Date(String(appRow.reviewed_at)).toLocaleString()
+                : 'Awaiting review'}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Member Notifications */}
+      <div className="card-rose mt-8 p-6">
+        <h2 className="font-serif text-xl font-bold text-charcoal">Application Notifications</h2>
+        {notifications.length === 0 ? (
+          <p className="mt-2 text-xs text-charcoal-secondary">No notifications yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-[#EFE4E6]">
+            {notifications.map((n) => (
+              <li key={String(n.id)} className="py-3.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm font-semibold text-charcoal">{String(n.subject)}</p>
+                  <span className="text-[11px] text-charcoal-muted">
+                    {new Date(String(n.created_at)).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="mt-1 whitespace-pre-line text-xs text-charcoal-secondary">
+                  {String(n.body_text)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,297 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { CheckCircle2, CreditCard, Save, Settings } from 'lucide-react';
+import { AdminNav } from '@/components/AdminNav';
+import type { PlatformSettings } from '@/lib/types';
+
+export default function AdminPaymentManagementPage() {
+  const router = useRouter();
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [payments, setPayments] = useState<Array<Record<string, unknown>>>([]);
+  const [memberships, setMemberships] = useState<Array<Record<string, unknown>>>([]);
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const loadData = async () => {
+    const res = await fetch('/api/admin/settings');
+    if (res.status === 403 || res.status === 401) {
+      router.push('/admin/login');
+      return;
+    }
+    const data = await res.json();
+    setSettings(data.settings);
+    setPayments(data.payments || []);
+    setMemberships(data.memberships || []);
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settings) return;
+    setSaving(true);
+    setSavedNotice(null);
+
+    const res = await fetch('/api/admin/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    const data = await res.json();
+    setSaving(false);
+    if (res.ok && data.settings) {
+      setSettings(data.settings);
+      setSavedNotice('Paywall configuration & administrator email updated immediately.');
+    }
+  };
+
+  return (
+    <div>
+      <AdminNav />
+
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          Payment &amp; Daily Pass Configuration
+        </h1>
+        <p className="mt-1 text-sm text-charcoal-secondary">
+          Configure the Nigerian Naira (₦) daily pass price, duration, paywall copy, purchase
+          availability, and administrator alert email.
+        </p>
+
+        {/* Configurable Paywall & Admin Email Form */}
+        {settings && (
+          <form onSubmit={handleSaveSettings} className="card-rose mt-6 p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-semibold text-charcoal">
+              <Settings className="h-4 w-4 text-burgundy-700" />
+              Live Paywall &amp; Notification Settings
+            </div>
+
+            {savedNotice && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+                <CheckCircle2 className="h-4 w-4" />
+                {savedNotice}
+              </div>
+            )}
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                  Daily Membership Price (₦ NGN)
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  step={100}
+                  required
+                  value={settings.dailyMembershipPriceNgn}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      dailyMembershipPriceNgn: Number(e.target.value),
+                    })
+                  }
+                  className="input-rose font-semibold tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                  Membership Duration (Hours)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={720}
+                  required
+                  value={settings.membershipDurationHours}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      membershipDurationHours: Number(e.target.value),
+                    })
+                  }
+                  className="input-rose font-semibold tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                  Administrator Notification Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={settings.adminEmail}
+                  onChange={(e) => setSettings({ ...settings, adminEmail: e.target.value })}
+                  className="input-rose font-mono text-xs"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                  Payment Description
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={settings.paymentDescription}
+                  onChange={(e) =>
+                    setSettings({ ...settings, paymentDescription: e.target.value })
+                  }
+                  className="input-rose"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                  Promotional Text
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={settings.promotionalText}
+                  onChange={(e) =>
+                    setSettings({ ...settings, promotionalText: e.target.value })
+                  }
+                  className="input-rose"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#EFE4E6] pt-5">
+              <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-charcoal">
+                <input
+                  type="checkbox"
+                  checked={settings.membershipAvailable}
+                  onChange={(e) =>
+                    setSettings({ ...settings, membershipAvailable: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-burgundy-300 text-burgundy-700"
+                />
+                Daily Membership Available for Customer Purchase
+              </label>
+
+              <button type="submit" disabled={saving} className="btn-burgundy">
+                <Save className="h-4 w-4" />
+                {saving ? 'Saving...' : 'Save Configuration'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Paystack Transactions Table */}
+        <div className="card-rose mt-8 overflow-hidden">
+          <div className="flex items-center gap-2 border-b border-[#EFE4E6] px-6 py-4">
+            <CreditCard className="h-4 w-4 text-burgundy-700" />
+            <h2 className="font-serif text-xl font-bold text-charcoal">
+              Paystack Payment Transactions ({payments.length})
+            </h2>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
+                <tr>
+                  <th className="px-5 py-3">Reference</th>
+                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Amount (NGN)</th>
+                  <th className="px-5 py-3">Channel</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Verified At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE4E6]">
+                {payments.map((p) => (
+                  <tr key={String(p.id)}>
+                    <td className="px-5 py-3.5 font-mono text-xs text-charcoal">
+                      {String(p.reference)}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs">
+                      <span className="font-semibold text-charcoal">{String(p.user_name)}</span>
+                      <span className="block text-charcoal-muted">{String(p.user_email)}</span>
+                    </td>
+                    <td className="px-5 py-3.5 font-semibold tabular-nums text-charcoal">
+                      ₦{Number(p.amount_ngn).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs capitalize text-charcoal-secondary">
+                      {String(p.channel || 'paystack')}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                          p.status === 'success'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {String(p.status)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-charcoal-muted">
+                      {p.verified_at
+                        ? new Date(String(p.verified_at)).toLocaleString()
+                        : 'Pending'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Active & Expired Daily Memberships */}
+        <div className="card-rose mt-8 overflow-hidden">
+          <div className="border-b border-[#EFE4E6] px-6 py-4">
+            <h2 className="font-serif text-xl font-bold text-charcoal">
+              Customer Daily Memberships ({memberships.length})
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
+                <tr>
+                  <th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Activated</th>
+                  <th className="px-5 py-3">Expires</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE4E6]">
+                {memberships.map((m) => (
+                  <tr key={String(m.id)}>
+                    <td className="px-5 py-3 text-xs">
+                      <strong className="text-charcoal">{String(m.user_name)}</strong> (
+                      {String(m.user_email)})
+                    </td>
+                    <td className="px-5 py-3 text-xs text-charcoal-secondary">
+                      {new Date(String(m.starts_at)).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3 text-xs text-charcoal-secondary">
+                      {new Date(String(m.expires_at)).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                          m.status === 'active'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-warmwhite-subtle text-charcoal-muted'
+                        }`}
+                      >
+                        {String(m.status)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,48 @@
+{
+  "name": "MY ROSE — Discover. Connect. Find Your Rose.",
+  "short_name": "My Rose",
+  "description": "Premium adult social discovery & companionship platform for Akwa Ibom State, Nigeria.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FCF9F8",
+  "theme_color": "#6B1229",
+  "categories": ["social", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Discover Profiles",
+      "short_name": "Discover",
+      "description": "Browse approved My Rose profiles in Akwa Ibom",
+      "url": "/discover",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Daily Access Pass",
+      "short_name": "Pass",
+      "description": "Manage or renew your 24-hour membership",
+      "url": "/membership/paywall",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

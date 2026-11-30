@@ -1,0 +1,150 @@
+export type UserRole = 'customer' | 'member' | 'admin';
+
+export type ApplicationStatus =
+  | 'awaiting_registration'
+  | 'draft'
+  | 'pending_review'
+  | 'corrections_requested'
+  | 'approved'
+  | 'rejected'
+  | 'suspended';
+
+export type ProfileStatus =
+  | 'awaiting_registration'
+  | 'draft'
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'suspended';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  gender: string | null;
+  dateOfBirth: string | null;
+  preferredLocation: string;
+  emailVerified: boolean;
+  ageVerified: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ActiveMembershipInfo {
+  id: string;
+  userId: string;
+  paymentId: string | null;
+  startsAt: string;
+  expiresAt: string;
+  durationHours: number;
+  remainingSeconds: number;
+  status: 'active' | 'expired' | 'revoked';
+}
+
+export interface PublicPhoto {
+  id: string;
+  photoUrl: string;
+  isPrimary: boolean;
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  displayOrder: number;
+}
+
+/**
+ * Strictly public member profile representation.
+ * Never includes residential address, private phone, legal name, email, or ID documents.
+ */
+export interface PublicMemberProfile {
+  id: string;
+  userId: string;
+  nickname: string;
+  age: number;
+  generalLocation: string;
+  state: string;
+  lga: string;
+  shortBio: string;
+  aboutMe: string;
+  interests: string[];
+  hobbies: string[];
+  personality: string;
+  connectionPreference: string;
+  languages: string[];
+  primaryPhotoUrl: string;
+  galleryPhotos: PublicPhoto[];
+  isVerified: boolean;
+  status: ProfileStatus;
+  approvedAt: string | null;
+}
+
+/**
+ * Restricted administrative record — accessible ONLY to verified administrators
+ * and the authenticated member submitting her own application.
+ */
+export interface PrivateMemberDetails {
+  userId: string;
+  legalFirstName: string;
+  legalLastName: string;
+  dateOfBirth: string;
+  residentialAddress: string;
+  phoneNumber: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  emergencyContactRelationship: string;
+  idDocumentType: string;
+  idDocumentStoragePath: string | null;
+  consentAccurateInfo: boolean;
+  consentAge18: boolean;
+  consentProfileReview: boolean;
+  consentDisplayPhotos: boolean;
+  consentDisplayPublicInfo: boolean;
+  consentTermsPrivacy: boolean;
+  consentedAt: string | null;
+}
+
+export interface ApprovedEmailRecord {
+  id: string;
+  email: string;
+  notes: string | null;
+  status: 'awaiting_registration' | 'registered' | 'revoked';
+  addedByEmail: string | null;
+  usedByUserId: string | null;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export interface PlatformSettings {
+  dailyMembershipPriceNgn: number;
+  membershipDurationHours: number;
+  paymentDescription: string;
+  promotionalText: string;
+  membershipAvailable: boolean;
+  adminEmail: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  userId: string;
+  userEmail?: string;
+  userName?: string;
+  reference: string;
+  amountNgn: number;
+  amountKobo: number;
+  currency: string;
+  channel: string | null;
+  provider: string;
+  status: 'pending' | 'success' | 'failed' | 'abandoned';
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface LocationItem {
+  id: string;
+  town: string;
+  lga: string;
+  state: string;
+  displayLabel: string;
+  isAkwaIbom: boolean;
+  isDefault: boolean;
+  latitude: number;
+  longitude: number;
+}

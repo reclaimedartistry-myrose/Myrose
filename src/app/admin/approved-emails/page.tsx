@@ -1,0 +1,207 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from 'lucide-react';
+import { AdminNav } from '@/components/AdminNav';
+import type { ApprovedEmailRecord } from '@/lib/types';
+
+export default function ApprovedEmailManagementPage() {
+  const router = useRouter();
+  const [emails, setEmails] = useState<ApprovedEmailRecord[]>([]);
+  const [newEmail, setNewEmail] = useState('');
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const loadEmails = async () => {
+    const res = await fetch('/api/admin/approved-emails');
+    if (res.status === 403 || res.status === 401) {
+      router.push('/admin/login');
+      return;
+    }
+    const data = await res.json();
+    setEmails(data.approvedEmails || []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadEmails();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAddEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+
+    const res = await fetch('/api/admin/approved-emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: newEmail, notes }),
+    });
+    const data = await res.json();
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setError(data.error || 'Could not authorise email.');
+      return;
+    }
+
+    setEmails(data.approvedEmails || []);
+    setSuccess(`Invitation and registration authorisation sent to ${newEmail}.`);
+    setNewEmail('');
+    setNotes('');
+  };
+
+  const handleRevoke = async (id: string) => {
+    setError(null);
+    const res = await fetch(`/api/admin/approved-emails?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Unable to remove authorisation.');
+      return;
+    }
+    setEmails(data.approvedEmails || []);
+  };
+
+  return (
+    <div>
+      <AdminNav />
+
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <h1 className="font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+          Approved Female Member Emails
+        </h1>
+        <p className="mt-1 text-sm text-charcoal-secondary">
+          Only email addresses listed here can register a female member account on MY ROSE. Each
+          authorised email can only be used once.
+        </p>
+
+        {/* Add Pre-Approved Email Form */}
+        <form onSubmit={handleAddEmail} className="card-rose mt-6 p-6">
+          <h2 className="font-serif text-xl font-bold text-charcoal">
+            Authorise a New Candidate Email
+          </h2>
+
+          {error && (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              {error}
+            </div>
+          )}
+          {success && (
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+              {success}
+            </div>
+          )}
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-12">
+            <div className="sm:col-span-5">
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="candidate@example.com"
+                className="input-rose"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Internal note (e.g. Uyo referral)"
+                className="input-rose"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-burgundy h-full w-full py-3 text-xs"
+              >
+                <MailPlus className="h-4 w-4" />
+                {submitting ? 'Authorising...' : 'Authorise & Invite'}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {/* Approved Emails Ledger */}
+        <div className="card-rose mt-8 overflow-hidden">
+          <div className="border-b border-[#EFE4E6] px-6 py-4">
+            <h2 className="font-serif text-xl font-bold text-charcoal">
+              Authorised Email Directory ({emails.length})
+            </h2>
+          </div>
+
+          {loading ? (
+            <p className="p-6 text-sm text-charcoal-secondary">Loading records...</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
+                  <tr>
+                    <th className="px-6 py-3">Email Address</th>
+                    <th className="px-6 py-3">Status</th>
+                    <th className="px-6 py-3">Notes</th>
+                    <th className="px-6 py-3">Added</th>
+                    <th className="px-6 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFE4E6]">
+                  {emails.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{item.email}</td>
+                      <td className="px-6 py-3.5">
+                        {item.status === 'registered' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="h-3 w-3" /> Registered
+                          </span>
+                        )}
+                        {item.status === 'awaiting_registration' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            <Clock className="h-3 w-3" /> Awaiting Registration
+                          </span>
+                        )}
+                        {item.status === 'revoked' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                            <XCircle className="h-3 w-3" /> Revoked
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5 text-xs text-charcoal-secondary">
+                        {item.notes || '—'}
+                      </td>
+                      <td className="px-6 py-3.5 text-xs text-charcoal-muted">
+                        {new Date(item.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        {item.status === 'awaiting_registration' && (
+                          <button
+                            type="button"
+                            onClick={() => handleRevoke(item.id)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove Authorisation
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
