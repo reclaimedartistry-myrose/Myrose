@@ -37,8 +37,12 @@ export function PaywallPurchaseButton({
 
   if (!isSignedIn) {
     return (
-      <div className="space-y-3">
-        <Link href="/register" className="btn-burgundy w-full py-3.5 text-xs sm:text-sm">
+      <div className="space-y-2.5">
+        <Link
+          id="paywall-primary-stage-action"
+          href="/register"
+          className="btn-burgundy w-full py-3 text-xs sm:py-3.5 sm:text-sm"
+        >
           <Lock className="h-4 w-4 shrink-0" />
           <span>Sign Up to Unlock — ₦{priceNgn.toLocaleString()}</span>
         </Link>
@@ -57,9 +61,13 @@ export function PaywallPurchaseButton({
 
   if (!isCustomer) {
     return (
-      <div className="rounded-2xl border border-white/15 bg-black/25 p-4 text-center text-xs leading-relaxed text-[#FFD4E0]/85">
+      <div className="rounded-2xl border border-white/15 bg-black/25 p-3.5 text-center text-xs leading-relaxed text-[#FFD4E0]/85">
         You are signed in with a staff/member account.{' '}
-        <Link href="/discover" className="font-semibold text-white underline">
+        <Link
+          id="paywall-primary-stage-action"
+          href="/discover"
+          className="font-semibold text-white underline"
+        >
           Open Approved Roses →
         </Link>
       </div>
@@ -68,7 +76,11 @@ export function PaywallPurchaseButton({
 
   if (!emailVerified) {
     return (
-      <Link href="/verify-email" className="btn-burgundy w-full py-3.5 text-xs sm:text-sm">
+      <Link
+        id="paywall-primary-stage-action"
+        href="/verify-email"
+        className="btn-burgundy w-full py-3 text-xs sm:py-3.5 sm:text-sm"
+      >
         Verify Email to Continue
       </Link>
     );
@@ -76,7 +88,11 @@ export function PaywallPurchaseButton({
 
   if (!ageVerified) {
     return (
-      <Link href="/account" className="btn-burgundy w-full py-3.5 text-xs sm:text-sm">
+      <Link
+        id="paywall-primary-stage-action"
+        href="/account"
+        className="btn-burgundy w-full py-3 text-xs sm:py-3.5 sm:text-sm"
+      >
         Confirm 18+ Age to Continue
       </Link>
     );
@@ -112,10 +128,11 @@ export function PaywallPurchaseButton({
         </div>
       )}
       <button
+        id="paywall-primary-stage-action"
         type="button"
         onClick={handleCheckout}
         disabled={loading}
-        className="btn-burgundy w-full py-3.5 text-xs font-semibold sm:py-4 sm:text-sm"
+        className="btn-burgundy w-full py-3 text-xs font-semibold sm:py-4 sm:text-sm"
       >
         <CreditCard className="h-4 w-4 shrink-0" />
         <span>

@@ -24,8 +24,8 @@ export const metadata: Metadata = {
     title: 'My Rose',
   },
   icons: {
-    icon: '/favicon.png',
-    apple: '/apple-touch-icon.png',
+    icon: '/favicon.png?v=4',
+    apple: '/apple-touch-icon.png?v=4',
   },
 };
 
@@ -33,7 +33,9 @@ export const viewport: Viewport = {
   themeColor: '#0D0407',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 5,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: 'cover',
 };
 
 export default async function RootLayout({
@@ -46,17 +48,22 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white">
+      <body className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden overscroll-none bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white md:h-auto md:max-h-none md:min-h-screen md:overflow-x-clip md:overflow-y-visible">
         <InteractiveEffectsLayer />
         <Navbar
           user={ctx.user}
           isAdmin={ctx.isAdmin}
           activeMembership={ctx.activeMembership}
         />
-        <main className="relative z-10 min-w-0 w-full max-w-full flex-1 overflow-x-clip">
-          {children}
-        </main>
-        <Footer hasBottomDock={hasPaidPass} />
+        <div
+          id="myrose-stage"
+          className="relative z-10 flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain md:overflow-visible"
+        >
+          <main className="relative min-w-0 w-full max-w-full flex-1 overflow-x-clip">
+            {children}
+          </main>
+          <Footer hasBottomDock={hasPaidPass} />
+        </div>
         <PwaInstallPrompt />
       </body>
     </html>

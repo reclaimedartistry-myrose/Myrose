@@ -1,12 +1,13 @@
-const CACHE_NAME = 'my-rose-pwa-v7';
+const CACHE_NAME = 'my-rose-pwa-v8';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/apple-touch-icon.png',
+  '/favicon.png?v=4',
+  '/icons/icon-192.png?v=4',
+  '/icons/icon-512.png?v=4',
+  '/apple-touch-icon.png?v=4',
 ];
 
 self.addEventListener('install', (event) => {

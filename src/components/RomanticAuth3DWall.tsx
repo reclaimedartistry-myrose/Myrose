@@ -304,11 +304,11 @@ export function RomanticAuth3DWall({
   const isFlipped = face === 'signup';
 
   return (
-    <section className="mx-auto max-w-5xl px-3.5 pb-8 pt-2 sm:px-6">
-      {/* Single clean stage on mobile (no double-nested box squeeze); 2-column velvet stage on desktop */}
+    <section className="mx-auto max-w-5xl px-3 pb-3 pt-1.5 sm:px-6 sm:pb-8 sm:pt-3">
+      {/* Single clean stage on mobile (fits locked mobile screen); 2-column velvet stage on desktop */}
       <div
         data-reveal="up"
-        className="velvet-stage relative overflow-hidden rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-9"
+        className="velvet-stage relative overflow-hidden rounded-3xl px-3.5 py-3.5 sm:rounded-[32px] sm:px-8 sm:py-9"
       >
         <div className="relative z-10">
           {/* Top Mode Bar — Never wraps awkwardly on narrow screens */}
@@ -348,29 +348,50 @@ export function RomanticAuth3DWall({
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 items-center gap-6 sm:mt-7 lg:grid-cols-12 lg:gap-8">
-            {/* Left / Top Identity Header (Compact on mobile so form fits right in view) */}
-            <div className="min-w-0 text-center lg:col-span-5 lg:text-left">
-              <div className="animate-rose-float mx-auto flex h-20 w-20 items-center justify-center sm:h-28 sm:w-28 lg:mx-0">
-                <img
-                  src="/images/center-rose.webp?v=3"
-                  alt="My Rose"
-                  draggable={false}
-                  className="h-full w-full object-contain drop-shadow-[0_14px_32px_rgba(244,63,110,0.48)]"
+          <div className="mt-3 grid grid-cols-1 items-center gap-3.5 sm:mt-7 sm:gap-6 lg:grid-cols-12 lg:gap-8">
+            {/* Signal-Emitting Rose Stage Trigger — Zero Write-Up Underneath */}
+            <div className="flex min-w-0 items-center justify-center lg:col-span-5">
+              <button
+                type="button"
+                onClick={() => {
+                  const activeSubmit = cardContainerRef.current?.querySelector<HTMLButtonElement>(
+                    isFlipped
+                      ? '.auth-flip-face-back button[type="submit"]'
+                      : '.auth-flip-face-front button[type="submit"]'
+                  );
+                  if (
+                    (!isFlipped && loginEmail && loginPassword) ||
+                    (isFlipped && fullName && regEmail && dateOfBirth && regPassword)
+                  ) {
+                    activeSubmit?.click();
+                    return;
+                  }
+                  flipTo(isFlipped ? 'signin' : 'signup');
+                }}
+                aria-label={isFlipped ? 'Continue or flip to Sign In' : 'Continue or flip to Register'}
+                className="group relative flex cursor-pointer items-center justify-center rounded-full p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F6E]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="rose-signal-core pointer-events-none absolute -inset-3 sm:-inset-5"
                 />
-              </div>
-
-              <h1 className="mt-3.5 text-xl font-semibold leading-tight tracking-[-0.025em] text-white sm:mt-5 sm:text-3xl">
-                Discover the women around you.
-              </h1>
-              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#FFE4EC]/80 sm:mt-2.5 sm:text-sm lg:mx-0">
-                Sign in or create your 18+ account to pick a Rose and unlock 24-hour verified
-                discovery.
-              </p>
-
-              <div className="mt-5 hidden border-t hairline-rose pt-4 text-[11px] text-[#FFD4E0]/70 lg:block">
-                Individually curated profiles • Server-verified NGN passes • Discreet 18+ access
-              </div>
+                {['0s', '1.05s', '2.1s'].map((delay) => (
+                  <span
+                    key={delay}
+                    aria-hidden="true"
+                    className="rose-signal-wave pointer-events-none absolute inset-2 sm:inset-4"
+                    style={{ animationDelay: delay }}
+                  />
+                ))}
+                <div className="animate-rose-heartbeat relative z-10 h-16 w-16 sm:h-28 sm:w-28 lg:h-44 lg:w-44">
+                  <img
+                    src="/images/center-rose.webp?v=3"
+                    alt="My Rose"
+                    draggable={false}
+                    className="h-full w-full object-contain drop-shadow-[0_16px_36px_rgba(244,63,110,0.52)] transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+                  />
+                </div>
+              </button>
             </div>
 
             {/* Right: 3D Two-Sided Flip Auth Card (Sign In Front <-> Register Back) */}
@@ -786,15 +807,15 @@ export function RomanticAuth3DWall({
                       <div className="h-px flex-1 bg-white/12" />
                     </div>
 
-                    <form onSubmit={handleSignUp} className="space-y-3">
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <form onSubmit={handleSignUp} className="space-y-2.5">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                         <input
                           type="text"
                           required
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Full Name"
-                          className="input-rose py-2.5 text-xs"
+                          className="input-rose py-2 text-xs sm:py-2.5"
                         />
                         <input
                           type="email"
@@ -802,11 +823,11 @@ export function RomanticAuth3DWall({
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
                           placeholder="Email Address"
-                          className="input-rose py-2.5 text-xs"
+                          className="input-rose py-2 text-xs sm:py-2.5"
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                         <div className="min-w-0">
                           <label className="mb-1 block text-[10px] font-medium text-[#E2BEC8]">
                             Birth Date (18+)
@@ -816,7 +837,7 @@ export function RomanticAuth3DWall({
                             required
                             value={dateOfBirth}
                             onChange={(e) => setDateOfBirth(e.target.value)}
-                            className="input-rose py-2 text-xs"
+                            className="input-rose py-1.5 text-xs sm:py-2"
                           />
                         </div>
                         <div className="min-w-0">
@@ -826,7 +847,7 @@ export function RomanticAuth3DWall({
                           <select
                             value={gender}
                             onChange={(e) => setGender(e.target.value)}
-                            className="input-rose py-2 text-xs"
+                            className="input-rose py-1.5 text-xs sm:py-2"
                           >
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
@@ -835,12 +856,12 @@ export function RomanticAuth3DWall({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                         <select
                           value={preferredLocation}
                           onChange={(e) => setPreferredLocation(e.target.value)}
                           aria-label="Preferred Location"
-                          className="input-rose py-2.5 text-xs"
+                          className="input-rose py-2 text-xs sm:py-2.5"
                         >
                           <optgroup label="Akwa Ibom State">
                             {akwaIbomLocs.map((l) => (
@@ -865,11 +886,11 @@ export function RomanticAuth3DWall({
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
                           placeholder="Password (8+ chars)"
-                          className="input-rose py-2.5 text-xs"
+                          className="input-rose py-2 text-xs sm:py-2.5"
                         />
                       </div>
 
-                      <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-white/12 bg-black/25 p-2.5 text-[11px] leading-snug text-[#E2BEC8]">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-white/12 bg-black/25 p-2 text-[11px] leading-snug text-[#E2BEC8] sm:gap-2.5 sm:p-2.5">
                         <input
                           type="checkbox"
                           checked={confirmAdult}

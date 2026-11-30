@@ -49,17 +49,21 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollingActive, setScrollingActive] = useState(false);
 
-  // Close menus whenever route changes
+  // Close menus whenever route changes and reset locked mobile stage scroll
   useEffect(() => {
     setFabOpen(false);
     setDrawerOpen(false);
+    const stageEl = document.getElementById('myrose-stage');
+    if (stageEl) stageEl.scrollTop = 0;
   }, [pathname]);
 
   // Track scroll elevation & soften floating Rose button while actively scrolling
   useEffect(() => {
     let scrollStopTimer = 0;
+    const stageEl = document.getElementById('myrose-stage');
     const onScroll = () => {
-      setScrolled(window.scrollY > 12);
+      const top = Math.max(window.scrollY || 0, stageEl ? stageEl.scrollTop : 0);
+      setScrolled(top > 12);
       setScrollingActive(true);
       window.clearTimeout(scrollStopTimer);
       scrollStopTimer = window.setTimeout(() => {
@@ -68,11 +72,13 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
+    stageEl?.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
+      stageEl?.removeEventListener('scroll', onScroll);
       window.clearTimeout(scrollStopTimer);
     };
-  }, []);
+  }, [pathname]);
 
   // Close floating Rose menu on Escape
   useEffect(() => {
@@ -112,13 +118,13 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
     <>
       {/* TOP OBSIDIAN HEADER — SINGLE-LINE MOBILE GRID (NEVER WRAPS TITLE) */}
       <header
-        className={`sticky top-0 z-30 transition-all duration-300 ${
+        className={`sticky top-0 z-30 shrink-0 transition-all duration-300 ${
           scrolled
             ? 'border-b border-[#FF85A2]/14 bg-[#0B0306]/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-2xl'
             : 'bg-[#0D0407]/85 backdrop-blur-xl'
         }`}
       >
-        <div className="mx-auto grid h-14 max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-2 px-3.5 sm:px-6">
+        <div className="mx-auto grid h-12 max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-2 px-3.5 sm:h-14 sm:px-6">
           {/* Left: Hamburger Drawer Trigger + Desktop Brand */}
           <div className="flex items-center gap-2">
             <button

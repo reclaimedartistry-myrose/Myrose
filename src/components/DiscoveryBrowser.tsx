@@ -215,10 +215,14 @@ export function DiscoveryBrowser({
   const otherLocs = locations.filter((l) => !l.isAkwaIbom);
 
   return (
-    <section className="mx-auto max-w-4xl px-3 pb-24 pt-2 sm:px-6 sm:pb-12">
+    <section
+      className={`mx-auto max-w-4xl px-3 pt-1.5 sm:px-6 sm:pb-12 sm:pt-3 ${
+        viewMode === 'list' ? 'pb-16' : 'pb-3'
+      }`}
+    >
       <div
         data-reveal="up"
-        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-3.5 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
         {/* Top Mode & Active Pass Strip — Clean single-row alignment on mobile */}
         <div className="flex items-center justify-between gap-2">
@@ -264,7 +268,7 @@ export function DiscoveryBrowser({
         </div>
 
         {/* Mobile-Clean Control Bar: Never overflows or wraps text inside pills */}
-        <div className="mt-4 grid grid-cols-4 gap-1.5 sm:mx-auto sm:mt-5 sm:max-w-xl sm:gap-2.5">
+        <div className="mt-3 grid grid-cols-4 gap-1.5 sm:mx-auto sm:mt-5 sm:max-w-xl sm:gap-2.5">
           <button
             type="button"
             onClick={handleClearAll}
@@ -443,8 +447,8 @@ export function DiscoveryBrowser({
 
         {/* ==================== VIEW MODE 1: MODERN COVERFLOW / SWIPE SLIDER ==================== */}
         {viewMode === 'card' && spotlightProfile && (
-          <div className="mt-14 sm:mt-16">
-            <div className="relative mx-auto max-w-lg px-2 sm:px-10">
+          <div className="mt-12 sm:mt-16">
+            <div className="relative mx-auto max-w-lg px-1 sm:px-10">
               {/* Peek-Ahead Previous & Next Depth Cards (Desktop/Tablet Coverflow) */}
               {filteredProfiles.length > 1 && (
                 <>
@@ -547,7 +551,7 @@ export function DiscoveryBrowser({
               >
                 <InteractiveTiltSurface maxTilt={5} className="rounded-3xl sm:rounded-[28px]">
                   <div
-                    className={`velvet-card relative rounded-3xl px-4 pb-5 pt-16 text-center transition-all duration-200 sm:rounded-[28px] sm:px-6 sm:pt-20 ${
+                    className={`velvet-card relative rounded-3xl px-4 pb-4 pt-14 text-center transition-all duration-200 sm:rounded-[28px] sm:px-6 sm:pb-5 sm:pt-20 ${
                       cardAnim === 'next'
                         ? 'translate-x-5 scale-[0.96] opacity-40'
                         : cardAnim === 'prev'
@@ -558,9 +562,9 @@ export function DiscoveryBrowser({
                     {/* Overlapping Circular Portrait */}
                     <Link
                       href={`/profiles/${spotlightProfile.id}`}
-                      className="group absolute -top-12 left-1/2 -translate-x-1/2 sm:-top-14"
+                      className="group absolute -top-11 left-1/2 -translate-x-1/2 sm:-top-14"
                     >
-                      <div className="relative h-28 w-28 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)] sm:h-32 sm:w-32">
+                      <div className="relative h-24 w-24 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/75 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-all duration-300 group-hover:scale-108 group-hover:border-[#FDA4BA] group-hover:shadow-[0_0_32px_rgba(244,63,110,0.6)] sm:h-32 sm:w-32">
                         <img
                           src={spotlightProfile.primaryPhotoUrl}
                           alt={spotlightProfile.nickname}
@@ -620,7 +624,7 @@ export function DiscoveryBrowser({
                     </div>
 
                     {/* Tactile Bottom Action Strip inside Card: Symmetric Back & Forward + Skip / Save / Profile */}
-                    <div className="mt-4 flex items-center justify-center gap-2 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3">
+                    <div className="mt-3.5 flex items-center justify-center gap-2 border-t hairline-rose pt-3.5 sm:mt-5 sm:gap-3 sm:pt-4">
                       <button
                         type="button"
                         onClick={handleRewind}

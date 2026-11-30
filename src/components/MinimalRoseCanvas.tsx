@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut, ShieldCheck, Sparkles } from '@/components/PremiumIcons';
+import { LogOut, ShieldCheck } from '@/components/PremiumIcons';
 import { RoseSplashScreen } from '@/components/RoseSplashScreen';
 
 interface MinimalRoseCanvasProps {
@@ -26,6 +26,8 @@ const AMBIENT_MOTES = [
   { left: '86%', top: '52%', size: 3, dur: '6.0s', delay: '2.6s' },
 ];
 
+const SIGNAL_WAVE_DELAYS = ['0s', '0.8s', '1.6s', '2.4s'];
+
 export function MinimalRoseCanvas({
   isSignedIn,
   hasActivePass,
@@ -33,35 +35,35 @@ export function MinimalRoseCanvas({
   userName,
 }: MinimalRoseCanvasProps) {
   const router = useRouter();
-  const [arrivalSplash, setArrivalSplash] = useState(true);
   const [entering, setEntering] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0, px: 0, py: 0 });
 
   const destination = !isSignedIn
     ? '/login'
-    : hasActivePass
+    : hasActivePass || isAdmin
       ? '/discover'
       : '/membership/paywall';
 
-  const ctaLabel = isSignedIn ? 'Click the Rose to pick a rose' : 'Click the Rose to find a rose';
+  const accessibleStageLabel = !isSignedIn
+    ? 'Open sign in and registration'
+    : hasActivePass || isAdmin
+      ? 'Open approved Roses'
+      : 'Open 24-hour membership pass';
 
-  // Show the luxury Rose Splash Screen briefly while waiting for Find a Rose / Pick a Rose
   useEffect(() => {
     router.prefetch(destination);
-    const timer = window.setTimeout(() => {
-      setArrivalSplash(false);
-    }, 950);
-    return () => window.clearTimeout(timer);
   }, [destination, router]);
 
   const handleActivate = (e: React.MouseEvent) => {
     e.preventDefault();
     if (entering) return;
+    setBurstKey((k) => k + 1);
     setEntering(true);
     window.setTimeout(() => {
       router.push(destination);
-    }, 850);
+    }, 420);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -69,10 +71,10 @@ export function MinimalRoseCanvas({
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
-      x: Number((-ny * 13).toFixed(2)),
-      y: Number((nx * 13).toFixed(2)),
-      px: Number((nx * 24).toFixed(1)),
-      py: Number((ny * 24).toFixed(1)),
+      x: Number((-ny * 12).toFixed(2)),
+      y: Number((nx * 12).toFixed(2)),
+      px: Number((nx * 20).toFixed(1)),
+      py: Number((ny * 20).toFixed(1)),
     });
   };
 
@@ -81,33 +83,9 @@ export function MinimalRoseCanvas({
     router.refresh();
   };
 
-  const splashHeadline = entering
-    ? !isSignedIn
-      ? 'Finding a Rose...'
-      : hasActivePass
-        ? 'Opening Approved Roses...'
-        : 'Picking Your Rose...'
-    : isSignedIn
-      ? 'Welcome Back to MY ROSE'
-      : 'Welcome to MY ROSE';
-
-  const splashSublabel = entering
-    ? !isSignedIn
-      ? 'Opening private sign-in & registration'
-      : hasActivePass
-        ? 'Loading verified profiles around you'
-        : 'Preparing your 24-hour discovery pass'
-    : isSignedIn
-      ? 'Preparing Pick a Rose...'
-      : 'Preparing Find a Rose...';
-
   return (
     <>
-      <RoseSplashScreen
-        visible={arrivalSplash || entering}
-        headline={splashHeadline}
-        sublabel={splashSublabel}
-      />
+      <RoseSplashScreen visible={entering} />
 
       <div
         onPointerMove={handlePointerMove}
@@ -115,14 +93,14 @@ export function MinimalRoseCanvas({
           setTilt({ x: 0, y: 0, px: 0, py: 0 });
           setHovered(false);
         }}
-        className="relative flex min-h-[100dvh] w-full select-none flex-col items-center justify-center overflow-hidden bg-black px-6"
+        className="relative flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] touch-none select-none flex-col items-center justify-center overflow-hidden bg-[#050103] px-6"
       >
-        {/* Subtle Drifting Ruby Light Motes Responding to Pointer Parallax */}
+        {/* Subtle Drifting Ruby Light Motes */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out"
+          className="pointer-events-none absolute inset-0 overflow-hidden transition-transform duration-500 ease-out"
           style={{
-            transform: `translate3d(${-tilt.px * 0.6}px, ${-tilt.py * 0.6}px, 0)`,
+            transform: `translate3d(${-tilt.px * 0.5}px, ${-tilt.py * 0.5}px, 0)`,
           }}
         >
           {AMBIENT_MOTES.map((m, idx) => (
@@ -145,7 +123,7 @@ export function MinimalRoseCanvas({
 
         {/* Whisper-quiet corner controls only when signed in */}
         {isSignedIn && (
-          <div className="fixed right-4 top-4 z-20 flex items-center gap-2 text-[11px] font-medium text-white/45 transition-opacity hover:text-white/90 sm:right-5 sm:top-5">
+          <div className="fixed right-3.5 top-3.5 z-20 flex items-center gap-2 text-[11px] font-medium text-white/50 transition-opacity hover:text-white/90 sm:right-5 sm:top-5">
             {userName && <span className="hidden sm:inline">{userName}</span>}
             {isAdmin && (
               <Link
@@ -168,60 +146,58 @@ export function MinimalRoseCanvas({
           </div>
         )}
 
-        {/* Parallax Breathing Crimson Aura Behind the Center Rose */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute h-[400px] w-[400px] rounded-full transition-all duration-700 ${
-            hovered ? 'opacity-40' : 'opacity-24'
-          }`}
-          style={{
-            transform: `translate3d(${tilt.px}px, ${tilt.py}px, 0) scale(${hovered ? 1.12 : 1})`,
-            background:
-              'radial-gradient(circle, rgba(212, 22, 72, 0.42) 0%, rgba(120, 11, 41, 0.14) 44%, rgba(0, 0, 0, 0) 72%)',
-          }}
-        />
-
-        {/* Concentric Hover Ripple Rings */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute h-72 w-72 rounded-full border border-[#F43F6E]/25 transition-all duration-700 sm:h-88 sm:w-88 ${
-            hovered ? 'scale-110 opacity-100' : 'scale-90 opacity-0'
-          }`}
-        />
-
-        {/* Interactive Center Rose + CTA */}
+        {/* Signal-Emitting Center Rose — Zero Write-Up Underneath */}
         <a
           href={destination}
           onClick={handleActivate}
           onPointerEnter={() => setHovered(true)}
           onPointerLeave={() => setHovered(false)}
-          aria-label={ctaLabel}
-          className="group relative z-10 flex cursor-pointer flex-col items-center text-center focus:outline-none"
+          aria-label={accessibleStageLabel}
+          className="group relative z-10 flex cursor-pointer items-center justify-center rounded-full p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F6E]"
         >
-          <div className="animate-rose-float">
+          {/* Living Heartbeat Crimson Core Beacon */}
+          <span
+            aria-hidden="true"
+            className="rose-signal-core pointer-events-none absolute -inset-6 sm:-inset-10"
+          />
+
+          {/* 4 Staggered Concentric Electromagnetic Signal Waves Radiating Outward */}
+          {SIGNAL_WAVE_DELAYS.map((delay) => (
+            <span
+              key={delay}
+              aria-hidden="true"
+              className="rose-signal-wave pointer-events-none absolute inset-4 sm:inset-6"
+              style={{ animationDelay: delay }}
+            />
+          ))}
+
+          {/* Instant Tap / Click Signal Shockwave */}
+          {burstKey > 0 && (
+            <span
+              key={`burst-${burstKey}`}
+              aria-hidden="true"
+              className="rose-signal-burst pointer-events-none absolute inset-4 sm:inset-6"
+            />
+          )}
+
+          {/* Authentic Transparent Rose with Living Heartbeat Pulse */}
+          <div className="animate-rose-heartbeat relative z-10">
             <div
-              className="relative transition-transform duration-300 ease-out group-hover:scale-[1.06] group-active:scale-[0.95]"
+              className="relative transition-transform duration-300 ease-out group-hover:scale-[1.07] group-active:scale-[0.93]"
               style={{
-                transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+                transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(${
+                  hovered ? 1.03 : 1
+                })`,
               }}
             >
               <img
                 src="/images/center-rose.webp?v=3"
                 alt="My Rose"
                 draggable={false}
-                className="h-64 w-64 object-contain drop-shadow-[0_22px_48px_rgba(212,22,72,0.42)] transition-all duration-500 group-hover:brightness-110 sm:h-80 sm:w-80 md:h-96 md:w-96"
+                className="h-56 w-56 object-contain drop-shadow-[0_22px_52px_rgba(225,29,72,0.58)] transition-all duration-300 group-hover:brightness-110 sm:h-80 sm:w-80 md:h-96 md:w-96"
               />
             </div>
           </div>
-
-          <span className="relative mt-4 inline-flex items-center gap-2 overflow-hidden rounded-full border border-white/18 bg-white/[0.04] px-6 py-3 text-sm font-medium tracking-[-0.01em] text-[#FFF0F4]/92 backdrop-blur-md transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#F43F6E]/70 group-hover:bg-[#C81444]/30 group-hover:text-white group-hover:shadow-[0_0_34px_rgba(225,29,72,0.45)] group-active:translate-y-0 group-active:scale-95">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#FB7196] transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
-            <span>{ctaLabel}</span>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -translate-x-full skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"
-            />
-          </span>
         </a>
       </div>
     </>
