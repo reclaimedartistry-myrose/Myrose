@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FCF9F8",
-  "theme_color": "#6B1229",
+  "background_color": "#0D0407",
+  "theme_color": "#0D0407",
   "categories": ["social", "lifestyle"],
   "icons": [
     {

@@ -1,17 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  BadgeCheck,
-  Heart,
-  LayoutGrid,
-  List,
-  MapPin,
+  Check,
+  ChevronDown,
+  CreditCard,
+  Link2,
+  List as ListIcon,
+  MoreHorizontal,
+  Radio,
   RotateCcw,
   Search,
-  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
@@ -38,9 +40,31 @@ export function DiscoveryBrowser({
   const [maxAge, setMaxAge] = useState<number>(55);
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'location' | 'age_asc' | 'age_desc'>('recent');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  // Collect distinct interests from approved profiles
+  // View modes matching Reference Screen 2 ("card") & Reference Screen 3 ("list")
+  const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
+  const [radarOpen, setRadarOpen] = useState(false);
+  const [activeCardIndex, setActiveCardIndex] = useState(0);
+  const [rememberedIds, setRememberedIds] = useState<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('myrose_remembered') || '[]') as string[];
+      if (Array.isArray(saved)) setRememberedIds(saved);
+    } catch {}
+  }, []);
+
+  const toggleRemember = (id: string) => {
+    setRememberedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem('myrose_remembered', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const allInterests = useMemo(() => {
     const set = new Set<string>();
     initialProfiles.forEach((p) => p.interests.forEach((i) => set.add(i)));
@@ -49,6 +73,7 @@ export function DiscoveryBrowser({
 
   const filteredProfiles = useMemo(() => {
     const list = initialProfiles.filter((p) => {
+      if (dismissedIds.includes(p.id)) return false;
       if (search.trim() && !p.nickname.toLowerCase().includes(search.trim().toLowerCase())) {
         return false;
       }
@@ -64,9 +89,7 @@ export function DiscoveryBrowser({
           if (!match) return false;
         }
       }
-      if (p.age < minAge || p.age > maxAge) {
-        return false;
-      }
+      if (p.age < minAge || p.age > maxAge) return false;
       if (
         interestFilter !== 'all' &&
         !p.interests.some((i) => i.toLowerCase() === interestFilter.toLowerCase())
@@ -87,359 +110,433 @@ export function DiscoveryBrowser({
     } else if (sortBy === 'age_desc') {
       sorted.sort((a, b) => b.age - a.age);
     } else if (sortBy === 'location') {
-      sorted.sort((a, b) => {
-        const aAkwa = a.state.toLowerCase() === 'akwa ibom' ? 0 : 1;
-        const bAkwa = b.state.toLowerCase() === 'akwa ibom' ? 0 : 1;
-        return aAkwa - bAkwa;
-      });
+      sorted.sort((a, b) => a.generalLocation.localeCompare(b.generalLocation));
     }
-
     return sorted;
-  }, [initialProfiles, search, locationFilter, minAge, maxAge, interestFilter, sortBy]);
+  }, [initialProfiles, dismissedIds, search, locationFilter, minAge, maxAge, interestFilter, sortBy]);
 
-  const resetFilters = () => {
+  const safeIndex =
+    filteredProfiles.length > 0 ? activeCardIndex % filteredProfiles.length : 0;
+  const spotlightProfile = filteredProfiles[safeIndex] || null;
+
+  const handleClearAll = () => {
     setSearch('');
     setLocationFilter('all');
     setMinAge(18);
     setMaxAge(55);
     setInterestFilter('all');
-    setSortBy('recent');
+    setDismissedIds([]);
+    setActiveCardIndex(0);
   };
 
+  const handleDismissCurrent = (id: string) => {
+    setDismissedIds((prev) => [...prev, id]);
+    setActiveCardIndex(0);
+  };
+
+  const handleRewind = () => {
+    if (dismissedIds.length > 0) {
+      setDismissedIds((prev) => prev.slice(0, -1));
+    } else if (filteredProfiles.length > 1) {
+      setActiveCardIndex((prev) => (prev - 1 + filteredProfiles.length) % filteredProfiles.length);
+    }
+  };
+
+  const akwaIbomLocs = locations.filter((l) => l.isAkwaIbom);
+  const otherLocs = locations.filter((l) => !l.isAkwaIbom);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      {/* Header & Countdown Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-[#EFE4E6] bg-white p-6 shadow-rose sm:flex-row sm:items-center">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
-            {isAdminPreview ? 'Administrator Preview Mode' : 'Verified Member Discovery'}
-          </span>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
-            Discover Your Rose
-          </h1>
-          <p className="mt-1 text-sm text-charcoal-secondary">
-            Showing {filteredProfiles.length} approved{' '}
-            {filteredProfiles.length === 1 ? 'profile' : 'profiles'} across Akwa Ibom &amp; Nigeria.
-          </p>
+    <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
+      <div className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+        {/* Top Mode & Active Pass Strip (matches Reference Screens 2 & 3) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90">
+              PROFILE MODE
+            </p>
+            <div className="mt-0.5 flex items-center gap-1 text-xs font-medium uppercase tracking-[0.06em] text-[#FFD4E0]">
+              <span>
+                {locationFilter === 'all' ? 'ROMANCE • ALL CITIES' : `ROMANCE • ${locationFilter}`}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {activeMembership ? (
+              <MembershipCountdown
+                expiresAt={activeMembership.expiresAt}
+                compact
+                onExpired={() => router.push('/membership/paywall')}
+              />
+            ) : (
+              isAdminPreview && (
+                <span className="rounded-full border border-white/25 bg-black/30 px-3 py-1 text-[11px] font-semibold text-[#FDA4BA]">
+                  Admin Preview
+                </span>
+              )
+            )}
+
+            <div className="hidden items-center gap-2 sm:flex">
+              <div className="text-right leading-tight">
+                <span className="block text-[10px] font-semibold uppercase text-white/90">
+                  DISCOVERY
+                </span>
+                <span className="block text-[10px] font-medium text-[#FFD4E0]/80">ON</span>
+              </div>
+              <div className="flex h-7 w-12 items-center justify-end rounded-full border border-white/25 bg-[#5A0B21]/80 p-0.5">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#9E0E35] shadow">
+                  ||
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {activeMembership && (
-          <div className="flex flex-wrap items-center gap-3">
-            <MembershipCountdown
-              expiresAt={activeMembership.expiresAt}
-              onExpired={() => router.push('/membership/paywall')}
-            />
-            <Link href="/membership/paywall" className="btn-outline-rose text-xs">
-              Extend Pass
-            </Link>
-          </div>
-        )}
-      </div>
+        {/* Exact 3-Pill Control Bar from Reference Screens 2 & 3: Clear | Radar | Card / List */}
+        <div className="mt-5 grid grid-cols-3 gap-2.5 sm:mx-auto sm:max-w-lg">
+          <button type="button" onClick={handleClearAll} className="velvet-pill">
+            <X className="h-3.5 w-3.5" />
+            <span>Clear</span>
+          </button>
 
-      {/* Filter & View Controls */}
-      <div className="card-rose mt-6 p-5">
-        <div className="grid gap-3 md:grid-cols-12">
-          {/* Nickname Search */}
-          <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-charcoal-muted" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by nickname..."
-              className="input-rose pl-10"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setRadarOpen((v) => !v)}
+            className={radarOpen || locationFilter !== 'all' ? 'velvet-pill-active rounded-full px-4 py-2 text-xs font-medium inline-flex items-center justify-center gap-1.5' : 'velvet-pill'}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            <span className="truncate">
+              {locationFilter === 'all' ? 'Radar' : locationFilter}
+            </span>
+          </button>
 
-          {/* Location Filter */}
-          <div className="md:col-span-3">
-            <select
-              aria-label="Filter by location"
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              className="input-rose"
-            >
-              <option value="all">All Locations</option>
-              <option value="Akwa Ibom">All Akwa Ibom State</option>
-              <optgroup label="Akwa Ibom Towns">
-                {locations
-                  .filter((l) => l.isAkwaIbom)
-                  .map((l) => (
+          <button
+            type="button"
+            onClick={() => setViewMode((m) => (m === 'card' ? 'list' : 'card'))}
+            className="velvet-pill-active inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+          >
+            {viewMode === 'card' ? (
+              <>
+                <CreditCard className="h-3.5 w-3.5" />
+                <span>Card</span>
+              </>
+            ) : (
+              <>
+                <ListIcon className="h-3.5 w-3.5" />
+                <span>List</span>
+              </>
+            )}
+            <ChevronDown className="h-3 w-3 opacity-85" />
+          </button>
+        </div>
+
+        {/* Expandable Radar & Filter Panel */}
+        {radarOpen && (
+          <div className="mt-4 rounded-2xl border border-white/18 bg-black/30 p-4 backdrop-blur-md">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#E2BEC8]" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search nickname..."
+                  className="input-rose py-2 pl-9 text-xs"
+                />
+              </div>
+
+              <select
+                value={locationFilter}
+                onChange={(e) => {
+                  setLocationFilter(e.target.value);
+                  setActiveCardIndex(0);
+                }}
+                aria-label="Filter by city"
+                className="input-rose py-2 text-xs"
+              >
+                <option value="all">All Cities ({initialProfiles.length})</option>
+                <option value="Akwa Ibom">All Akwa Ibom State</option>
+                <optgroup label="Akwa Ibom Towns">
+                  {akwaIbomLocs.map((l) => (
                     <option key={l.id} value={l.town}>
                       {l.town}
                     </option>
                   ))}
-              </optgroup>
-              <optgroup label="Other Nigerian Cities">
-                {locations
-                  .filter((l) => !l.isAkwaIbom)
-                  .map((l) => (
+                </optgroup>
+                <optgroup label="Other Nigerian Cities">
+                  {otherLocs.map((l) => (
                     <option key={l.id} value={l.town}>
-                      {l.displayLabel}
+                      {l.town}, {l.state}
                     </option>
                   ))}
-              </optgroup>
-            </select>
-          </div>
+                </optgroup>
+              </select>
 
-          {/* Interest Filter */}
-          <div className="md:col-span-2">
-            <select
-              aria-label="Filter by interest"
-              value={interestFilter}
-              onChange={(e) => setInterestFilter(e.target.value)}
-              className="input-rose"
-            >
-              <option value="all">All Interests</option>
-              {allInterests.map((interest) => (
-                <option key={interest} value={interest}>
-                  {interest}
-                </option>
-              ))}
-            </select>
-          </div>
+              <select
+                value={interestFilter}
+                onChange={(e) => setInterestFilter(e.target.value)}
+                aria-label="Filter by interest"
+                className="input-rose py-2 text-xs"
+              >
+                <option value="all">All Interests</option>
+                {allInterests.map((interest) => (
+                  <option key={interest} value={interest}>
+                    {interest}
+                  </option>
+                ))}
+              </select>
 
-          {/* Sort By */}
-          <div className="md:col-span-3">
-            <select
-              aria-label="Sort profiles"
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as 'recent' | 'location' | 'age_asc' | 'age_desc')
-              }
-              className="input-rose"
-            >
-              <option value="recent">Sort: Recently Approved</option>
-              <option value="location">Sort: Akwa Ibom Priority</option>
-              <option value="age_asc">Sort: Age (Youngest First)</option>
-              <option value="age_desc">Sort: Age (Mature First)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Bottom row: Age range + Grid/List toggle */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#EFE4E6] pt-4">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-charcoal-secondary">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-charcoal">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-burgundy-700" />
-              Age Range:
-            </span>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min={18}
-                max={maxAge}
-                value={minAge}
-                onChange={(e) => setMinAge(Math.max(18, Number(e.target.value) || 18))}
-                aria-label="Minimum age"
-                className="w-16 rounded-lg border border-[#E5D7DA] px-2.5 py-1.5 text-center text-xs font-semibold tabular-nums text-charcoal"
-              />
-              <span>to</span>
-              <input
-                type="number"
-                min={minAge}
-                max={80}
-                value={maxAge}
-                onChange={(e) => setMaxAge(Math.max(minAge, Number(e.target.value) || 55))}
-                aria-label="Maximum age"
-                className="w-16 rounded-lg border border-[#E5D7DA] px-2.5 py-1.5 text-center text-xs font-semibold tabular-nums text-charcoal"
-              />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                aria-label="Sort profiles"
+                className="input-rose py-2 text-xs"
+              >
+                <option value="recent">Recently Approved</option>
+                <option value="location">Nearest City</option>
+                <option value="age_asc">Age: Youngest First</option>
+                <option value="age_desc">Age: Mature First</option>
+              </select>
             </div>
 
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-burgundy-700 hover:bg-burgundy-50"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset Filters
-            </button>
-          </div>
-
-          <div className="inline-flex rounded-xl border border-[#E5D7DA] bg-warmwhite p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="Grid view"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-burgundy-700 text-white shadow-sm'
-                  : 'text-charcoal-secondary hover:text-charcoal'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-label="List view"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-burgundy-700 text-white shadow-sm'
-                  : 'text-charcoal-secondary hover:text-charcoal'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              List
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Results */}
-      {filteredProfiles.length === 0 ? (
-        <div className="card-rose mt-8 p-12 text-center">
-          <p className="font-serif text-2xl font-bold text-charcoal">
-            No profiles match your current filters
-          </p>
-          <p className="mt-2 text-sm text-charcoal-secondary">
-            Try widening your location or age filters to explore all approved women across Akwa
-            Ibom State.
-          </p>
-          <button type="button" onClick={resetFilters} className="btn-burgundy mt-5">
-            Show All Approved Profiles
-          </button>
-        </div>
-      ) : viewMode === 'grid' ? (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredProfiles.map((profile) => (
-            <article
-              key={profile.id}
-              className="group flex flex-col overflow-hidden rounded-3xl border border-[#EFE4E6] bg-white shadow-rose transition-shadow duration-200 hover:shadow-rose-lg"
-            >
-              <Link
-                href={`/profiles/${profile.id}`}
-                className="relative aspect-[4/5] overflow-hidden bg-warmwhite-subtle"
-              >
-                <img
-                  src={profile.primaryPhotoUrl}
-                  alt={`${profile.nickname}, ${profile.age} in ${profile.generalLocation}`}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#FFD4E0]/80">
+              <div className="flex items-center gap-2">
+                <span>Age Range:</span>
+                <input
+                  type="number"
+                  min={18}
+                  max={70}
+                  value={minAge}
+                  onChange={(e) => setMinAge(Math.max(18, Number(e.target.value) || 18))}
+                  className="w-14 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white"
                 />
-                {profile.isVerified && (
-                  <span className="absolute right-3.5 top-3.5 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-burgundy-700 shadow-sm backdrop-blur-sm">
-                    <BadgeCheck className="h-3.5 w-3.5 text-burgundy-700" />
-                    Verified Rose
-                  </span>
-                )}
-              </Link>
+                <span>to</span>
+                <input
+                  type="number"
+                  min={18}
+                  max={80}
+                  value={maxAge}
+                  onChange={(e) => setMaxAge(Math.max(minAge, Number(e.target.value) || 55))}
+                  className="w-14 rounded-lg border border-white/20 bg-black/35 px-2 py-1 text-center text-xs text-white"
+                />
+              </div>
+              <span>
+                Showing <strong className="text-white">{filteredProfiles.length}</strong> verified
+                Roses • <strong className="text-white">{rememberedIds.length}</strong> remembered
+              </span>
+            </div>
+          </div>
+        )}
 
-              <div className="flex flex-1 flex-col p-5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="font-serif text-2xl font-bold text-charcoal">
-                    {profile.nickname}, <span className="tabular-nums">{profile.age}</span>
-                  </h2>
-                </div>
+        {/* Micro-caption line matching Reference Screens 2 & 3 */}
+        <p className="mt-4 text-center text-[11px] text-[#FFE4EC]/72">
+          Tap <strong className="font-semibold text-white">✕</strong> to skip • Tap{' '}
+          <strong className="font-semibold text-white">✓</strong> to remember •{' '}
+          {filteredProfiles.length} verified {filteredProfiles.length === 1 ? 'Rose' : 'Roses'}
+        </p>
 
-                <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-burgundy-700">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {profile.generalLocation}
+        {/* Empty State */}
+        {filteredProfiles.length === 0 && (
+          <div className="mx-auto mt-8 max-w-md rounded-3xl border border-white/15 bg-black/25 p-8 text-center">
+            <p className="text-base font-semibold text-white">No Profiles Match Current Radar</p>
+            <p className="mt-1.5 text-xs text-[#E2BEC8]">
+              Clear your location or interest filter to view all verified MY ROSE members.
+            </p>
+            <button type="button" onClick={handleClearAll} className="btn-burgundy mt-5">
+              Reset Radar Filters
+            </button>
+          </div>
+        )}
+
+        {/* ==================== VIEW MODE 1: CARD VIEW (Reference Screen 2) ==================== */}
+        {viewMode === 'card' && spotlightProfile && (
+          <div className="mt-16">
+            {/* Spotlight Overlapping Circular Portrait Card */}
+            <div className="relative mx-auto max-w-sm">
+              {/* Background stacked deck illusion */}
+              {filteredProfiles.length > 1 && (
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-x-2 top-3 -bottom-2 rounded-[28px] border border-white/10 bg-[#5C0C23]/45"
+                />
+              )}
+
+              <div className="velvet-card relative rounded-[28px] px-6 pb-5 pt-20 text-center">
+                {/* Overlapping Circular Portrait */}
+                <Link
+                  href={`/profiles/${spotlightProfile.id}`}
+                  className="group absolute -top-14 left-1/2 -translate-x-1/2"
+                >
+                  <div className="h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#F43F6E]/70 bg-[#2A0510] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105">
+                    <img
+                      src={spotlightProfile.primaryPhotoUrl}
+                      alt={spotlightProfile.nickname}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  </div>
+                </Link>
+
+                <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-white">
+                  {spotlightProfile.nickname}, {spotlightProfile.age}
+                </h2>
+                <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.09em] text-[#FFD4E0]/78">
+                  {spotlightProfile.generalLocation} • {spotlightProfile.age} YRS • VERIFIED
+                </p>
+                <p className="mx-auto mt-2.5 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/80">
+                  {spotlightProfile.shortBio}
                 </p>
 
-                <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-charcoal-secondary">
-                  {profile.shortBio}
-                </p>
-
-                {profile.connectionPreference && (
-                  <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-charcoal">
-                    <Heart className="h-3.5 w-3.5 text-dustyrose" />
-                    {profile.connectionPreference}
-                  </p>
-                )}
-
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {profile.interests.slice(0, 3).map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full bg-warmwhite-subtle px-2.5 py-1 text-[11px] font-medium text-charcoal-secondary"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="mt-5 pt-2">
+                <div className="mt-4">
                   <Link
-                    href={`/profiles/${profile.id}`}
-                    className="btn-burgundy w-full py-2.5 text-xs"
+                    href={`/profiles/${spotlightProfile.id}`}
+                    className="btn-burgundy px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.1em]"
                   >
-                    View Full Profile
+                    VIEW PROFILE
+                  </Link>
+                </div>
+
+                {/* Bottom Action Strip inside Card (matches Reference Screen 2: Rewind, Skip, Remember, Open) */}
+                <div className="mt-5 flex items-center justify-center gap-3.5 border-t hairline-rose pt-4">
+                  <button
+                    type="button"
+                    onClick={handleRewind}
+                    title="Previous / Undo"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-white/50 hover:bg-black/35"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDismissCurrent(spotlightProfile.id)}
+                    title="Skip for now"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-rose-300 hover:bg-rose-950/60"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleRemember(spotlightProfile.id);
+                      if (filteredProfiles.length > 1) {
+                        setActiveCardIndex((i) => (i + 1) % filteredProfiles.length);
+                      }
+                    }}
+                    title="Remember Rose"
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
+                      rememberedIds.includes(spotlightProfile.id)
+                        ? 'border-white/60 bg-[#E11D48] text-white'
+                        : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+
+                  <Link
+                    href={`/profiles/${spotlightProfile.id}`}
+                    title="Open full profile"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-white/50 hover:bg-black/35"
+                  >
+                    <Link2 className="h-4 w-4" />
                   </Link>
                 </div>
               </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-8 space-y-4">
-          {filteredProfiles.map((profile) => (
-            <article
-              key={profile.id}
-              className="card-rose flex flex-col overflow-hidden sm:flex-row"
-            >
-              <Link
-                href={`/profiles/${profile.id}`}
-                className="aspect-[4/3] w-full shrink-0 overflow-hidden bg-warmwhite-subtle sm:aspect-[4/5] sm:w-56"
-              >
-                <img
-                  src={profile.primaryPhotoUrl}
-                  alt={profile.nickname}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </Link>
+            </div>
 
-              <div className="flex flex-1 flex-col justify-between p-6">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-serif text-2xl font-bold text-charcoal">
-                      {profile.nickname}, <span className="tabular-nums">{profile.age}</span>
-                    </h2>
-                    {profile.isVerified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-burgundy-50 px-3 py-1 text-xs font-semibold text-burgundy-700">
-                        <BadgeCheck className="h-3.5 w-3.5" />
-                        Verified Member
-                      </span>
-                    )}
-                  </div>
+            {/* Secondary Quick-Select Strip for All Verified Profiles */}
+            {filteredProfiles.length > 1 && (
+              <div className="mt-8 border-t hairline-rose pt-6">
+                <div className="mb-3 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-white/90">All Verified Roses</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    className="text-[11px] font-medium text-[#FDA4BA] hover:text-white"
+                  >
+                    Switch to List View →
+                  </button>
+                </div>
 
-                  <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-burgundy-700">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {profile.generalLocation}
-                  </p>
-
-                  <p className="mt-3 text-sm leading-relaxed text-charcoal-secondary">
-                    {profile.shortBio}
-                  </p>
-
-                  <p className="mt-2.5 text-xs text-charcoal">
-                    <strong>Seeking:</strong> {profile.connectionPreference}
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {profile.interests.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-warmwhite-subtle px-3 py-1 text-xs font-medium text-charcoal-secondary"
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredProfiles.map((p, idx) => {
+                    const isCurrent = p.id === spotlightProfile.id;
+                    const isSaved = rememberedIds.includes(p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => setActiveCardIndex(idx)}
+                        className={`velvet-row flex cursor-pointer items-center gap-3 rounded-2xl p-3 ${
+                          isCurrent ? 'ring-1 ring-[#FF85A2]/60' : ''
+                        }`}
                       >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-5 flex justify-end">
-                  <Link href={`/profiles/${profile.id}`} className="btn-burgundy text-xs">
-                    Profile Details
-                  </Link>
+                        <img
+                          src={p.primaryPhotoUrl}
+                          alt={p.nickname}
+                          className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/20"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-white">
+                            {p.nickname}, {p.age}
+                            {isSaved ? ' ♥' : ''}
+                          </p>
+                          <p className="truncate text-[10px] uppercase tracking-[0.06em] text-[#FFD4E0]/75">
+                            {p.generalLocation}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/profiles/${p.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="rounded-full border border-white/25 bg-black/20 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/15"
+                        >
+                          Open
+                        </Link>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            </article>
-          ))}
-        </div>
-      )}
-    </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== VIEW MODE 2: LIST VIEW (Reference Screen 3) ==================== */}
+        {viewMode === 'list' && filteredProfiles.length > 0 && (
+          <div className="mx-auto mt-5 max-w-lg space-y-2.5">
+            {filteredProfiles.map((p) => {
+              const isSaved = rememberedIds.includes(p.id);
+              return (
+                <Link
+                  key={p.id}
+                  href={`/profiles/${p.id}`}
+                  className="velvet-row flex items-center justify-between gap-3.5 rounded-2xl px-4 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <img
+                      src={p.primaryPhotoUrl}
+                      alt={p.nickname}
+                      className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#FF85A2]/35"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {p.nickname}, {p.age} {isSaved ? '♥' : ''}
+                      </p>
+                      <p className="truncate text-[10px] font-medium uppercase tracking-[0.07em] text-[#FFD4E0]/78">
+                        {p.generalLocation} • {p.interests[0] || 'Verified Member'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-full border border-white/28 bg-black/20 text-[#FFE4EC]">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

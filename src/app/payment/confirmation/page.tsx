@@ -55,49 +55,47 @@ function PaymentConfirmationContent() {
   }, [reference, router]);
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-      <div className="card-rose p-7 text-center sm:p-9">
+    <section className="mx-auto max-w-lg px-3 pb-8 pt-4 sm:px-6">
+      <div className="velvet-stage rounded-[32px] p-7 text-center sm:p-9">
         {status === 'verifying' && (
           <>
-            <Loader2 className="mx-auto h-12 w-12 animate-spin text-burgundy-700" />
-            <h1 className="mt-4 font-serif text-3xl font-bold text-charcoal">
-              Verifying Your Payment
-            </h1>
-            <p className="mt-2 text-sm text-charcoal-secondary">{message}</p>
+            <Loader2 className="mx-auto h-11 w-11 animate-spin text-[#FDA4BA]" />
+            <h1 className="mt-4 text-2xl font-semibold text-white">Verifying Your Payment</h1>
+            <p className="mt-2 text-xs text-[#FFD4E0]/85">{message}</p>
           </>
         )}
 
         {status === 'verified' && membership && (
           <>
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-950/60 text-emerald-300">
               <CheckCircle2 className="h-9 w-9" />
             </div>
-            <span className="mt-4 inline-block text-xs font-semibold uppercase tracking-widest text-emerald-700">
+            <span className="mt-4 inline-block text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
               Server Verification Complete
             </span>
-            <h1 className="mt-1 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
+            <h1 className="mt-1 text-2xl font-semibold text-white sm:text-3xl">
               Your Discovery Pass Is Active
             </h1>
-            <p className="mt-2 text-sm text-charcoal-secondary">
-              Payment of <strong>₦{amountNgn.toLocaleString()}</strong> (Ref:{' '}
-              <code className="font-mono text-xs">{reference}</code>) has been confirmed.
+            <p className="mt-2 text-xs text-[#FFE4EC]/85">
+              Payment of <strong className="text-white">₦{amountNgn.toLocaleString()}</strong> (Ref:{' '}
+              <code className="font-mono text-[11px] text-white">{reference}</code>) confirmed.
             </p>
 
             <div className="mt-6 flex justify-center">
               <MembershipCountdown expiresAt={membership.expiresAt} />
             </div>
 
-            <p className="mt-3 text-xs text-charcoal-muted">
+            <p className="mt-3 text-[11px] text-[#FFD4E0]/70">
               Valid until {new Date(membership.expiresAt).toLocaleString()}
             </p>
 
-            <div className="mt-8 flex flex-col gap-3">
-              <Link href="/discover" className="btn-burgundy w-full py-4 text-base">
-                Proceed to Member Discovery
+            <div className="mt-7 flex flex-col gap-2.5">
+              <Link href="/discover" className="btn-burgundy w-full py-4 text-sm">
+                Enter Member Discovery
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link href="/account/memberships" className="btn-outline-rose w-full py-2.5 text-xs">
-                View Payment Receipt &amp; History
+                View Receipt &amp; History
               </Link>
             </div>
           </>
@@ -105,34 +103,29 @@ function PaymentConfirmationContent() {
 
         {status === 'failed' && (
           <>
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-rose-400/40 bg-rose-950/60 text-rose-300">
               <AlertCircle className="h-9 w-9" />
             </div>
-            <h1 className="mt-4 font-serif text-3xl font-bold text-charcoal">
-              Payment Not Confirmed
-            </h1>
-            <p className="mt-2 text-sm text-charcoal-secondary">{message}</p>
-            <p className="mt-2 text-xs text-charcoal-muted">
-              Access is only activated following server-verified Paystack confirmation.
-            </p>
-            <div className="mt-7 flex flex-col gap-3">
+            <h1 className="mt-4 text-2xl font-semibold text-white">Payment Not Confirmed</h1>
+            <p className="mt-2 text-xs text-[#FFE4EC]/85">{message}</p>
+            <div className="mt-7 flex flex-col gap-2.5">
               <Link href="/membership/paywall" className="btn-burgundy w-full py-3.5">
-                Return to Membership Paywall
+                Return to Daily Pass
               </Link>
-              <Link href="/contact" className="text-xs font-semibold text-burgundy-700 hover:underline">
+              <Link href="/contact" className="text-xs font-medium text-[#FDA4BA] hover:text-white">
                 Need assistance? Contact Support
               </Link>
             </div>
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function PaymentConfirmationPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm">Verifying payment...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-xs text-white/70">Verifying...</div>}>
       <PaymentConfirmationContent />
     </Suspense>
   );

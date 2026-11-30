@@ -68,11 +68,10 @@ function GoogleChooserContent() {
   };
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-gradient-to-b from-[#29050E] via-[#420B19] to-[#29050E] px-4 py-12 flex items-center justify-center">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-white shadow-2xl">
-        {/* Google Header */}
-        <div className="border-b border-gray-100 px-7 pt-7 pb-5 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warmwhite shadow-sm">
+    <section className="mx-auto max-w-md px-3 pb-8 pt-4 sm:px-6">
+      <div className="velvet-stage rounded-[32px] p-6 sm:p-8">
+        <div className="text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/95 shadow">
             <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
               <path
                 fill="#EA4335"
@@ -92,36 +91,35 @@ function GoogleChooserContent() {
               />
             </svg>
           </div>
-          <h1 className="mt-3 font-serif text-2xl font-bold text-charcoal">
-            Sign in with Google
-          </h1>
-          <p className="mt-1 text-xs text-charcoal-secondary">
-            to continue to <strong className="text-burgundy-700">MY ROSE</strong>
+          <h1 className="mt-3.5 text-xl font-semibold text-white">Sign in with Google</h1>
+          <p className="mt-1 text-xs text-[#FFD4E0]/80">
+            to continue to <strong className="text-white">MY ROSE</strong>
           </p>
         </div>
 
-        <div className="p-6 sm:p-7">
+        <div className="mt-5">
           {error && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <div className="mb-4 rounded-2xl border border-rose-400/35 bg-rose-950/60 px-4 py-3 text-xs text-rose-100">
               {error}
             </div>
           )}
 
-          <label className="mb-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-burgundy-100 bg-burgundy-50/50 px-3.5 py-2.5 text-xs text-charcoal">
+          <label className="mb-4 flex cursor-pointer items-center gap-2.5 rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2.5 text-xs text-[#FFE4EC]">
             <input
               type="checkbox"
               checked={confirmAdult}
               onChange={(e) => setConfirmAdult(e.target.checked)}
-              className="h-4 w-4 rounded border-burgundy-300 text-burgundy-700"
+              className="h-4 w-4 rounded accent-[#E11D48]"
             />
             <span>
-              I confirm I am <strong>18+ years old</strong> and agree to MY ROSE Terms.
+              I confirm I am <strong className="text-white">18+ years old</strong> and agree to MY
+              ROSE Terms.
             </span>
           </label>
 
           {!customMode ? (
             <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-charcoal-muted">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#FFD4E0]/75">
                 Choose an account
               </p>
               {SUGGESTED_GOOGLE_ACCOUNTS.map((acc) => (
@@ -130,23 +128,23 @@ function GoogleChooserContent() {
                   type="button"
                   disabled={loading}
                   onClick={() => signInWithGoogleIdentity(acc.email, acc.name)}
-                  className="flex w-full items-center gap-3.5 rounded-2xl border border-[#E5D7DA] bg-white p-3.5 text-left transition-all hover:border-burgundy-500 hover:bg-warmwhite disabled:opacity-50"
+                  className="velvet-row flex w-full items-center gap-3.5 rounded-2xl p-3 text-left disabled:opacity-50"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-burgundy-700 text-xs font-bold text-white">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/35 text-xs font-semibold text-white ring-1 ring-white/25">
                     {acc.avatarInitials}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-charcoal">{acc.name}</p>
-                    <p className="truncate text-xs text-charcoal-secondary">{acc.email}</p>
+                    <p className="truncate text-sm font-semibold text-white">{acc.name}</p>
+                    <p className="truncate text-xs text-[#FFD4E0]/80">{acc.email}</p>
                   </div>
-                  <CheckCircle2 className="h-4 w-4 text-burgundy-700 opacity-70" />
+                  <CheckCircle2 className="h-4 w-4 text-[#FDA4BA]" />
                 </button>
               ))}
 
               <button
                 type="button"
                 onClick={() => setCustomMode(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-burgundy-300 py-3 text-xs font-semibold text-burgundy-700 hover:bg-burgundy-50"
+                className="velvet-pill mt-2 w-full py-2.5 text-xs"
               >
                 Use another Google account
               </button>
@@ -157,72 +155,62 @@ function GoogleChooserContent() {
                 e.preventDefault();
                 signInWithGoogleIdentity(email, fullName);
               }}
-              className="space-y-3.5"
+              className="space-y-3"
             >
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-charcoal-secondary">
-                  Your Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Ubong Essien"
-                  className="input-rose"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-charcoal-secondary">
-                  Google Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="yourname@gmail.com"
-                  className="input-rose"
-                />
-              </div>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your Full Name"
+                className="input-rose text-xs"
+              />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="yourname@gmail.com"
+                className="input-rose text-xs"
+              />
               <button type="submit" disabled={loading} className="btn-burgundy w-full py-3">
-                {loading ? 'Signing in with Google...' : 'Continue to MY ROSE'}
+                {loading ? 'Signing in...' : 'Continue to MY ROSE'}
               </button>
               <button
                 type="button"
                 onClick={() => setCustomMode(false)}
-                className="block w-full text-center text-xs text-charcoal-muted hover:text-burgundy-700"
+                className="block w-full text-center text-xs text-[#FFD4E0]/75 hover:text-white"
               >
-                ← Back to suggested Google accounts
+                ← Back to accounts
               </button>
             </form>
           )}
 
-          <div className="mt-5 rounded-xl bg-warmwhite-subtle p-3 text-[11px] leading-relaxed text-charcoal-muted">
-            <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-burgundy-700" />
-            Sandbox Google OAuth Chooser active. Set <code className="font-mono">GOOGLE_CLIENT_ID</code> &amp;{' '}
-            <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">.env.local</code> for
-            live Google OAuth redirection.
+          <div className="mt-5 rounded-2xl border border-white/12 bg-black/25 p-3 text-[11px] leading-relaxed text-[#FFD4E0]/72">
+            <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-[#F43F6E]" />
+            Configure <code className="font-mono text-white">GOOGLE_CLIENT_ID</code> &amp;{' '}
+            <code className="font-mono text-white">GOOGLE_CLIENT_SECRET</code> in Vercel for live
+            Google OAuth redirection.
           </div>
 
           <div className="mt-4 text-center">
             <Link
               href="/"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-burgundy-700 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#FDA4BA] hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to MY ROSE Sign-In Wall
+              Back to Sign-In Wall
             </Link>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function GoogleAuthChooserPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm text-white">Loading Google Sign-In...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-xs text-white/70">Loading...</div>}>
       <GoogleChooserContent />
     </Suspense>
   );

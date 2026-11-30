@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, Flag, X } from 'lucide-react';
+import { Ban, Expand, Flag, X } from 'lucide-react';
 import type { PublicPhoto } from '@/lib/types';
 
 interface ProfileDetailClientProps {
@@ -86,20 +86,21 @@ export function ProfileGalleryAndSafety({
 
   return (
     <div>
-      {/* Primary Portrait */}
-      <div className="overflow-hidden rounded-3xl border border-[#EFE4E6] bg-white p-2 shadow-rose">
+      {/* Velvet Framed Portrait + Thumbnails */}
+      <div className="velvet-card rounded-3xl p-2.5">
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}
-          className="relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-warmwhite-subtle"
+          className="group relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-black/30"
         >
           <img
             src={activePhoto}
             alt={`${nickname} portrait`}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
           />
-          <span className="absolute bottom-3 right-3 rounded-full bg-charcoal/70 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-            Tap to enlarge
+          <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+            <Expand className="h-3 w-3" />
+            Enlarge
           </span>
         </button>
 
@@ -110,10 +111,10 @@ export function ProfileGalleryAndSafety({
                 key={p.id}
                 type="button"
                 onClick={() => setActivePhoto(p.photoUrl)}
-                className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
+                className={`h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 transition-all ${
                   activePhoto === p.photoUrl
-                    ? 'border-burgundy-700 opacity-100'
-                    : 'border-transparent opacity-70 hover:opacity-100'
+                    ? 'border-[#F43F6E] opacity-100 scale-105'
+                    : 'border-white/15 opacity-70 hover:opacity-100'
                 }`}
               >
                 <img src={p.photoUrl} alt="" className="h-full w-full object-cover" />
@@ -123,39 +124,39 @@ export function ProfileGalleryAndSafety({
         )}
       </div>
 
-      {/* Safety & Moderation Buttons */}
-      <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-[#EFE4E6] bg-white px-4 py-3 text-xs">
+      {/* Discreet Moderation Row */}
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-4 py-2.5 text-xs">
         <button
           type="button"
           onClick={() => setReportOpen(true)}
-          className="inline-flex items-center gap-1.5 font-medium text-charcoal-secondary hover:text-burgundy-700"
+          className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-white"
         >
-          <Flag className="h-3.5 w-3.5" />
+          <Flag className="h-3.5 w-3.5 text-[#F43F6E]" />
           Report Profile
         </button>
 
         <button
           type="button"
           onClick={handleBlockToggle}
-          className="inline-flex items-center gap-1.5 font-medium text-charcoal-secondary hover:text-red-700"
+          className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-rose-300"
         >
           <Ban className="h-3.5 w-3.5" />
-          {blocked ? 'Unblock Profile' : 'Block Profile'}
+          {blocked ? 'Unblock' : 'Hide / Block'}
         </button>
       </div>
 
-      {/* Lightbox */}
+      {/* Fullscreen Lightbox */}
       {lightboxOpen && (
         <div
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/90 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-4 backdrop-blur-md"
         >
           <button
             type="button"
             onClick={() => setLightboxOpen(false)}
-            className="absolute right-5 top-5 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            className="absolute right-5 top-5 rounded-full border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
           >
             <X className="h-6 w-6" />
           </button>
@@ -163,41 +164,37 @@ export function ProfileGalleryAndSafety({
             src={activePhoto}
             alt={nickname}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[88vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            className="max-h-[86vh] max-w-full rounded-2xl object-contain shadow-2xl"
           />
         </div>
       )}
 
-      {/* Report Modal */}
+      {/* Velvet Report Modal */}
       {reportOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
         >
-          <div className="w-full max-w-md rounded-3xl border border-[#EFE4E6] bg-white p-6 shadow-rose-lg">
+          <div className="velvet-stage w-full max-w-md rounded-3xl p-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-2xl font-bold text-charcoal">
-                Report {nickname}&apos;s Profile
-              </h3>
+              <h3 className="text-lg font-semibold text-white">Report {nickname}</h3>
               <button
                 type="button"
                 onClick={() => setReportOpen(false)}
-                className="rounded-full p-1 text-charcoal-muted hover:text-charcoal"
+                className="rounded-full p-1.5 text-[#FFD4E0] hover:bg-white/10 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitReport} className="mt-4 space-y-4">
+            <form onSubmit={handleSubmitReport} className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-                  Reason
-                </label>
+                <label className="mb-1 block text-xs font-medium text-[#FFD4E0]">Reason</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="input-rose"
+                  className="input-rose text-xs"
                 >
                   <option value="Misleading photograph or information">
                     Misleading photograph or information
@@ -211,7 +208,7 @@ export function ProfileGalleryAndSafety({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+                <label className="mb-1 block text-xs font-medium text-[#FFD4E0]">
                   Details for Moderation Team
                 </label>
                 <textarea
@@ -221,17 +218,17 @@ export function ProfileGalleryAndSafety({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe your concern clearly..."
-                  className="input-rose"
+                  className="input-rose text-xs"
                 />
               </div>
 
               {feedback && (
-                <p className="rounded-xl bg-warmwhite-subtle p-3 text-xs text-charcoal">
+                <p className="rounded-xl border border-white/15 bg-black/30 p-3 text-xs text-white">
                   {feedback}
                 </p>
               )}
 
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setReportOpen(false)}

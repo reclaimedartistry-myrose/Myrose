@@ -28,7 +28,7 @@ export function PaywallPurchaseButton({
 
   if (!membershipAvailable) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center text-sm text-amber-900">
+      <div className="rounded-2xl border border-amber-400/35 bg-amber-950/45 p-4 text-center text-xs text-amber-100">
         Daily membership purchases are temporarily paused by the administrator. Please check back
         shortly.
       </div>
@@ -38,18 +38,15 @@ export function PaywallPurchaseButton({
   if (!isSignedIn) {
     return (
       <div className="space-y-3">
-        <Link
-          href="/register"
-          className="btn-burgundy w-full py-4 text-base shadow-rose-lg"
-        >
+        <Link href="/register" className="btn-burgundy w-full py-3.5 text-sm">
           <Lock className="h-4 w-4" />
           Create 18+ Account to Unlock (₦{priceNgn.toLocaleString()})
         </Link>
-        <p className="text-center text-xs text-charcoal-secondary">
+        <p className="text-center text-xs text-[#FFD4E0]/80">
           Already registered?{' '}
           <Link
             href="/login?next=/membership/paywall"
-            className="font-semibold text-burgundy-700 hover:underline"
+            className="font-semibold text-white underline"
           >
             Sign in to continue to Paystack
           </Link>
@@ -60,7 +57,7 @@ export function PaywallPurchaseButton({
 
   if (!isCustomer) {
     return (
-      <div className="rounded-2xl bg-warmwhite-subtle p-4 text-center text-xs text-charcoal-secondary">
+      <div className="rounded-2xl border border-white/15 bg-black/25 p-4 text-center text-xs text-[#FFD4E0]/85">
         You are signed in with a non-customer account. Daily passes apply to Customer accounts.
       </div>
     );
@@ -68,7 +65,7 @@ export function PaywallPurchaseButton({
 
   if (!emailVerified) {
     return (
-      <Link href="/verify-email" className="btn-burgundy w-full py-4 text-base">
+      <Link href="/verify-email" className="btn-burgundy w-full py-3.5 text-sm">
         Verify Your Email First to Continue
       </Link>
     );
@@ -76,7 +73,7 @@ export function PaywallPurchaseButton({
 
   if (!ageVerified) {
     return (
-      <Link href="/account" className="btn-burgundy w-full py-4 text-base">
+      <Link href="/account" className="btn-burgundy w-full py-3.5 text-sm">
         Complete 18+ Age Confirmation First
       </Link>
     );
@@ -107,7 +104,7 @@ export function PaywallPurchaseButton({
   return (
     <div className="space-y-3">
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        <div className="rounded-2xl border border-rose-400/35 bg-rose-950/55 px-4 py-3 text-xs text-rose-100">
           {error}
         </div>
       )}
@@ -115,14 +112,14 @@ export function PaywallPurchaseButton({
         type="button"
         onClick={handleCheckout}
         disabled={loading}
-        className="btn-burgundy w-full py-4 text-base shadow-rose-lg"
+        className="btn-burgundy w-full py-4 text-sm font-semibold"
       >
-        <CreditCard className="h-5 w-5" />
+        <CreditCard className="h-4 w-4" />
         {loading
-          ? 'Redirecting to Secure Paystack Checkout...'
+          ? 'Opening Paystack Checkout...'
           : hasActivePass
             ? `Renew 24-Hour Pass — ₦${priceNgn.toLocaleString()}`
-            : `Pay ₦${priceNgn.toLocaleString()} with Paystack`}
+            : `Unlock 24h Pass — ₦${priceNgn.toLocaleString()}`}
       </button>
     </div>
   );

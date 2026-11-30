@@ -130,7 +130,7 @@ function VerifyEmailContent() {
               <button
                 type="button"
                 onClick={() => setCode(sandboxOtp)}
-                className="rounded bg-white px-2.5 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
+                className="rounded bg-[#22060F]/85 px-2.5 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
               >
                 {sandboxOtp}
               </button>{' '}
@@ -140,13 +140,13 @@ function VerifyEmailContent() {
         )}
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-950/60 px-4 py-3 text-xs text-rose-200">
             {error}
           </div>
         )}
 
         {info && (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/55 px-4 py-3 text-xs text-emerald-200">
             {info}
           </div>
         )}

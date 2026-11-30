@@ -56,7 +56,7 @@ export default async function MemberDashboardPage() {
         {/* Public Card Preview */}
         <div className="lg:col-span-5">
           <div className="card-rose overflow-hidden">
-            <div className="border-b border-[#EFE4E6] bg-warmwhite-subtle px-5 py-3 text-xs font-semibold text-charcoal-secondary">
+            <div className="border-b border-white/14 bg-warmwhite-subtle px-5 py-3 text-xs font-semibold text-charcoal-secondary">
               Public Discovery Card Preview
             </div>
             <div className="aspect-[4/5] w-full bg-warmwhite-subtle">
@@ -128,7 +128,7 @@ export default async function MemberDashboardPage() {
                 {photos.map((p) => (
                   <div
                     key={String(p.id)}
-                    className="overflow-hidden rounded-xl border border-[#EFE4E6]"
+                    className="overflow-hidden rounded-xl border border-white/14"
                   >
                     <img
                       src={String(p.photo_url)}
@@ -144,7 +144,7 @@ export default async function MemberDashboardPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#EFE4E6] bg-white p-5 text-xs leading-relaxed text-charcoal-secondary">
+          <div className="rounded-2xl border border-white/14 bg-[#22060F]/85 p-5 text-xs leading-relaxed text-charcoal-secondary">
             <div className="flex items-center gap-2 font-semibold text-charcoal">
               <Lock className="h-4 w-4 text-burgundy-700" />
               Strict Residential &amp; Identity Protection

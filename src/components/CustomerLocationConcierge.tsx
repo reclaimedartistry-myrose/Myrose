@@ -5,16 +5,31 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
-  CheckCircle2,
+  ChevronDown,
   Heart,
+  LocateFixed,
   MapPin,
-  Navigation,
+  Radio,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { RomanticRose3DScene } from '@/components/RomanticRose3DScene';
-import { MembershipCountdown } from '@/components/MembershipCountdown';
 import type { ActiveMembershipInfo, LocationItem, SessionUser } from '@/lib/types';
+
+const COMPANIONSHIP_MODES = [
+  'Romance',
+  'Dinner & Lounge',
+  'Weekend Escape',
+  'Private Conversation',
+  'Travel & Events',
+];
+
+const AGE_BRACKETS = [
+  { label: 'Ages 20 – 26', value: '20-26' },
+  { label: 'Ages 21 – 32', value: '21-32' },
+  { label: 'Ages 25 – 38', value: '25-38' },
+  { label: 'All Verified 18+', value: '18-60' },
+];
 
 interface CustomerLocationConciergeProps {
   user: SessionUser;
@@ -25,21 +40,6 @@ interface CustomerLocationConciergeProps {
   dailyPriceNgn: number;
   durationHours: number;
 }
-
-const AGE_PREFERENCES = [
-  { id: 'all', label: 'All Adults (18+)' },
-  { id: '21-27', label: '21 – 27 yrs' },
-  { id: '24-32', label: '24 – 32 yrs' },
-  { id: '28+', label: '28+ Mature' },
-];
-
-const VIBE_OPTIONS = [
-  'Romantic Dinner & Lounge',
-  'Genuine Dating & Connection',
-  'Coastal Weekend Escape',
-  'Art, Live Jazz & Conversation',
-  'Social Companionship',
-];
 
 export function CustomerLocationConcierge({
   user,
@@ -52,434 +52,415 @@ export function CustomerLocationConcierge({
 }: CustomerLocationConciergeProps) {
   const router = useRouter();
 
-  const akwaIbomTowns = locations.filter((l) => l.isAkwaIbom);
-  const otherLocations = locations.filter((l) => !l.isAkwaIbom);
-
-  const [regionTab, setRegionTab] = useState<'akwa_ibom' | 'other'>('akwa_ibom');
   const [selectedLocation, setSelectedLocation] = useState<string>(
     user.preferredLocation || 'Uyo, Akwa Ibom'
   );
-  const [selectedAgeRange, setSelectedAgeRange] = useState<string>('all');
-  const [selectedVibe, setSelectedVibe] = useState<string>('Romantic Dinner & Lounge');
+  const [selectedMode, setSelectedMode] = useState<string>('Romance');
+  const [selectedAgeRange, setSelectedAgeRange] = useState<string>('21-32');
+  const [discoveryEnabled, setDiscoveryEnabled] = useState<boolean>(true);
+  const [showPreferencesDrawer, setShowPreferencesDrawer] = useState<boolean>(false);
+
   const [locating, setLocating] = useState(false);
-  const [geoNotice, setGeoNotice] = useState<string | null>(null);
+  const [geoMessage, setGeoMessage] = useState<string | null>(null);
 
-  // Splash Screen State
-  const [splashActive, setSplashActive] = useState(false);
+  // Full-screen 3D Blooming Rose Splash Screen state
+  const [showSplash, setShowSplash] = useState(false);
   const [splashProgress, setSplashProgress] = useState(0);
+  const [splashStageText, setSplashStageText] = useState(
+    'Preparing your private discovery lounge...'
+  );
 
-  const firstName = user.fullName.split(' ')[0] || 'Guest';
+  useEffect(() => {
+    const saved = localStorage.getItem('myrose_preferred_location');
+    if (saved) setSelectedLocation(saved);
+    const savedVibe = localStorage.getItem('myrose_preferred_vibe');
+    if (savedVibe) setSelectedMode(savedVibe);
+  }, []);
 
-  const handleDetectLocation = () => {
-    setGeoNotice(null);
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-      setGeoNotice('Browser geolocation is unavailable. Select your preferred town below.');
+  const handleUseDeviceLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setGeoMessage('Location services unavailable — choose a city below.');
       return;
     }
 
     setLocating(true);
+    setGeoMessage(null);
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
           const res = await fetch(
-            `/api/locations?lat=${encodeURIComponent(pos.coords.latitude)}&lng=${encodeURIComponent(pos.coords.longitude)}`
+            `/api/locations?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`
           );
           const data = (await res.json()) as {
-            resolved?: { label: string; isAkwaIbom: boolean } | null;
+            resolved?: { displayLabel?: string };
           };
-          const resolved = data.resolved;
-          if (resolved?.label) {
-            setSelectedLocation(resolved.label);
-            setRegionTab(resolved.isAkwaIbom ? 'akwa_ibom' : 'other');
-            setGeoNotice(`Detected general area: ${resolved.label}`);
+          if (data.resolved?.displayLabel) {
+            setSelectedLocation(data.resolved.displayLabel);
+            setGeoMessage(`Matched nearest city: ${data.resolved.displayLabel}`);
           }
         } catch {
-          setGeoNotice('Could not look up town. Defaulting to Uyo, Akwa Ibom.');
+          setGeoMessage('Could not resolve coordinates — select manually below.');
         } finally {
           setLocating(false);
         }
       },
       () => {
         setLocating(false);
-        setGeoNotice('Location permission declined — choose any town manually below.');
+        setGeoMessage('Location permission declined — select your city below.');
       },
-      { enableHighAccuracy: false, timeout: 6500, maximumAge: 300_000 }
+      { enableHighAccuracy: false, timeout: 7000 }
     );
   };
 
-  const navigateAfterSplash = () => {
-    const locParam = encodeURIComponent(selectedLocation);
-    const vibeParam = encodeURIComponent(selectedVibe);
-    if (activeMembership || isAdmin) {
-      router.push(`/discover?location=${locParam}`);
-    } else {
-      router.push(`/membership/paywall?location=${locParam}&vibe=${vibeParam}`);
-    }
-  };
+  const handleMeetARose = async () => {
+    localStorage.setItem('myrose_preferred_location', selectedLocation);
+    localStorage.setItem('myrose_preferred_vibe', selectedMode);
+    localStorage.setItem('myrose_preferred_age', selectedAgeRange);
 
-  useEffect(() => {
-    if (!splashActive) return;
-
-    const totalMs = 3400;
-    const started = performance.now();
-    const interval = setInterval(() => {
-      const elapsed = performance.now() - started;
-      const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
-      setSplashProgress(pct);
-      if (pct >= 100) {
-        clearInterval(interval);
-        navigateAfterSplash();
-      }
-    }, 45);
-
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [splashActive]);
-
-  const handleMeetARose = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('myrose_location', selectedLocation);
-      localStorage.setItem('myrose_vibe', selectedVibe);
-    }
-
-    // Persist customer's chosen discovery location asynchronously
     fetch('/api/account', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ preferredLocation: selectedLocation }),
     }).catch(() => {});
 
-    setSplashProgress(0);
-    setSplashActive(true);
+    setShowSplash(true);
+    setSplashProgress(14);
+    setSplashStageText(`Locating verified Roses near ${selectedLocation.split(',')[0]}...`);
+
+    const t1 = setTimeout(() => {
+      setSplashProgress(54);
+      setSplashStageText(`Applying ${selectedMode} & ${selectedAgeRange} preferences...`);
+    }, 1050);
+
+    const t2 = setTimeout(() => {
+      setSplashProgress(88);
+      setSplashStageText(
+        activeMembership || isAdmin
+          ? 'Pass active — opening Member Discovery...'
+          : 'Connecting to your 24-Hour Discovery Pass...'
+      );
+    }, 2150);
+
+    const t3 = setTimeout(() => {
+      setSplashProgress(100);
+      const townOnly = selectedLocation.split(',')[0].trim();
+      if (activeMembership || isAdmin) {
+        router.push(`/discover?location=${encodeURIComponent(townOnly)}`);
+      } else {
+        router.push(
+          `/membership/paywall?location=${encodeURIComponent(selectedLocation)}&vibe=${encodeURIComponent(selectedMode)}`
+        );
+      }
+    }, 3250);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
   };
+
+  const akwaIbomCities = locations.filter((l) => l.isAkwaIbom);
+  const otherCities = locations.filter((l) => !l.isAkwaIbom);
+  const initials = user.fullName
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <>
-      <section className="relative min-h-[calc(100dvh-4rem)] overflow-hidden bg-warmwhite py-10 sm:py-14">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          {/* Top Personalised Welcome Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#EFE4E6] bg-white px-6 py-4 shadow-rose">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-burgundy-700 font-serif text-xl font-bold text-white shadow-sm">
-                {firstName.slice(0, 1).toUpperCase()}
-              </div>
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-burgundy-700">
-                  Signed In • Personal Discovery Concierge
-                </span>
-                <p className="text-sm font-semibold text-charcoal">
-                  Welcome, {firstName}. Tailor your location &amp; preferences below.
-                </p>
-              </div>
-            </div>
-
-            {activeMembership ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <MembershipCountdown expiresAt={activeMembership.expiresAt} compact />
-                <Link
-                  href={`/discover?location=${encodeURIComponent(selectedLocation)}`}
-                  className="btn-outline-rose py-2 text-xs"
-                >
-                  Open Discovery Feed
-                </Link>
-              </div>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-50 px-3.5 py-1.5 text-xs font-semibold text-burgundy-700">
-                <Sparkles className="h-3.5 w-3.5" />
-                {approvedCount}+ Verified Roses Ready
-              </span>
-            )}
-          </div>
-
-          {/* Main Concierge Grid */}
-          <div className="mt-8 grid items-start gap-8 lg:grid-cols-12">
-            {/* Left Interactive Location & Preferences Selector */}
-            <div className="card-rose p-6 sm:p-9 lg:col-span-7">
-              <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
-                Step 1 of 2 • Set Your Discovery Stage
-              </span>
-              <h1 className="mt-1.5 font-serif text-3xl font-bold text-charcoal sm:text-4xl">
-                Where would you like to meet your Rose?
-              </h1>
-              <p className="mt-2 text-sm text-charcoal-secondary">
-                Select your town in Akwa Ibom State or across Nigeria, customize your companionship
-                preferences, and tap <strong className="text-burgundy-700">Meet a Rose</strong>.
-              </p>
-
-              {/* Permission-based Geolocation Detector */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-burgundy-200/80 bg-burgundy-50/50 p-4">
-                <div className="flex items-center gap-3">
-                  <MapPin className="h-5 w-5 shrink-0 text-burgundy-700" />
-                  <div>
-                    <p className="text-xs text-charcoal-secondary">Currently Selected Area</p>
-                    <p className="font-serif text-xl font-bold text-burgundy-700">
-                      {selectedLocation}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleDetectLocation}
-                  disabled={locating}
-                  className="btn-outline-rose py-2 text-xs"
-                >
-                  <Navigation className="h-3.5 w-3.5" />
-                  {locating ? 'Detecting...' : 'Use My Current Location'}
-                </button>
-              </div>
-
-              {geoNotice && (
-                <p className="mt-2.5 text-xs font-medium text-burgundy-700">{geoNotice}</p>
-              )}
-
-              {/* Region Tabs */}
-              <div className="mt-6">
-                <div className="inline-flex rounded-xl bg-warmwhite-subtle p-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRegionTab('akwa_ibom');
-                      if (!selectedLocation.includes('Akwa Ibom')) {
-                        setSelectedLocation('Uyo, Akwa Ibom');
-                      }
-                    }}
-                    className={`rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-                      regionTab === 'akwa_ibom'
-                        ? 'bg-burgundy-700 text-white shadow-sm'
-                        : 'text-charcoal-secondary hover:text-charcoal'
-                    }`}
-                  >
-                    Akwa Ibom State (Primary)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRegionTab('other');
-                      if (selectedLocation.includes('Akwa Ibom')) {
-                        setSelectedLocation(
-                          otherLocations[0]?.displayLabel || 'Calabar, Cross River'
-                        );
-                      }
-                    }}
-                    className={`rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-                      regionTab === 'other'
-                        ? 'bg-burgundy-700 text-white shadow-sm'
-                        : 'text-charcoal-secondary hover:text-charcoal'
-                    }`}
-                  >
-                    Other Nigerian Cities
-                  </button>
-                </div>
-
-                {regionTab === 'akwa_ibom' ? (
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {akwaIbomTowns.map((loc) => {
-                      const active = selectedLocation === loc.displayLabel;
-                      return (
-                        <button
-                          key={loc.id}
-                          type="button"
-                          onClick={() => setSelectedLocation(loc.displayLabel)}
-                          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-all ${
-                            active
-                              ? 'border-burgundy-700 bg-burgundy-700 font-semibold text-white shadow-sm'
-                              : 'border-[#E5D7DA] bg-white text-charcoal hover:border-burgundy-300 hover:bg-warmwhite'
-                          }`}
-                        >
-                          <span>{loc.town}</span>
-                          {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {otherLocations.map((loc) => {
-                      const active = selectedLocation === loc.displayLabel;
-                      return (
-                        <button
-                          key={loc.id}
-                          type="button"
-                          onClick={() => setSelectedLocation(loc.displayLabel)}
-                          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-all ${
-                            active
-                              ? 'border-burgundy-700 bg-burgundy-700 font-semibold text-white shadow-sm'
-                              : 'border-[#E5D7DA] bg-white text-charcoal hover:border-burgundy-300'
-                          }`}
-                        >
-                          <span className="truncate">{loc.displayLabel}</span>
-                          {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Discovery Preferences ("select his location and all") */}
-              <div className="mt-7 border-t border-[#EFE4E6] pt-6">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-                  Preferred Age Range
-                </label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {AGE_PREFERENCES.map((ap) => (
-                    <button
-                      key={ap.id}
-                      type="button"
-                      onClick={() => setSelectedAgeRange(ap.id)}
-                      className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
-                        selectedAgeRange === ap.id
-                          ? 'border-burgundy-700 bg-burgundy-50 text-burgundy-700'
-                          : 'border-[#E5D7DA] bg-white text-charcoal-secondary hover:border-burgundy-300'
-                      }`}
-                    >
-                      {ap.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-                  Desired Connection &amp; Companion Mood
-                </label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {VIBE_OPTIONS.map((vibe) => (
-                    <button
-                      key={vibe}
-                      type="button"
-                      onClick={() => setSelectedVibe(vibe)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                        selectedVibe === vibe
-                          ? 'border-burgundy-700 bg-burgundy-700 text-white shadow-sm'
-                          : 'border-[#E5D7DA] bg-white text-charcoal hover:border-burgundy-300'
-                      }`}
-                    >
-                      <Heart className="h-3 w-3" />
-                      {vibe}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Primary CTA: MEET A ROSE */}
-              <div className="mt-8 border-t border-[#EFE4E6] pt-6">
-                <button
-                  type="button"
-                  onClick={handleMeetARose}
-                  className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-gradient-to-r from-[#560E21] via-[#7A1430] to-[#560E21] px-8 py-4 text-base font-bold tracking-wider text-white shadow-rose-lg transition-all duration-300 hover:scale-[1.01] hover:shadow-2xl"
-                >
-                  <Sparkles className="h-5 w-5 text-rosepink-300 transition-transform group-hover:rotate-12" />
-                  <span>MEET A ROSE IN {selectedLocation.split(',')[0].toUpperCase()}</span>
-                  <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-                </button>
-                <p className="mt-2.5 text-center text-xs text-charcoal-muted">
-                  {activeMembership
-                    ? 'Your 24-hour pass is active — launches curated discovery.'
-                    : `Next: Romantic Lounge Preview → ₦${dailyPriceNgn.toLocaleString()} / ${durationHours}-Hour Access Pass`}
-                </p>
-              </div>
-            </div>
-
-            {/* Right Romantic Editorial Visual & 3D Rose Showcase */}
-            <div className="space-y-5 lg:col-span-5">
-              <div className="relative overflow-hidden rounded-3xl border border-burgundy-200/40 bg-gradient-to-b from-[#2E0611] to-[#4D0C1E] p-3 text-white shadow-rose-lg">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">
-                  <img
-                    src="/images/hero-editorial.jpg"
-                    alt="Meet a Rose in Akwa Ibom"
-                    className="h-full w-full object-cover opacity-90"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#24040C] via-[#24040C]/25 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-6">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-rosepink-200 backdrop-blur-md">
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      Curated Selection • {selectedLocation}
-                    </span>
-                    <h2 className="mt-2.5 font-serif text-3xl font-bold leading-tight">
-                      Discover beautiful women in {selectedLocation}.
-                    </h2>
-                    <p className="mt-1.5 text-xs leading-relaxed text-rosepink-100/85">
-                      Every woman on MY ROSE is pre-authorised and verified by our team for genuine,
-                      dignified adult companionship.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ====================================================================
-          FULL-SCREEN CINEMATIC 3D ROMANTIC SPLASH SCREEN -> PAYWALL
-         ==================================================================== */}
-      {splashActive && (
+      {/* FULL-SCREEN ROMANTIC 3D BLOOMING ROSE SPLASH SCREEN */}
+      {showSplash && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Preparing your My Rose experience"
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden bg-gradient-to-b from-[#1D030A] via-[#3E0918] to-[#1A0309] px-6 py-12 text-center text-white"
+          aria-label="Opening MY ROSE"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#0D0407]"
         >
-          {/* Full-screen Blooming 3D Velvet Rose & Floating Petals */}
+          <div className="velvet-stage absolute inset-4 rounded-[36px] opacity-90 sm:inset-8" />
           <RomanticRose3DScene variant="splash" className="absolute inset-0 z-0" />
 
-          {/* Top Brand Crest */}
-          <div className="relative z-10 flex items-center gap-2.5 rounded-full border border-rosepink-300/25 bg-white/10 px-4 py-1.5 backdrop-blur-md">
-            <img
-              src="/icons/icon-192.png"
-              alt="My Rose"
-              className="h-6 w-6 rounded-full object-cover"
-            />
-            <span className="text-xs font-bold tracking-[0.25em] text-rosepink-200">
-              MY ROSE
-            </span>
-          </div>
-
-          {/* Center Sequenced Romantic Messaging */}
-          <div className="relative z-10 my-auto max-w-lg pt-36 sm:pt-44">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-rosepink-300">
-              {splashProgress < 40
-                ? 'Discover. Connect. Find Your Rose.'
-                : splashProgress < 78
-                  ? `Curating ${selectedLocation}`
-                  : 'Private Access Ready'}
-            </p>
-
-            <h2 className="mt-3 font-serif text-4xl font-bold leading-tight text-white drop-shadow-lg sm:text-5xl">
-              {splashProgress < 45
-                ? `Finding Your Rose in ${selectedLocation.split(',')[0]}...`
-                : `Your Next Connection Starts Here.`}
-            </h2>
-
-            <p className="mx-auto mt-3 max-w-md text-sm text-rosepink-100/85">
-              Matching <strong className="text-white">{selectedVibe}</strong> preferences with
-              administrator-approved profiles around {selectedLocation}.
-            </p>
-          </div>
-
-          {/* Bottom Progress Bar & Skip */}
-          <div className="relative z-10 w-full max-w-sm space-y-3">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-rosepink-300 via-white to-rosepink-400 transition-all duration-100"
-                style={{ width: `${splashProgress}%` }}
+          <div className="relative z-10 mx-auto max-w-md px-6 text-center">
+            <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-black/30 p-2 shadow-[0_0_50px_rgba(244,63,110,0.5)]">
+              <img
+                src="/icons/icon-192.png"
+                alt="My Rose"
+                className="h-full w-full rounded-full object-cover"
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-rosepink-200/80">
-              <span className="tabular-nums">Preparing lounge • {splashProgress}%</span>
-              <button
-                type="button"
-                onClick={navigateAfterSplash}
-                className="font-semibold text-white underline hover:text-rosepink-200"
-              >
-                Skip to {activeMembership ? 'Discovery' : 'Access Pass'} →
-              </button>
+
+            <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDA4BA]">
+              MY ROSE • AKWA IBOM
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
+              Meeting Your Rose
+            </h2>
+            <p className="mt-2 min-h-[1.5rem] text-xs text-[#FFE4EC]/85">{splashStageText}</p>
+
+            <div className="mx-auto mt-6 h-1.5 w-60 overflow-hidden rounded-full bg-black/40">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#FDA4BA] via-[#F43F6E] to-[#C81444] transition-all duration-700 ease-out"
+                style={{ width: `${splashProgress}%` }}
+              />
             </div>
           </div>
         </div>
       )}
+
+      {/* MAIN CURVED VELVET-RUBY CONCIERGE STAGE (modeled directly on Reference Screen 1) */}
+      <section className="mx-auto max-w-xl px-3 pb-6 pt-2 sm:px-6">
+        <div className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+          {/* Top Header inside Crimson Sheet: PROFILE MODE + DISCOVERY ON toggle */}
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90">
+                PROFILE MODE
+              </p>
+              <div className="relative mt-0.5 inline-flex items-center">
+                <select
+                  value={selectedMode}
+                  onChange={(e) => setSelectedMode(e.target.value)}
+                  aria-label="Select profile mode"
+                  className="cursor-pointer appearance-none bg-transparent pr-4 text-xs font-medium uppercase tracking-[0.06em] text-[#FFD4E0] focus:outline-none"
+                >
+                  {COMPANIONSHIP_MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {m.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none -ml-3.5 h-3.5 w-3.5 text-[#FFD4E0]" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="text-right leading-tight">
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-white/90">
+                  DISCOVERY
+                </span>
+                <span className="block text-[10px] font-medium uppercase text-[#FFD4E0]/80">
+                  {discoveryEnabled ? 'ON' : 'PAUSED'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={discoveryEnabled}
+                onClick={() => setDiscoveryEnabled((v) => !v)}
+                className={`relative h-7 w-12 rounded-full border border-white/25 p-0.5 transition ${
+                  discoveryEnabled ? 'bg-[#5A0B21]/80' : 'bg-black/40'
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#9E0E35] shadow transition-transform ${
+                    discoveryEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                >
+                  ||
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Centerpiece Circular Halo Portrait & Flanking Quick-Controls (Reference Screen 1) */}
+          <div className="mt-6 flex items-center justify-center gap-6 sm:gap-9">
+            {/* Left Circular Button: GPS Locate */}
+            <button
+              type="button"
+              onClick={handleUseDeviceLocation}
+              disabled={locating}
+              title="Use current GPS location"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition hover:border-white/50 hover:bg-black/35 disabled:opacity-50"
+            >
+              <LocateFixed className={`h-4 w-4 ${locating ? 'animate-spin' : ''}`} />
+            </button>
+
+            {/* Center Halo Ring */}
+            <div className="relative flex h-36 w-36 items-center justify-center rounded-full border border-[#FF85A2]/22 bg-[#5E0A22]/55 p-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.45)] sm:h-40 sm:w-40">
+              <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-[#E11D48]/60 bg-gradient-to-b from-[#3A0716] to-[#1A030A]">
+                <img
+                  src="/images/hero-editorial.jpg"
+                  alt="My Rose Concierge"
+                  className="h-full w-full object-cover opacity-85"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#24040D]/80 via-transparent to-transparent" />
+                <span className="absolute bottom-2.5 rounded-full border border-white/20 bg-black/55 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-white backdrop-blur-sm">
+                  {initials} • 18+
+                </span>
+              </div>
+            </div>
+
+            {/* Right Circular Button: Toggle Age & Preferences */}
+            <button
+              type="button"
+              onClick={() => setShowPreferencesDrawer((v) => !v)}
+              title="Adjust age & preferences"
+              className={`flex h-11 w-11 items-center justify-center rounded-full border transition ${
+                showPreferencesDrawer
+                  ? 'border-white/60 bg-[#E11D48] text-white'
+                  : 'border-white/22 bg-black/20 text-[#FFE4EC] hover:border-white/50 hover:bg-black/35'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Centered Member Name + Heart */}
+          <div className="mt-4 text-center">
+            <h1 className="inline-flex items-center gap-1.5 text-lg font-semibold text-white sm:text-xl">
+              {user.fullName}
+              <Heart className="h-4 w-4 fill-white text-white" />
+            </h1>
+            {geoMessage && (
+              <p className="mt-1 text-[11px] font-medium text-[#FDA4BA]">{geoMessage}</p>
+            )}
+          </div>
+
+          {/* Clean Hairline Divider & Structured Metadata (matches Reference Screen 1) */}
+          <div className="mt-5 space-y-4 border-t hairline-rose pt-5">
+            {/* Location Selector Block */}
+            <div>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-semibold text-white/90">
+                  Selected Location • Gender • Status
+                </p>
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FDA4BA] hover:text-white"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Admin Console →
+                  </Link>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-[#FFD4E0]/85">
+                {selectedLocation} • {user.gender || 'Adult'} •{' '}
+                {activeMembership ? '24h Pass Active' : `${approvedCount} Verified Roses`}
+              </p>
+
+              {/* Quick Akwa Ibom Town Pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {akwaIbomCities.slice(0, 6).map((loc) => {
+                  const active = selectedLocation === loc.displayLabel;
+                  return (
+                    <button
+                      key={loc.id}
+                      type="button"
+                      onClick={() => setSelectedLocation(loc.displayLabel)}
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                        active ? 'velvet-pill-active' : 'velvet-pill py-1'
+                      }`}
+                    >
+                      {loc.town}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Full Nigerian City Dropdown */}
+              <div className="mt-2.5">
+                <select
+                  value={selectedLocation}
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  aria-label="Choose any Akwa Ibom town or Nigerian city"
+                  className="input-rose py-2.5 text-xs"
+                >
+                  <optgroup label="Akwa Ibom State (Primary Region)">
+                    {akwaIbomCities.map((l) => (
+                      <option key={l.id} value={l.displayLabel}>
+                        {l.displayLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Major Nigerian Cities">
+                    {otherCities.map((l) => (
+                      <option key={l.id} value={l.displayLabel}>
+                        {l.displayLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+
+            {/* Optional Expanded Age & Mode Tuning */}
+            {showPreferencesDrawer && (
+              <div className="rounded-2xl border border-white/15 bg-black/25 p-3.5">
+                <p className="mb-2 text-[11px] font-semibold text-white">Preferred Age Range</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {AGE_BRACKETS.map((ab) => (
+                    <button
+                      key={ab.value}
+                      type="button"
+                      onClick={() => setSelectedAgeRange(ab.value)}
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
+                        selectedAgeRange === ab.value ? 'velvet-pill-active' : 'velvet-pill'
+                      }`}
+                    >
+                      {ab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Mode & Pass Summary */}
+            <div className="grid gap-3 border-t hairline-rose pt-4 sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold text-white/90">Discovery Preference</p>
+                <p className="mt-0.5 text-xs text-[#FFD4E0]/80">
+                  {selectedMode} • {selectedAgeRange} yrs
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-white/90">Daily Access Pass</p>
+                <p className="mt-0.5 text-xs text-[#FFD4E0]/80">
+                  {activeMembership
+                    ? 'Unlocked & Active'
+                    : `₦${dailyPriceNgn.toLocaleString()} / ${durationHours} Hours`}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold text-white/90">About Concierge</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/72">
+                Select your city above, then tap <strong className="text-white">Meet a Rose</strong>{' '}
+                to curate verified profiles near {selectedLocation.split(',')[0]} and continue to{' '}
+                {activeMembership || isAdmin ? 'Member Discovery' : 'the 24-Hour Access Pass'}.
+              </p>
+            </div>
+          </div>
+
+          {/* Primary CTA: MEET A ROSE */}
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={handleMeetARose}
+              className="btn-burgundy w-full py-4 text-sm font-semibold tracking-wider"
+            >
+              <Radio className="h-4 w-4" />
+              MEET A ROSE
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-3 text-[11px] text-[#FFD4E0]/65">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-[#F43F6E]" />
+                {selectedLocation}
+              </span>
+              <span>•</span>
+              <Link href="/discover" className="underline hover:text-white">
+                {activeMembership || isAdmin ? 'Open Discovery Directly' : 'Preview Pass Details'}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

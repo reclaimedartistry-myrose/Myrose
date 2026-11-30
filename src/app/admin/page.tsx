@@ -99,7 +99,7 @@ export default async function AdminDashboardPage() {
           <Link href="/admin/profiles" className="card-rose p-5 hover:border-burgundy-300">
             <div className="flex items-center justify-between text-xs font-semibold text-charcoal-secondary">
               <span>Approved Profiles</span>
-              <BadgeCheck className="h-4 w-4 text-emerald-600" />
+              <BadgeCheck className="h-4 w-4 text-emerald-300" />
             </div>
             <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-charcoal">
               {approvedProfiles}

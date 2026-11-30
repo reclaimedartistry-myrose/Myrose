@@ -90,12 +90,12 @@ export default function ApprovedEmailManagementPage() {
           </h2>
 
           {error && (
-            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-950/60 px-4 py-3 text-xs text-rose-200">
               {error}
             </div>
           )}
           {success && (
-            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+            <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-950/55 px-4 py-3 text-xs text-emerald-200">
               {success}
             </div>
           )}
@@ -135,7 +135,7 @@ export default function ApprovedEmailManagementPage() {
 
         {/* Approved Emails Ledger */}
         <div className="card-rose mt-8 overflow-hidden">
-          <div className="border-b border-[#EFE4E6] px-6 py-4">
+          <div className="border-b border-white/14 px-6 py-4">
             <h2 className="font-serif text-xl font-bold text-charcoal">
               Authorised Email Directory ({emails.length})
             </h2>
@@ -161,17 +161,17 @@ export default function ApprovedEmailManagementPage() {
                       <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{item.email}</td>
                       <td className="px-6 py-3.5">
                         {item.status === 'registered' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/55 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" /> Registered
                           </span>
                         )}
                         {item.status === 'awaiting_registration' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-950/55 px-2.5 py-0.5 text-xs font-semibold text-amber-200">
                             <Clock className="h-3 w-3" /> Awaiting Registration
                           </span>
                         )}
                         {item.status === 'revoked' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-950/60 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
                             <XCircle className="h-3 w-3" /> Revoked
                           </span>
                         )}
@@ -187,7 +187,7 @@ export default function ApprovedEmailManagementPage() {
                           <button
                             type="button"
                             onClick={() => handleRevoke(item.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-300 hover:underline"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             Remove Authorisation

@@ -42,7 +42,7 @@ export function MembershipCountdown({
 
   if (remainingSec <= 0) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-50 px-3 py-1 text-xs font-medium text-burgundy-700">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF85A2]/25 bg-[#380816] px-3 py-1 text-xs font-medium text-[#FDA4BA]">
         <Clock className="h-3.5 w-3.5" />
         Pass Expired
       </span>
@@ -52,23 +52,23 @@ export function MembershipCountdown({
   if (compact) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 rounded-full border border-burgundy-200 bg-burgundy-50 px-3 py-1 text-xs font-semibold tabular-nums text-burgundy-700"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#FF85A2]/30 bg-[#4A0B1D]/80 px-3 py-1 text-[11px] font-semibold tabular-nums text-[#FFE4EC]"
         title="Remaining 24-hour discovery access"
       >
-        <Clock className="h-3.5 w-3.5 text-burgundy-700" />
-        {pad(hours)}h : {pad(minutes)}m : {pad(seconds)}s
+        <Clock className="h-3 w-3 text-[#F43F6E]" />
+        {pad(hours)}:{pad(minutes)}:{pad(seconds)}
       </span>
     );
   }
 
   return (
-    <div className="inline-flex items-center gap-3 rounded-2xl border border-burgundy-200 bg-burgundy-50/80 px-4 py-2.5">
-      <Clock className="h-4 w-4 text-burgundy-700" />
+    <div className="inline-flex items-center gap-3 rounded-2xl border border-[#FF85A2]/28 bg-[#2E0713]/85 px-4 py-2.5">
+      <Clock className="h-4 w-4 text-[#F43F6E]" />
       <div className="text-left">
-        <div className="text-[11px] uppercase tracking-wider text-charcoal-secondary">
-          Active Pass Remaining
+        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E2BEC8]">
+          24h Access Remaining
         </div>
-        <div className="text-base font-bold tabular-nums text-burgundy-700">
+        <div className="text-base font-semibold tabular-nums text-white">
           {pad(hours)}h : {pad(minutes)}m : {pad(seconds)}s
         </div>
       </div>

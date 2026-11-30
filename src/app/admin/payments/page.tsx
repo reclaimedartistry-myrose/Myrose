@@ -72,7 +72,7 @@ export default function AdminPaymentManagementPage() {
             </div>
 
             {savedNotice && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-950/55 px-4 py-3 text-xs font-medium text-emerald-200">
                 <CheckCircle2 className="h-4 w-4" />
                 {savedNotice}
               </div>
@@ -163,7 +163,7 @@ export default function AdminPaymentManagementPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#EFE4E6] pt-5">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/14 pt-5">
               <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-charcoal">
                 <input
                   type="checkbox"
@@ -186,7 +186,7 @@ export default function AdminPaymentManagementPage() {
 
         {/* Paystack Transactions Table */}
         <div className="card-rose mt-8 overflow-hidden">
-          <div className="flex items-center gap-2 border-b border-[#EFE4E6] px-6 py-4">
+          <div className="flex items-center gap-2 border-b border-white/14 px-6 py-4">
             <CreditCard className="h-4 w-4 text-burgundy-700" />
             <h2 className="font-serif text-xl font-bold text-charcoal">
               Paystack Payment Transactions ({payments.length})
@@ -225,8 +225,8 @@ export default function AdminPaymentManagementPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
                           p.status === 'success'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-amber-50 text-amber-700'
+                            ? 'bg-emerald-950/55 text-emerald-300'
+                            : 'bg-amber-950/55 text-amber-300'
                         }`}
                       >
                         {String(p.status)}
@@ -246,7 +246,7 @@ export default function AdminPaymentManagementPage() {
 
         {/* Active & Expired Daily Memberships */}
         <div className="card-rose mt-8 overflow-hidden">
-          <div className="border-b border-[#EFE4E6] px-6 py-4">
+          <div className="border-b border-white/14 px-6 py-4">
             <h2 className="font-serif text-xl font-bold text-charcoal">
               Customer Daily Memberships ({memberships.length})
             </h2>
@@ -278,7 +278,7 @@ export default function AdminPaymentManagementPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
                           m.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700'
+                            ? 'bg-emerald-950/55 text-emerald-300'
                             : 'bg-warmwhite-subtle text-charcoal-muted'
                         }`}
                       >

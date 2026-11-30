@@ -45,22 +45,19 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-14 sm:px-6">
-      <div className="card-rose border-burgundy-200 p-7 sm:p-9">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-burgundy-50 px-3 py-1 text-xs font-semibold text-burgundy-700">
-          <ShieldCheck className="h-3.5 w-3.5" />
+    <section className="mx-auto max-w-md px-3 pb-8 pt-4 sm:px-6">
+      <div className="velvet-stage rounded-[32px] p-6 sm:p-8">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] font-semibold text-[#FDA4BA]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#F43F6E]" />
           Restricted Staff Access
         </div>
-        <h1 className="mt-3 font-serif text-3xl font-bold text-charcoal">
-          Administrator Sign-In
-        </h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-charcoal-secondary">
-          All administrative sessions and document inspections are recorded in the platform audit
-          trail.
+        <h1 className="mt-3 text-2xl font-semibold text-white">Administrator Sign-In</h1>
+        <p className="mt-1 text-xs leading-relaxed text-[#FFD4E0]/80">
+          All administrative sessions and verification inspections are recorded in the audit log.
         </p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          <div className="mt-4 rounded-2xl border border-rose-400/35 bg-rose-950/60 px-4 py-3 text-xs text-rose-100">
             {error}
           </div>
         )}
@@ -68,9 +65,9 @@ export default function AdminLoginPage() {
         <div className="mt-6">
           <a
             href="/api/auth/google?next=%2Fadmin"
-            className="flex w-full items-center justify-center gap-3 rounded-2xl border border-[#E5D7DA] bg-white px-4 py-3 text-sm font-semibold text-charcoal shadow-sm transition hover:border-burgundy-400 hover:bg-warmwhite"
+            className="flex w-full items-center justify-center gap-3 rounded-full border border-white/25 bg-white/95 px-5 py-3 text-xs font-semibold text-[#18040A] shadow-md transition hover:bg-white"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
               <path
                 fill="#EA4335"
                 d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
@@ -92,17 +89,17 @@ export default function AdminLoginPage() {
           </a>
 
           <div className="my-4 flex items-center gap-3">
-            <div className="h-px flex-1 bg-[#EFE4E6]" />
-            <span className="text-[11px] uppercase tracking-widest text-charcoal-muted">
-              or sign in with email
+            <div className="h-px flex-1 bg-white/15" />
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#FFD4E0]/70">
+              or email
             </span>
-            <div className="h-px flex-1 bg-[#EFE4E6]" />
+            <div className="h-px flex-1 bg-white/15" />
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
+            <label className="mb-1 block text-[11px] font-medium text-[#FFD4E0]">
               Administrator Email
             </label>
             <input
@@ -116,9 +113,7 @@ export default function AdminLoginPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-              Password
-            </label>
+            <label className="mb-1 block text-[11px] font-medium text-[#FFD4E0]">Password</label>
             <input
               type="password"
               required
@@ -131,7 +126,7 @@ export default function AdminLoginPage() {
 
           <button type="submit" disabled={loading} className="btn-burgundy w-full py-3.5">
             <Lock className="h-4 w-4" />
-            {loading ? 'Authenticating...' : 'Enter Administrator Dashboard'}
+            {loading ? 'Authenticating...' : 'Enter Administrator Console'}
           </button>
         </form>
 
@@ -142,7 +137,7 @@ export default function AdminLoginPage() {
               setEmail('artistryreclaimed@gmail.com');
               setPassword('MyRoseAdmin!2026');
             }}
-            className="block w-full rounded-xl border border-burgundy-200 bg-burgundy-50/40 py-2 text-center text-xs font-semibold text-burgundy-700 hover:border-burgundy-400"
+            className="velvet-pill w-full py-2 text-xs"
           >
             Fill Owner Admin (artistryreclaimed@gmail.com)
           </button>
@@ -152,12 +147,12 @@ export default function AdminLoginPage() {
               setEmail('admin@myrose.ng');
               setPassword('MyRoseAdmin!2026');
             }}
-            className="block w-full rounded-xl border border-[#EFE4E6] bg-warmwhite py-2 text-center text-xs font-medium text-charcoal-secondary hover:border-burgundy-300"
+            className="block w-full rounded-full border border-white/12 bg-black/25 py-2 text-center text-[11px] font-medium text-[#FFD4E0]/75 hover:text-white"
           >
             Fill Secondary Admin (admin@myrose.ng)
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

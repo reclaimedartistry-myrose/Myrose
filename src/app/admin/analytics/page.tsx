@@ -116,7 +116,7 @@ export default function AdminAnalyticsPage() {
             <p className="text-xs text-charcoal-secondary">
               Verified Paystack Naira settlements per day
             </p>
-            <div className="mt-6 flex h-48 items-end gap-2 border-b border-[#EFE4E6] pb-2">
+            <div className="mt-6 flex h-48 items-end gap-2 border-b border-white/14 pb-2">
               {data.trendDays.map((pt) => {
                 const heightPct = Math.max(4, Math.round((pt.revenueNgn / maxRev) * 100));
                 return (
@@ -149,7 +149,7 @@ export default function AdminAnalyticsPage() {
             <p className="text-xs text-charcoal-secondary">
               Activated 24-hour customer passes per day
             </p>
-            <div className="mt-6 flex h-48 items-end gap-2 border-b border-[#EFE4E6] pb-2">
+            <div className="mt-6 flex h-48 items-end gap-2 border-b border-white/14 pb-2">
               {data.trendDays.map((pt) => {
                 const heightPct = Math.max(4, Math.round((pt.purchases / maxPurchases) * 100));
                 return (
@@ -211,8 +211,8 @@ export default function AdminAnalyticsPage() {
                   <span
                     className={`rounded-full px-2.5 py-0.5 font-semibold capitalize ${
                       p.status === 'success'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-700'
+                        ? 'bg-emerald-950/55 text-emerald-300'
+                        : 'bg-amber-950/55 text-amber-300'
                     }`}
                   >
                     {String(p.status)}

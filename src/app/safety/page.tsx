@@ -101,13 +101,13 @@ export default function SafetyCentrePage() {
         </h2>
 
         {sentMessage && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-950/55 p-4 text-xs text-emerald-100">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
             <span>{sentMessage}</span>
           </div>
         )}
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
+          <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-950/60 p-3.5 text-xs text-rose-200">
             {error}
           </div>
         )}

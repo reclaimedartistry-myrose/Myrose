@@ -41,74 +41,58 @@ function PaystackSandboxGatewayContent() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <div className="overflow-hidden rounded-3xl border border-[#E5D7DA] bg-white shadow-rose-lg">
-        <div className="bg-[#011B33] px-6 py-5 text-white">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#0BA4DB]">
+    <section className="mx-auto max-w-md px-3 pb-8 pt-4 sm:px-6">
+      <div className="velvet-stage rounded-[32px] p-6 sm:p-7">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FDA4BA]">
               Paystack Checkout
-            </span>
-            <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-              SANDBOX TEST GATEWAY
-            </span>
+            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-[#FFD4E0]/80">Ref: {reference}</p>
           </div>
-          <p className="mt-2 font-mono text-xs text-white/75">Ref: {reference}</p>
+          <span className="rounded-full border border-amber-300/35 bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
+            SANDBOX GATEWAY
+          </span>
         </div>
 
-        <div className="p-6">
-          <p className="rounded-xl bg-warmwhite-subtle p-3 text-xs text-charcoal-secondary">
-            Configure <code className="font-mono text-burgundy-700">PAYSTACK_SECRET_KEY</code> in{' '}
-            <code className="font-mono">.env.local</code> to connect live Paystack production
-            processing. In sandbox mode, authorizing below signs a server-side settlement ledger
-            verified by <code className="font-mono">/api/payments/verify</code>.
+        <div className="velvet-card mt-5 rounded-3xl p-5">
+          <p className="rounded-2xl border border-white/12 bg-black/25 p-3 text-xs leading-relaxed text-[#FFD4E0]/80">
+            Configure <code className="font-mono text-white">PAYSTACK_SECRET_KEY</code> to connect
+            live NGN production processing. Authorizing below signs a server settlement verified by{' '}
+            <code className="font-mono text-white">/api/payments/verify</code>.
           </p>
 
           <div className="mt-5">
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-              Select Payment Method (NGN)
+            <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFD4E0]">
+              Payment Channel (NGN)
             </label>
             <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setChannel('card')}
-                className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-semibold ${
-                  channel === 'card'
-                    ? 'border-burgundy-700 bg-burgundy-50 text-burgundy-700'
-                    : 'border-[#E5D7DA] text-charcoal-secondary'
-                }`}
-              >
-                <CreditCard className="h-4 w-4" />
-                Card
-              </button>
-              <button
-                type="button"
-                onClick={() => setChannel('bank_transfer')}
-                className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-semibold ${
-                  channel === 'bank_transfer'
-                    ? 'border-burgundy-700 bg-burgundy-50 text-burgundy-700'
-                    : 'border-[#E5D7DA] text-charcoal-secondary'
-                }`}
-              >
-                <Building2 className="h-4 w-4" />
-                Transfer
-              </button>
-              <button
-                type="button"
-                onClick={() => setChannel('ussd')}
-                className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-semibold ${
-                  channel === 'ussd'
-                    ? 'border-burgundy-700 bg-burgundy-50 text-burgundy-700'
-                    : 'border-[#E5D7DA] text-charcoal-secondary'
-                }`}
-              >
-                <Smartphone className="h-4 w-4" />
-                USSD
-              </button>
+              {(
+                [
+                  { id: 'card', label: 'Card', icon: CreditCard },
+                  { id: 'bank_transfer', label: 'Transfer', icon: Building2 },
+                  { id: 'ussd', label: 'USSD', icon: Smartphone },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setChannel(id)}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition ${
+                    channel === id
+                      ? 'velvet-pill-active'
+                      : 'border-white/18 bg-black/20 text-[#FFD4E0] hover:border-white/40'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
           {error && (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <div className="mt-4 rounded-2xl border border-rose-400/35 bg-rose-950/60 px-4 py-3 text-xs text-rose-100">
               {error}
             </div>
           )}
@@ -121,30 +105,30 @@ function PaystackSandboxGatewayContent() {
               className="btn-burgundy w-full py-3.5"
             >
               <Lock className="h-4 w-4" />
-              {processing ? 'Authorizing & Settling Server Ledger...' : 'Authorize Test NGN Payment'}
+              {processing ? 'Verifying Server Ledger...' : 'Authorize Test NGN Payment'}
             </button>
             <button
               type="button"
               onClick={() => router.push('/membership/paywall')}
               className="btn-outline-rose w-full py-2.5 text-xs"
             >
-              Cancel &amp; Return to Paywall
+              Cancel &amp; Return
             </button>
           </div>
 
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-charcoal-muted">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#FFD4E0]/70">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
             Server-side HMAC verification enforced
           </p>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 export default function PaystackSandboxCheckoutPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm">Loading checkout...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-xs text-white/70">Loading...</div>}>
       <PaystackSandboxGatewayContent />
     </Suspense>
   );

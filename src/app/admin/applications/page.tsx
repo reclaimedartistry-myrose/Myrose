@@ -164,7 +164,7 @@ function AdminApplicationsContent() {
               className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 statusFilter === t.key
                   ? 'border-burgundy-700 bg-burgundy-700 text-white'
-                  : 'border-[#E5D7DA] bg-white text-charcoal-secondary hover:border-burgundy-300'
+                  : 'border-white/18 bg-[#22060F]/85 text-charcoal-secondary hover:border-burgundy-300'
               }`}
             >
               {t.label}
@@ -282,8 +282,8 @@ function AdminApplicationsContent() {
           aria-modal="true"
           className="fixed inset-0 z-50 overflow-y-auto bg-charcoal/60 p-4 backdrop-blur-sm"
         >
-          <div className="mx-auto my-8 max-w-4xl rounded-3xl border border-[#EFE4E6] bg-white p-6 shadow-rose-lg sm:p-8">
-            <div className="flex items-start justify-between gap-4 border-b border-[#EFE4E6] pb-4">
+          <div className="mx-auto my-8 max-w-4xl rounded-3xl border border-white/14 bg-[#22060F]/85 p-6 shadow-rose-lg sm:p-8">
+            <div className="flex items-start justify-between gap-4 border-b border-white/14 pb-4">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-widest text-burgundy-700">
                   Confidential Application Review • Status:{' '}
@@ -303,14 +303,14 @@ function AdminApplicationsContent() {
             </div>
 
             {feedback && (
-              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+              <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/55 px-4 py-3 text-xs font-medium text-emerald-100">
                 {feedback}
               </div>
             )}
 
             <div className="mt-6 grid gap-6 md:grid-cols-2">
               {/* Public Profile Info */}
-              <div className="rounded-2xl border border-[#EFE4E6] bg-warmwhite p-5 text-xs">
+              <div className="rounded-2xl border border-white/14 bg-warmwhite p-5 text-xs">
                 <h3 className="font-serif text-lg font-bold text-charcoal">
                   Section A &amp; C: Public Profile Data
                 </h3>
@@ -410,7 +410,7 @@ function AdminApplicationsContent() {
                     </div>
                     <div>
                       <dt className="text-charcoal-muted">Section D Consents:</dt>
-                      <dd className="font-semibold text-emerald-700">
+                      <dd className="font-semibold text-emerald-300">
                         {inspected.privateDetails.consentTermsPrivacy
                           ? 'All 6 explicit consents confirmed'
                           : 'Incomplete consents'}
@@ -432,7 +432,7 @@ function AdminApplicationsContent() {
                 {inspected.photos.map((ph) => (
                   <div
                     key={ph.id}
-                    className="overflow-hidden rounded-2xl border border-[#EFE4E6] bg-warmwhite"
+                    className="overflow-hidden rounded-2xl border border-white/14 bg-warmwhite"
                   >
                     <img
                       src={ph.photo_url}
@@ -464,7 +464,7 @@ function AdminApplicationsContent() {
                           <button
                             type="button"
                             onClick={() => performAction('remove_photo', ph.id)}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-red-50 py-1 text-[11px] font-semibold text-red-700"
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-rose-950/60 py-1 text-[11px] font-semibold text-rose-300"
                           >
                             <Trash2 className="h-3 w-3" />
                             Remove
@@ -478,7 +478,7 @@ function AdminApplicationsContent() {
             </div>
 
             {/* Administrator Decision Controls */}
-            <div className="mt-6 border-t border-[#EFE4E6] pt-5">
+            <div className="mt-6 border-t border-white/14 pt-5">
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
                 Reviewer Notes / Correction Instructions (Sent in member email when requesting corrections)
               </label>
@@ -526,7 +526,7 @@ function AdminApplicationsContent() {
                     type="button"
                     disabled={acting}
                     onClick={() => performAction('suspend')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-950/60 px-4 py-2.5 text-xs font-semibold text-rose-300 hover:bg-rose-900/65"
                   >
                     <PauseCircle className="h-4 w-4" />
                     Suspend Profile
@@ -538,7 +538,7 @@ function AdminApplicationsContent() {
                     type="button"
                     disabled={acting}
                     onClick={() => performAction('reactivate')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-950/55 px-4 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/60"
                   >
                     <PlayCircle className="h-4 w-4" />
                     Reactivate Profile

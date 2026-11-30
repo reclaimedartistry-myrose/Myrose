@@ -131,7 +131,7 @@ export default function CustomerAccountPage() {
       </div>
 
       {/* Membership Banner */}
-      <div className="mt-6 rounded-3xl border border-burgundy-200 bg-white p-6 shadow-rose sm:p-7">
+      <div className="mt-6 rounded-3xl border border-burgundy-200 bg-[#22060F]/85 p-6 shadow-rose sm:p-7">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-burgundy-700">
@@ -181,7 +181,7 @@ export default function CustomerAccountPage() {
         <div className="card-rose flex items-center justify-between p-4">
           <div className="flex items-center gap-3">
             <CheckCircle2
-              className={`h-5 w-5 ${user?.emailVerified ? 'text-emerald-600' : 'text-amber-600'}`}
+              className={`h-5 w-5 ${user?.emailVerified ? 'text-emerald-300' : 'text-amber-600'}`}
             />
             <div>
               <p className="text-sm font-semibold text-charcoal">Email Verification</p>
@@ -189,7 +189,7 @@ export default function CustomerAccountPage() {
             </div>
           </div>
           {user?.emailVerified ? (
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <span className="rounded-full bg-emerald-950/55 px-3 py-1 text-xs font-semibold text-emerald-300">
               Verified
             </span>
           ) : (
@@ -202,7 +202,7 @@ export default function CustomerAccountPage() {
         <div className="card-rose flex items-center justify-between p-4">
           <div className="flex items-center gap-3">
             <CheckCircle2
-              className={`h-5 w-5 ${user?.ageVerified ? 'text-emerald-600' : 'text-amber-600'}`}
+              className={`h-5 w-5 ${user?.ageVerified ? 'text-emerald-300' : 'text-amber-600'}`}
             />
             <div>
               <p className="text-sm font-semibold text-charcoal">18+ Adult Verification</p>
@@ -214,8 +214,8 @@ export default function CustomerAccountPage() {
           <span
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
               user?.ageVerified
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-amber-50 text-amber-700'
+                ? 'bg-emerald-950/55 text-emerald-300'
+                : 'bg-amber-950/55 text-amber-300'
             }`}
           >
             {user?.ageVerified ? '18+ Confirmed' : 'Pending DOB'}
@@ -231,12 +231,12 @@ export default function CustomerAccountPage() {
         </div>
 
         {message && (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/55 px-4 py-3 text-xs text-emerald-200">
             {message}
           </div>
         )}
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-950/60 px-4 py-3 text-xs text-rose-200">
             {error}
           </div>
         )}
@@ -300,7 +300,7 @@ export default function CustomerAccountPage() {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-[#EFE4E6] pt-6">
+        <div className="mt-6 border-t border-white/14 pt-6">
           <div className="flex items-center gap-2 text-sm font-semibold text-charcoal">
             <Lock className="h-4 w-4 text-burgundy-700" />
             Change Password (Optional)

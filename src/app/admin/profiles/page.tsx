@@ -181,8 +181,8 @@ export default function AdminProfileManagementPage() {
                       onClick={() => toggleSuspend(p)}
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
                         p.profile_status === 'approved'
-                          ? 'bg-red-50 text-red-700 hover:bg-red-100'
-                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/65'
+                          : 'bg-emerald-950/55 text-emerald-300 hover:bg-emerald-900/60'
                       }`}
                     >
                       {p.profile_status === 'approved' ? (
@@ -274,7 +274,7 @@ export default function AdminProfileManagementPage() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4"
         >
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-rose-lg">
+          <div className="w-full max-w-md rounded-3xl bg-[#22060F]/85 p-6 shadow-rose-lg">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-2xl font-bold text-charcoal">
                 Edit {editing.nickname}&apos;s Public Profile

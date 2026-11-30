@@ -44,7 +44,7 @@ export default async function MembershipHistoryPage() {
       </div>
 
       {ctx.activeMembership && (
-        <div className="mt-6 rounded-2xl border border-burgundy-200 bg-white p-5 shadow-rose">
+        <div className="mt-6 rounded-2xl border border-burgundy-200 bg-[#22060F]/85 p-5 shadow-rose">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-burgundy-700">
@@ -64,7 +64,7 @@ export default async function MembershipHistoryPage() {
 
       {/* Memberships List */}
       <div className="card-rose mt-8 overflow-hidden">
-        <div className="border-b border-[#EFE4E6] px-6 py-4">
+        <div className="border-b border-white/14 px-6 py-4">
           <h2 className="font-serif text-xl font-bold text-charcoal">Daily Access Passes</h2>
         </div>
         {memberships.length === 0 ? (
@@ -100,7 +100,7 @@ export default async function MembershipHistoryPage() {
                       </td>
                       <td className="px-6 py-3.5">
                         {isLive ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/55 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" /> Active
                           </span>
                         ) : (
@@ -120,7 +120,7 @@ export default async function MembershipHistoryPage() {
 
       {/* Paystack Payments Table */}
       <div className="card-rose mt-8 overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-[#EFE4E6] px-6 py-4">
+        <div className="flex items-center gap-2 border-b border-white/14 px-6 py-4">
           <CreditCard className="h-4 w-4 text-burgundy-700" />
           <h2 className="font-serif text-xl font-bold text-charcoal">Paystack Transactions</h2>
         </div>
@@ -152,10 +152,10 @@ export default async function MembershipHistoryPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
                           p.status === 'success'
-                            ? 'bg-emerald-50 text-emerald-700'
+                            ? 'bg-emerald-950/55 text-emerald-300'
                             : p.status === 'pending'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-red-50 text-red-700'
+                              ? 'bg-amber-950/55 text-amber-300'
+                              : 'bg-rose-950/60 text-rose-300'
                         }`}
                       >
                         {p.status}

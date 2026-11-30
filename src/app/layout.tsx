@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/cormorant-garamond/400.css';
-import '@fontsource/cormorant-garamond/600.css';
-import '@fontsource/cormorant-garamond/700.css';
+import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
 import './globals.css';
 import { getAuthContext } from '@/lib/auth';
@@ -17,11 +15,11 @@ export const metadata: Metadata = {
     template: '%s | MY ROSE',
   },
   description:
-    'Premium adult dating and social-discovery platform in Akwa Ibom State, Nigeria. Discover verified female member profiles around Uyo, Eket, Ikot Ekpene, Oron & beyond.',
+    'Private 18+ social discovery and curated companionship across Akwa Ibom State & Nigeria.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
+    statusBarStyle: 'black-translucent',
     title: 'My Rose',
   },
   icons: {
@@ -31,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#6B1229',
+  themeColor: '#0D0407',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -45,8 +43,8 @@ export default async function RootLayout({
   const ctx = await getAuthContext();
 
   return (
-    <html lang="en">
-      <body className="flex min-h-screen flex-col bg-warmwhite text-charcoal antialiased">
+    <html lang="en" className="dark">
+      <body className="flex min-h-screen flex-col bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white">
         <Navbar
           user={ctx.user}
           isAdmin={ctx.isAdmin}

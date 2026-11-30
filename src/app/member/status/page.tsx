@@ -49,32 +49,32 @@ export default async function MemberApplicationStatusPage() {
     pending_review: {
       title: 'Pending Administrator Review',
       desc: 'Your application has been submitted successfully. Our team will review your information and notify you once a decision has been made.',
-      badgeClass: 'bg-amber-50 text-amber-800',
+      badgeClass: 'bg-amber-950/55 text-amber-200',
       icon: <Clock className="h-7 w-7 text-amber-600" />,
     },
     corrections_requested: {
       title: 'Corrections Requested',
       desc: 'Our review team has left feedback below. Please update your application and resubmit.',
-      badgeClass: 'bg-amber-100 text-amber-900',
-      icon: <AlertTriangle className="h-7 w-7 text-amber-700" />,
+      badgeClass: 'bg-amber-100 text-amber-100',
+      icon: <AlertTriangle className="h-7 w-7 text-amber-300" />,
     },
     approved: {
       title: 'Approved & Published',
       desc: 'Congratulations! Your profile is verified and visible to active daily membership holders.',
-      badgeClass: 'bg-emerald-50 text-emerald-800',
-      icon: <CheckCircle2 className="h-7 w-7 text-emerald-600" />,
+      badgeClass: 'bg-emerald-950/55 text-emerald-200',
+      icon: <CheckCircle2 className="h-7 w-7 text-emerald-300" />,
     },
     rejected: {
       title: 'Application Not Approved',
       desc: 'Following review, your application was declined. Contact the administrator for inquiries.',
-      badgeClass: 'bg-red-50 text-red-800',
-      icon: <XCircle className="h-7 w-7 text-red-600" />,
+      badgeClass: 'bg-rose-950/60 text-rose-200',
+      icon: <XCircle className="h-7 w-7 text-rose-300" />,
     },
     suspended: {
       title: 'Profile Suspended',
       desc: 'Your public profile is currently paused from discovery. Contact support for assistance.',
-      badgeClass: 'bg-red-50 text-red-800',
-      icon: <AlertTriangle className="h-7 w-7 text-red-600" />,
+      badgeClass: 'bg-rose-950/60 text-rose-200',
+      icon: <AlertTriangle className="h-7 w-7 text-rose-300" />,
     },
   };
 
@@ -124,12 +124,12 @@ export default async function MemberApplicationStatusPage() {
         </div>
 
         {Boolean(appRow?.correction_notes) && (
-          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="mt-5 rounded-2xl border border-amber-400/30 bg-amber-950/55 p-4 text-xs text-amber-100">
             <strong>Reviewer Correction Notes:</strong> {String(appRow?.correction_notes)}
           </div>
         )}
 
-        <div className="mt-6 grid gap-3 border-t border-[#EFE4E6] pt-5 text-xs text-charcoal-secondary sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 border-t border-white/14 pt-5 text-xs text-charcoal-secondary sm:grid-cols-3">
           <div>
             <span className="block text-charcoal-muted">Last Saved</span>
             <strong className="text-charcoal">

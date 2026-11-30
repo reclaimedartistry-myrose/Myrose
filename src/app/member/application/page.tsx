@@ -377,7 +377,7 @@ export default function MemberApplicationFormPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <div className="card-rose p-8 sm:p-10">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-950/55 text-emerald-300">
             <CheckCircle2 className="h-9 w-9" />
           </div>
           <h1 className="mt-5 font-serif text-3xl font-bold text-charcoal">
@@ -431,15 +431,15 @@ export default function MemberApplicationFormPage() {
       </div>
 
       {correctionNotes && (
-        <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+        <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-950/55 p-5 text-sm text-amber-100">
           <p className="font-bold">Corrections Requested by Administrator:</p>
           <p className="mt-1">{correctionNotes}</p>
         </div>
       )}
 
       {error && (
-        <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+        <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-rose-400/30 bg-rose-950/60 p-4 text-sm text-rose-100">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
           <span>{error}</span>
         </div>
       )}
@@ -753,7 +753,7 @@ export default function MemberApplicationFormPage() {
               {photos.map((p) => (
                 <div
                   key={p.id}
-                  className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-[#EFE4E6] bg-warmwhite-subtle"
+                  className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/14 bg-warmwhite-subtle"
                 >
                   <img src={p.photo_url} alt="" className="h-full w-full object-cover" />
                   <span className="absolute left-2 top-2 rounded-full bg-charcoal/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
@@ -763,7 +763,7 @@ export default function MemberApplicationFormPage() {
                     type="button"
                     onClick={() => handleDeletePhoto(p.id)}
                     aria-label="Remove photo"
-                    className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-red-600 hover:bg-white"
+                    className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-rose-300 hover:bg-black/90"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -874,7 +874,7 @@ export default function MemberApplicationFormPage() {
                       className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                         active
                           ? 'border-burgundy-700 bg-burgundy-700 text-white'
-                          : 'border-[#E5D7DA] bg-white text-charcoal hover:border-burgundy-300'
+                          : 'border-white/18 bg-[#22060F]/85 text-charcoal hover:border-burgundy-300'
                       }`}
                     >
                       {item}
@@ -912,7 +912,7 @@ export default function MemberApplicationFormPage() {
                       className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                         active
                           ? 'border-burgundy-700 bg-burgundy-50 font-semibold text-burgundy-700'
-                          : 'border-[#E5D7DA] bg-white text-charcoal'
+                          : 'border-white/18 bg-[#22060F]/85 text-charcoal'
                       }`}
                     >
                       {lang}
@@ -969,7 +969,7 @@ export default function MemberApplicationFormPage() {
             ].map((item, idx) => (
               <label
                 key={idx}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#EFE4E6] bg-warmwhite p-3.5 text-xs leading-relaxed"
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/14 bg-warmwhite p-3.5 text-xs leading-relaxed"
               >
                 <input
                   type="checkbox"

@@ -1,14 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import {
-  ArrowLeft,
-  BadgeCheck,
-  Globe,
-  Heart,
-  MapPin,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Globe, Heart, ShieldCheck } from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
 import { getApprovedPublicProfileById } from '@/lib/db';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
@@ -44,145 +36,127 @@ export default async function MemberProfileDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Link
-          href="/discover"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy-700 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Discovery
-        </Link>
+    <section className="mx-auto max-w-4xl px-3 pb-8 pt-2 sm:px-6">
+      <div className="velvet-stage rounded-[32px] px-5 py-6 sm:px-8 sm:py-8">
+        {/* Top Navigation Row inside Velvet Stage */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/discover" className="velvet-pill px-3.5 py-1.5 text-xs">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Discovery</span>
+          </Link>
 
-        {ctx.activeMembership && (
-          <MembershipCountdown expiresAt={ctx.activeMembership.expiresAt} compact />
-        )}
-      </div>
-
-      <div className="mt-6 grid gap-8 lg:grid-cols-12">
-        {/* Left Column: Gallery & Safety */}
-        <div className="lg:col-span-5">
-          <ProfileGalleryAndSafety
-            profileId={profile.id}
-            nickname={profile.nickname}
-            primaryPhotoUrl={profile.primaryPhotoUrl}
-            galleryPhotos={profile.galleryPhotos}
-            initiallyBlocked={profile.isBlockedByViewer}
-          />
+          <div className="flex items-center gap-2">
+            {profile.isVerified && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/25 px-3 py-1 text-[11px] font-medium text-[#FFE4EC]">
+                <BadgeCheck className="h-3.5 w-3.5 text-[#F43F6E]" />
+                18+ Verified
+              </span>
+            )}
+            {ctx.activeMembership && (
+              <MembershipCountdown expiresAt={ctx.activeMembership.expiresAt} compact />
+            )}
+          </div>
         </div>
 
-        {/* Right Column: Approved Public Biography & Preferences */}
-        <div className="space-y-6 lg:col-span-7">
-          <div className="card-rose p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-serif text-4xl font-bold text-charcoal sm:text-5xl">
-                  {profile.nickname}, <span className="tabular-nums">{profile.age}</span>
-                </h1>
-                <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy-700">
-                  <MapPin className="h-4 w-4" />
-                  {profile.lga} • {profile.state} State
-                </p>
-              </div>
+        <div className="mt-6 grid gap-7 lg:grid-cols-12">
+          {/* Left / Top Column: Circular Halo + Full Portrait Gallery & Moderation Controls */}
+          <div className="lg:col-span-5">
+            <ProfileGalleryAndSafety
+              profileId={profile.id}
+              nickname={profile.nickname}
+              primaryPhotoUrl={profile.primaryPhotoUrl}
+              galleryPhotos={profile.galleryPhotos}
+              initiallyBlocked={profile.isBlockedByViewer}
+            />
+          </div>
 
-              {profile.isVerified && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-burgundy-200 bg-burgundy-50 px-3.5 py-1.5 text-xs font-semibold text-burgundy-700">
-                  <BadgeCheck className="h-4 w-4" />
-                  Identity &amp; Age Verified
-                </span>
-              )}
-            </div>
-
-            <p className="mt-5 rounded-2xl bg-warmwhite-subtle p-4 text-sm italic leading-relaxed text-charcoal">
-              &ldquo;{profile.shortBio}&rdquo;
-            </p>
-
-            <div className="mt-6">
-              <h2 className="font-serif text-2xl font-bold text-charcoal">About Me</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-charcoal-secondary">
-                {profile.aboutMe}
+          {/* Right Column: Clean Reference-Style Hairline Sections */}
+          <div className="lg:col-span-7">
+            <div>
+              <h1 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
+                {profile.nickname}, {profile.age}
+                <Heart className="h-4 w-4 fill-white text-white" />
+              </h1>
+              <p className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/80">
+                {profile.lga}, {profile.state} • Verified Member
               </p>
             </div>
 
-            <div className="mt-6 grid gap-4 border-t border-[#EFE4E6] pt-6 sm:grid-cols-2">
+            <div className="mt-5 space-y-4 border-t hairline-rose pt-5">
               <div>
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-burgundy-700">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Personality
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-charcoal-secondary">
-                  {profile.personality}
+                <p className="text-[11px] font-semibold text-white/90">
+                  Location • Age • Status
+                </p>
+                <p className="mt-0.5 text-xs text-[#FFD4E0]/85">
+                  {profile.generalLocation} • {profile.age} Years Old • Identity Verified
                 </p>
               </div>
 
               <div>
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-burgundy-700">
-                  <Heart className="h-3.5 w-3.5" />
-                  Dating &amp; Companionship Preference
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-charcoal-secondary">
-                  {profile.connectionPreference}
+                <p className="text-[11px] font-semibold text-white/90">Introduction</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#FFE4EC]/85">
+                  {profile.shortBio}
                 </p>
               </div>
-            </div>
 
-            <div className="mt-6 border-t border-[#EFE4E6] pt-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-                Interests
-              </h3>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {profile.interests.map((item) => (
-                  <span
-                    key={item}
-                    className="rounded-full border border-burgundy-200 bg-burgundy-50/70 px-3.5 py-1 text-xs font-medium text-burgundy-700"
-                  >
-                    {item}
-                  </span>
-                ))}
+              <div>
+                <p className="text-[11px] font-semibold text-white/90">About Me</p>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#FFD4E0]/78">
+                  {profile.aboutMe}
+                </p>
               </div>
-            </div>
 
-            {profile.hobbies.length > 0 && (
-              <div className="mt-5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal-secondary">
-                  Hobbies &amp; Leisure
-                </h3>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {profile.hobbies.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-full bg-warmwhite-subtle px-3.5 py-1 text-xs font-medium text-charcoal-secondary"
-                    >
+              <div className="grid gap-4 border-t hairline-rose pt-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-white/90">Personality</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
+                    {profile.personality}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-white/90">Companionship Style</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
+                    {profile.connectionPreference}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t hairline-rose pt-4">
+                <p className="text-[11px] font-semibold text-white/90">Interests &amp; Leisure</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[...profile.interests, ...profile.hobbies].map((item) => (
+                    <span key={item} className="velvet-pill px-3 py-1 text-[11px]">
                       {item}
                     </span>
                   ))}
                 </div>
               </div>
-            )}
 
-            {profile.languages.length > 0 && (
-              <div className="mt-5 flex items-center gap-2 text-xs text-charcoal-secondary">
-                <Globe className="h-4 w-4 text-burgundy-700" />
-                <strong>Languages Spoken:</strong> {profile.languages.join(', ')}
-              </div>
-            )}
-          </div>
-
-          {/* Privacy & Respectful Companionship Notice */}
-          <div className="rounded-2xl border border-[#EFE4E6] bg-white p-5 text-xs leading-relaxed text-charcoal-secondary">
-            <div className="flex items-center gap-2 font-semibold text-charcoal">
-              <ShieldCheck className="h-4 w-4 text-burgundy-700" />
-              Member Privacy &amp; Dignity Standard
+              {profile.languages.length > 0 && (
+                <div className="flex items-center gap-2 text-xs text-[#FFD4E0]/80">
+                  <Globe className="h-3.5 w-3.5 text-[#F43F6E]" />
+                  <span>
+                    <strong className="font-semibold text-white">Languages:</strong>{' '}
+                    {profile.languages.join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
-            <p className="mt-1.5">
-              For member safety, MY ROSE displays only information explicitly consented for public
-              discovery. Residential addresses, private telephone numbers, and identity records are
-              never exposed. All interactions on MY ROSE focus strictly on respectful adult dating,
-              social discovery, and consensual companionship.
-            </p>
+
+            {/* Dignity & Privacy Notice */}
+            <div className="mt-6 rounded-2xl border border-white/14 bg-black/25 p-4 text-[11px] leading-relaxed text-[#FFD4E0]/75">
+              <div className="flex items-center gap-1.5 font-semibold text-white">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#F43F6E]" />
+                Member Privacy &amp; Dignity Standard
+              </div>
+              <p className="mt-1">
+                Only approved public discovery information is shown. Private residential addresses,
+                telephone numbers, and government verification records remain strictly protected.
+              </p>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

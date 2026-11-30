@@ -110,8 +110,8 @@ function MemberRegisterContent() {
         </p>
 
         {error && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+          <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-400/30 bg-rose-950/60 p-4 text-sm text-rose-100">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
             <span>{error}</span>
           </div>
         )}
@@ -138,7 +138,7 @@ function MemberRegisterContent() {
               <ArrowRight className="h-4 w-4" />
             </button>
 
-            <details className="rounded-2xl border border-[#EFE4E6] bg-warmwhite p-3.5 text-xs text-charcoal-secondary">
+            <details className="rounded-2xl border border-white/14 bg-warmwhite p-3.5 text-xs text-charcoal-secondary">
               <summary className="cursor-pointer font-semibold text-charcoal">
                 Sample Pre-Approved Emails (For Testing)
               </summary>
@@ -165,8 +165,8 @@ function MemberRegisterContent() {
           </form>
         ) : (
           <form onSubmit={handleCompleteRegistration} className="mt-6 space-y-4">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
-              <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-emerald-700" />
+            <div className="rounded-2xl border border-emerald-400/30 bg-emerald-950/55 p-3.5 text-xs text-emerald-100">
+              <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-emerald-300" />
               <strong>{email}</strong> is authorised! Complete verification below to access your
               application form.
             </div>
@@ -177,7 +177,7 @@ function MemberRegisterContent() {
                 <button
                   type="button"
                   onClick={() => setCode(sandboxOtp)}
-                  className="rounded bg-white px-2 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
+                  className="rounded bg-[#22060F]/85 px-2 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
                 >
                   {sandboxOtp}
                 </button>{' '}
@@ -238,7 +238,7 @@ function MemberRegisterContent() {
           </form>
         )}
 
-        <div className="mt-6 border-t border-[#EFE4E6] pt-5 text-center text-xs text-charcoal-secondary">
+        <div className="mt-6 border-t border-white/14 pt-5 text-center text-xs text-charcoal-secondary">
           Already completed registration?{' '}
           <Link href="/login" className="font-semibold text-burgundy-700 hover:underline">
             Sign in to continue your application
