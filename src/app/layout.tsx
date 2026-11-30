@@ -7,6 +7,7 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { InteractiveEffectsLayer } from '@/components/InteractiveEffectsLayer';
+import { GlobalTalkToAgentFab } from '@/components/TalkToAgentFab';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,10 @@ export default async function RootLayout({
           </main>
           <Footer hasBottomDock={hasPaidPass} />
         </div>
+        <GlobalTalkToAgentFab
+          hasFloatingRoseMenu={hasPaidPass}
+          userName={ctx.user?.fullName}
+        />
         <PwaInstallPrompt />
       </body>
     </html>

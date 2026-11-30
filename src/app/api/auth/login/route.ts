@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getActiveMembershipForUser, getDb } from '@/lib/db';
-import { createSessionCookie, issueMembershipPassCookie } from '@/lib/auth';
+import { attachSessionAndPassCookies, resolvePostAuthDestination } from '@/lib/google-auth-utils';
 import { checkRateLimit, verifyPassword } from '@/lib/security';
 
 const loginSchema = z.object({
@@ -70,30 +70,30 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await createSessionCookie(String(userRow.id));
-    if (role === 'customer') {
-      const existingPass = getActiveMembershipForUser(String(userRow.id));
-      if (existingPass) {
-        await issueMembershipPassCookie(existingPass);
-      }
-    }
+    const userId = String(userRow.id);
+    const emailVerified = Number(userRow.email_verified) === 1;
+    const hasActivePass =
+      role === 'customer' ? Boolean(getActiveMembershipForUser(userId)) : false;
 
     let redirectTo = '/';
-    if (role === 'admin') {
-      redirectTo = parsed.data.expectedRole === 'admin' ? '/admin' : '/';
-    } else if (role === 'member') {
-      redirectTo = '/member/dashboard';
+    if (!emailVerified && role === 'customer') {
+      redirectTo = '/verify-email';
     } else {
-      const emailVerified = Number(userRow.email_verified) === 1;
-      redirectTo = emailVerified ? '/' : '/verify-email';
+      redirectTo = resolvePostAuthDestination({
+        role,
+        hasActivePass,
+        requestedNext: parsed.data.expectedRole === 'admin' ? '/admin' : null,
+      });
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       ok: true,
       role,
-      emailVerified: Number(userRow.email_verified) === 1,
+      emailVerified,
       redirectTo,
     });
+    await attachSessionAndPassCookies(res, userId, role);
+    return res;
   } catch {
     return NextResponse.json({ error: 'Unable to sign in right now.' }, { status: 500 });
   }

@@ -10,6 +10,7 @@ import {
 } from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
 import { getDb } from '@/lib/db';
+import { TalkToAgentFab } from '@/components/TalkToAgentFab';
 
 export default async function MemberApplicationStatusPage() {
   const ctx = await getAuthContext();
@@ -180,6 +181,7 @@ export default async function MemberApplicationStatusPage() {
           </ul>
         )}
       </div>
+      <TalkToAgentFab memberNickname={String(appRow?.nickname || ctx.user.fullName)} />
     </div>
   );
 }

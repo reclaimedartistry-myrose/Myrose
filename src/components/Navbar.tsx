@@ -7,6 +7,7 @@ import {
   Bell,
   CalendarHeart,
   Crown,
+  Headset,
   Heart,
   Info,
   LogOut,
@@ -17,6 +18,7 @@ import {
   X,
 } from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
+import { buildAgentWhatsAppUrl } from '@/components/TalkToAgentFab';
 import type { ActiveMembershipInfo, SessionUser } from '@/lib/types';
 
 interface NavbarProps {
@@ -268,6 +270,20 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                     {item.label}
                   </Link>
                 ))}
+
+                <a
+                  href={buildAgentWhatsAppUrl(user?.fullName)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setDrawerOpen(false)}
+                  className="mt-2 flex items-center justify-between rounded-xl border border-[#FF85A2]/30 bg-gradient-to-r from-[#E11D48]/30 to-[#650924]/45 px-3.5 py-2.5 text-[13px] font-semibold text-white transition-all duration-150 hover:translate-x-1 hover:border-[#FDA4BA]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Headset className="h-4 w-4 shrink-0 text-[#FDA4BA]" />
+                    <span>Talk to an Agent</span>
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                </a>
               </nav>
             </div>
 
@@ -328,6 +344,20 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                   <LogOut className="h-3.5 w-3.5" />
                 </span>
               </button>
+
+              {/* Talk to an Agent (Direct WhatsApp DM) */}
+              <a
+                href={buildAgentWhatsAppUrl(user?.fullName)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setFabOpen(false)}
+                className="inline-flex items-center gap-2.5 rounded-full border border-[#FF85A2]/35 bg-[#1D050D]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-xl transition hover:-translate-x-1 hover:border-[#F43F6E] active:scale-95"
+              >
+                <span>Talk to an Agent</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/25 text-emerald-300">
+                  <Headset className="h-3.5 w-3.5" />
+                </span>
+              </a>
 
               {/* Admin Console (if Admin) */}
               {isAdmin && (

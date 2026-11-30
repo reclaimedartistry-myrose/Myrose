@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, MapPin, Send } from '@/components/PremiumIcons';
+import { CheckCircle2, Headset, MapPin, Send } from '@/components/PremiumIcons';
+import {
+  AGENT_WHATSAPP_DISPLAY,
+  buildAgentWhatsAppUrl,
+} from '@/components/TalkToAgentFab';
 
 export default function ContactAndSupportPage() {
   const [name, setName] = useState('');
@@ -54,6 +58,24 @@ export default function ContactAndSupportPage() {
           </p>
 
           <div className="mt-6 space-y-4">
+            <a
+              href={buildAgentWhatsAppUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="card-rose flex items-center justify-between gap-3 p-4 text-xs transition hover:border-[#F43F6E]"
+            >
+              <div>
+                <div className="flex items-center gap-2 font-semibold text-charcoal">
+                  <Headset className="h-4 w-4 text-[#F43F6E]" />
+                  Direct WhatsApp Agent Desk
+                </div>
+                <p className="mt-1 font-medium text-[#FDA4BA]">{AGENT_WHATSAPP_DISPLAY}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-[#E11D48] px-3 py-1.5 text-[11px] font-semibold text-white">
+                Open DM
+              </span>
+            </a>
+
             <div className="card-rose p-4 text-xs">
               <div className="flex items-center gap-2 font-semibold text-charcoal">
                 <MapPin className="h-4 w-4 text-burgundy-700" />

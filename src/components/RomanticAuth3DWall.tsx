@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
+  Loader2,
   Lock,
   RotateCw,
   ShieldCheck,
@@ -53,6 +54,7 @@ export function RomanticAuth3DWall({
   const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(authError);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -138,9 +140,8 @@ export function RomanticAuth3DWall({
       }
 
       const target =
-        effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/';
-      router.push(target);
-      router.refresh();
+        effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/membership/paywall';
+      window.location.assign(target);
     } catch {
       setError('Connection error while signing in. Please try again.');
       setLoading(false);
@@ -466,27 +467,34 @@ export function RomanticAuth3DWall({
                         {/* Google Sign-In */}
                         <a
                           href={`/api/auth/google?next=${encodeURIComponent(effectiveNext)}`}
-                          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-3 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98]"
+                          onClick={() => setGoogleLoading(true)}
+                          className={`mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-3 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98] ${
+                            googleLoading ? 'pointer-events-none opacity-80' : ''
+                          }`}
                         >
-                          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-                            <path
-                              fill="#EA4335"
-                              d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.5 0-4.7-1.7-5.5-4H3.3v2.5C4.9 19.8 8.2 22 12 22z"
-                            />
-                            <path
-                              fill="#4A90E2"
-                              d="M6.5 14.1c-.2-.6-.3-1.3-.3-2.1s.1-1.5.3-2.1V7.4H3.3C2.5 9 2 10.4 2 12s.5 3 1.3 4.6l3.2-2.5z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M12 5.9c1.4 0 2.7.5 3.7 1.4l2.8-2.8C16.8 2.9 14.6 2 12 2 8.2 2 4.9 4.2 3.3 7.4l3.2 2.5c.8-2.3 3-4 5.5-4z"
-                            />
-                          </svg>
-                          <span>Continue with Google</span>
+                          {googleLoading ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#E11D48]" />
+                          ) : (
+                            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                              <path
+                                fill="#EA4335"
+                                d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
+                              />
+                              <path
+                                fill="#34A853"
+                                d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.5 0-4.7-1.7-5.5-4H3.3v2.5C4.9 19.8 8.2 22 12 22z"
+                              />
+                              <path
+                                fill="#4A90E2"
+                                d="M6.5 14.1c-.2-.6-.3-1.3-.3-2.1s.1-1.5.3-2.1V7.4H3.3C2.5 9 2 10.4 2 12s.5 3 1.3 4.6l3.2-2.5z"
+                              />
+                              <path
+                                fill="#FBBC05"
+                                d="M12 5.9c1.4 0 2.7.5 3.7 1.4l2.8-2.8C16.8 2.9 14.6 2 12 2 8.2 2 4.9 4.2 3.3 7.4l3.2 2.5c.8-2.3 3-4 5.5-4z"
+                              />
+                            </svg>
+                          )}
+                          <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
                         </a>
 
                         <div className="my-3.5 flex items-center gap-3">
@@ -776,27 +784,34 @@ export function RomanticAuth3DWall({
 
                     <a
                       href={`/api/auth/google?next=${encodeURIComponent(effectiveNext)}`}
-                      className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98]"
+                      onClick={() => setGoogleLoading(true)}
+                      className={`mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98] ${
+                        googleLoading ? 'pointer-events-none opacity-80' : ''
+                      }`}
                     >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-                        <path
-                          fill="#EA4335"
-                          d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.5 0-4.7-1.7-5.5-4H3.3v2.5C4.9 19.8 8.2 22 12 22z"
-                        />
-                        <path
-                          fill="#4A90E2"
-                          d="M6.5 14.1c-.2-.6-.3-1.3-.3-2.1s.1-1.5.3-2.1V7.4H3.3C2.5 9 2 10.4 2 12s.5 3 1.3 4.6l3.2-2.5z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M12 5.9c1.4 0 2.7.5 3.7 1.4l2.8-2.8C16.8 2.9 14.6 2 12 2 8.2 2 4.9 4.2 3.3 7.4l3.2 2.5c.8-2.3 3-4 5.5-4z"
-                        />
-                      </svg>
-                      <span>Sign Up with Google</span>
+                      {googleLoading ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#E11D48]" />
+                      ) : (
+                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                          <path
+                            fill="#EA4335"
+                            d="M12 10.2v3.9h5.5c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.5-.2-2.3H12z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 22c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.5 0-4.7-1.7-5.5-4H3.3v2.5C4.9 19.8 8.2 22 12 22z"
+                          />
+                          <path
+                            fill="#4A90E2"
+                            d="M6.5 14.1c-.2-.6-.3-1.3-.3-2.1s.1-1.5.3-2.1V7.4H3.3C2.5 9 2 10.4 2 12s.5 3 1.3 4.6l3.2-2.5z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M12 5.9c1.4 0 2.7.5 3.7 1.4l2.8-2.8C16.8 2.9 14.6 2 12 2 8.2 2 4.9 4.2 3.3 7.4l3.2 2.5c.8-2.3 3-4 5.5-4z"
+                          />
+                        </svg>
+                      )}
+                      <span>{googleLoading ? 'Connecting to Google...' : 'Sign Up with Google'}</span>
                     </a>
 
                     <div className="my-3.5 flex items-center gap-3">

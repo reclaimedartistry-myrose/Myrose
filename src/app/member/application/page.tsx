@@ -14,6 +14,7 @@ import {
   Trash2,
 } from '@/components/PremiumIcons';
 import { AKWA_IBOM_LGAS, NIGERIAN_STATES } from '@/lib/locations-data';
+import { TalkToAgentFab } from '@/components/TalkToAgentFab';
 
 const SUGGESTED_INTERESTS = [
   'Fine Dining',
@@ -1049,6 +1050,8 @@ export default function MemberApplicationFormPage() {
           </div>
         </section>
       </form>
+
+      <TalkToAgentFab memberNickname={nickname || undefined} />
     </div>
   );
 }

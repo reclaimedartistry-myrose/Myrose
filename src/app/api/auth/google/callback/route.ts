@@ -1,34 +1,62 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
-import { createSessionCookie } from '@/lib/auth';
-import { hashPassword, sanitizeText, verifySignedPayload } from '@/lib/security';
+import { getActiveMembershipForUser, getDb } from '@/lib/db';
+import {
+  attachSessionAndPassCookies,
+  deriveDisplayNameFromEmail,
+  getRequestOrigin,
+  resolvePostAuthDestination,
+} from '@/lib/google-auth-utils';
+import { hashPassword, verifySignedPayload } from '@/lib/security';
+
+function redirectWithAuthError(origin: string, message: string): NextResponse {
+  const url = new URL('/login', origin);
+  url.searchParams.set('auth_error', message);
+  const res = NextResponse.redirect(url);
+  res.cookies.delete('myrose_google_oauth_state');
+  return res;
+}
 
 export async function GET(req: NextRequest) {
+  const origin = getRequestOrigin(req);
+  const oauthError = req.nextUrl.searchParams.get('error');
+  if (oauthError) {
+    return redirectWithAuthError(
+      origin,
+      oauthError === 'access_denied'
+        ? 'Google sign-in was cancelled. Tap Continue with Google whenever you are ready.'
+        : 'Google sign-in could not be completed. Please try again.'
+    );
+  }
+
   const code = req.nextUrl.searchParams.get('code');
   const state = req.nextUrl.searchParams.get('state');
   const cookieStore = await cookies();
   const savedState = cookieStore.get('myrose_google_oauth_state')?.value;
-  cookieStore.delete('myrose_google_oauth_state');
 
-  if (!code || !state || !savedState || state !== savedState) {
-    return NextResponse.redirect(new URL('/?auth_error=google_state_mismatch', req.nextUrl.origin));
+  if (!code || !state) {
+    return redirectWithAuthError(origin, 'Missing Google authorization response. Please try again.');
+  }
+
+  // Verify HMAC-signed state token (also enforce exact cookie match when present)
+  if (savedState && savedState !== state) {
+    return redirectWithAuthError(origin, 'Google sign-in session changed. Please try again.');
   }
 
   const parsedState = verifySignedPayload<{ next?: string }>(state);
   if (!parsedState) {
-    return NextResponse.redirect(new URL('/?auth_error=google_state_expired', req.nextUrl.origin));
+    return redirectWithAuthError(origin, 'Google sign-in session expired. Please try again.');
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(new URL('/?auth_error=google_not_configured', req.nextUrl.origin));
+    return redirectWithAuthError(origin, 'Google OAuth credentials are not configured.');
   }
 
   try {
-    const redirectUri = `${req.nextUrl.origin}/api/auth/google/callback`;
+    const redirectUri = `${origin}/api/auth/google/callback`;
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -43,7 +71,7 @@ export async function GET(req: NextRequest) {
 
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenRes.ok || !tokenData.access_token) {
-      return NextResponse.redirect(new URL('/?auth_error=google_token_failed', req.nextUrl.origin));
+      return redirectWithAuthError(origin, 'Could not verify Google sign-in token. Please try again.');
     }
 
     const profileRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
@@ -56,34 +84,41 @@ export async function GET(req: NextRequest) {
     };
 
     if (!profileRes.ok || !profile.email || !profile.email_verified) {
-      return NextResponse.redirect(
-        new URL('/?auth_error=google_unverified_email', req.nextUrl.origin)
+      return redirectWithAuthError(
+        origin,
+        'Your Google account email must be verified to sign in.'
       );
     }
 
     const email = profile.email.toLowerCase().trim();
-    const fullName = sanitizeText(profile.name || email.split('@')[0], 120);
+    const fullName = deriveDisplayNameFromEmail(profile.name, email);
     const db = getDb();
     const nowIso = new Date().toISOString();
+
+    const adminEmails = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const isConfiguredAdmin = adminEmails.includes(email);
 
     const existing = db
       .prepare(`SELECT id, role, is_active FROM users WHERE email = ? LIMIT 1`)
       .get(email) as { id: string; role: string; is_active: number } | undefined;
 
     let userId: string;
-    let userRole = 'customer';
+    let userRole = isConfiguredAdmin ? 'admin' : 'customer';
+
     if (existing) {
       if (Number(existing.is_active) !== 1) {
-        return NextResponse.redirect(
-          new URL('/?auth_error=account_suspended', req.nextUrl.origin)
-        );
+        return redirectWithAuthError(origin, 'This account is currently suspended. Contact support.');
       }
       userId = existing.id;
-      userRole = existing.role;
-      db.prepare(`UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?`).run(
-        nowIso,
-        userId
-      );
+      userRole = isConfiguredAdmin ? 'admin' : existing.role;
+      db.prepare(
+        `UPDATE users
+         SET role = ?, email_verified = 1, age_verified = 1, age_verified_at = COALESCE(age_verified_at, ?), updated_at = ?
+         WHERE id = ?`
+      ).run(userRole, nowIso, nowIso, userId);
     } else {
       userId = crypto.randomUUID();
       const randomPassHash = hashPassword(crypto.randomBytes(24).toString('hex'));
@@ -92,23 +127,29 @@ export async function GET(req: NextRequest) {
            id, email, password_hash, full_name, role, gender, date_of_birth,
            preferred_location, email_verified, age_verified, age_verified_at,
            is_active, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, 'customer', 'Prefer not to say', '1996-01-01', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
-      ).run(userId, email, randomPassHash, fullName, nowIso, nowIso, nowIso);
+         ) VALUES (?, ?, ?, ?, ?, 'Prefer not to say', '1996-01-01', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+      ).run(userId, email, randomPassHash, fullName, userRole, nowIso, nowIso, nowIso);
     }
 
-    await createSessionCookie(userId);
-    const targetPath =
-      userRole === 'admin'
-        ? parsedState.next?.startsWith('/admin')
-          ? parsedState.next
-          : '/'
-        : userRole === 'member'
-          ? '/member/dashboard'
-          : parsedState.next?.startsWith('/')
-            ? parsedState.next
-            : '/';
-    return NextResponse.redirect(new URL(targetPath, req.nextUrl.origin));
+    if (userRole === 'admin') {
+      db.prepare(
+        `INSERT OR IGNORE INTO admin_users (id, user_id, is_super_admin, is_active, created_at)
+         VALUES (?, ?, 1, 1, ?)`
+      ).run(crypto.randomUUID(), userId, nowIso);
+    }
+
+    const hasActivePass =
+      userRole === 'customer' ? Boolean(getActiveMembershipForUser(userId)) : false;
+    const targetPath = resolvePostAuthDestination({
+      role: userRole,
+      hasActivePass,
+      requestedNext: parsedState.next,
+    });
+
+    const res = NextResponse.redirect(new URL(targetPath, origin));
+    await attachSessionAndPassCookies(res, userId, userRole);
+    return res;
   } catch {
-    return NextResponse.redirect(new URL('/?auth_error=google_oauth_failed', req.nextUrl.origin));
+    return redirectWithAuthError(origin, 'Network error talking to Google. Please try again.');
   }
 }
