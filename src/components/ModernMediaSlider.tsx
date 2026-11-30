@@ -150,26 +150,28 @@ export function ModernMediaSlider({
             <>
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
                   goPrev();
                 }}
                 aria-label="Previous media"
-                className="absolute left-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48]/80 active:scale-95"
+                className="absolute left-2.5 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-4.5 w-4.5" />
               </button>
 
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
                   goNext();
                 }}
                 aria-label="Next media"
-                className="absolute right-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48]/80 active:scale-95"
+                className="absolute right-2.5 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4.5 w-4.5" />
               </button>
             </>
           )}
@@ -177,14 +179,40 @@ export function ModernMediaSlider({
           {!currentIsVideo && (
             <button
               type="button"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setLightboxOpen(true)}
-              className="absolute bottom-3 right-3 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md transition hover:bg-black/80"
+              className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md transition hover:bg-black/80"
             >
               <Expand className="h-3 w-3" />
               Enlarge
             </button>
           )}
         </div>
+
+        {/* Bottom Back / Forward Navigation Bar */}
+        {items.length > 1 && (
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-black/25 px-3 py-1.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Back</span>
+            </button>
+            <span className="text-[11px] font-medium tabular-nums text-[#FFD4E0]/85">
+              Slide {safeIndex + 1} of {items.length}
+            </span>
+            <button
+              type="button"
+              onClick={goNext}
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+            >
+              <span>Forward</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Modern Thumbnail Filmstrip */}
         {items.length > 1 && (

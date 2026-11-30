@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext, SETTLEMENT_COOKIE_NAME } from '@/lib/auth';
 import { getBookingByCodeOrReference, getDb } from '@/lib/db';
-import { isLivePaystackConfigured } from '@/lib/paystack';
+import { getPaystackSecretKey, isLivePaystackConfigured } from '@/lib/paystack';
 import { verifySignedPayload } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 import type { RoseBookingRecord } from '@/lib/types';
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
     let settled = false;
 
     if (isLivePaystackConfigured()) {
-      const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+      const secretKey = getPaystackSecretKey();
       const res = await fetch(
         `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
         {

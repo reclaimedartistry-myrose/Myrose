@@ -7,7 +7,11 @@ import {
   SETTLEMENT_COOKIE_NAME,
 } from '@/lib/auth';
 import { getDb, getPlatformSettings } from '@/lib/db';
-import { isLivePaystackConfigured, verifyAndActivatePayment } from '@/lib/paystack';
+import {
+  getPaystackSecretKey,
+  isLivePaystackConfigured,
+  verifyAndActivatePayment,
+} from '@/lib/paystack';
 import { verifySignedPayload } from '@/lib/security';
 
 export async function GET(req: NextRequest) {
@@ -29,7 +33,7 @@ export async function GET(req: NextRequest) {
   // Live Paystack Cross-Lambda Hydration: if initialize ran on another serverless instance,
   // verify ownership against Paystack's authoritative API and hydrate the payment record locally.
   if (!ownerRow && isLivePaystackConfigured()) {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const secretKey = getPaystackSecretKey();
     const paystackRes = await fetch(
       `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
       {

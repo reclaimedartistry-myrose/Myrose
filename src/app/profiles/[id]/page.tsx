@@ -1,8 +1,20 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft, BadgeCheck, Globe, Heart, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  Heart,
+  ShieldCheck,
+} from 'lucide-react';
 import { getAuthContext } from '@/lib/auth';
-import { getApprovedPublicProfileById, incrementProfileViews } from '@/lib/db';
+import {
+  getApprovedPublicProfileById,
+  incrementProfileViews,
+  listApprovedPublicProfiles,
+} from '@/lib/db';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
 import { ProfileBookingCard } from '@/components/ProfileBookingCard';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
@@ -45,28 +57,62 @@ export default async function MemberProfileDetailPage({
     incrementProfileViews(profile.id);
   }
 
+  const allProfiles = listApprovedPublicProfiles({
+    viewerUserId: ctx.user.id,
+    preferredLocation: ctx.user.preferredLocation,
+  });
+  const currentIdx = allProfiles.findIndex((p) => p.id === profile.id);
+  const prevProfile =
+    allProfiles.length > 1 && currentIdx >= 0
+      ? allProfiles[(currentIdx - 1 + allProfiles.length) % allProfiles.length]
+      : null;
+  const nextProfile =
+    allProfiles.length > 1 && currentIdx >= 0
+      ? allProfiles[(currentIdx + 1) % allProfiles.length]
+      : null;
+
   return (
     <section className="mx-auto max-w-4xl px-3.5 pb-8 pt-2 sm:px-6">
       <div
         data-reveal="up"
         className="velvet-stage rounded-3xl px-4 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
-        {/* Top Navigation Row inside Velvet Stage */}
-        <div className="flex items-center justify-between gap-2">
+        {/* Top Navigation Row inside Velvet Stage: All Roses + Back / Forward Rose Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href="/discover" className="velvet-pill shrink-0 px-3 py-1.5 text-xs">
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-            <span>Roses</span>
+            <span>All Roses</span>
           </Link>
 
           <div className="flex min-w-0 items-center gap-1.5">
+            {prevProfile && nextProfile && (
+              <div className="flex items-center gap-1">
+                <Link
+                  href={`/profiles/${prevProfile.id}`}
+                  aria-label={`Previous Rose: ${prevProfile.nickname}`}
+                  className="velvet-pill shrink-0 px-2.5 py-1.5 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
+                  <span>Back</span>
+                </Link>
+                <Link
+                  href={`/profiles/${nextProfile.id}`}
+                  aria-label={`Next Rose: ${nextProfile.nickname}`}
+                  className="velvet-pill shrink-0 px-2.5 py-1.5 text-xs"
+                >
+                  <span>Forward</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </Link>
+              </div>
+            )}
             {profile.isVerified && (
-              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-[#FFE4EC]">
+              <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-[#FFE4EC] sm:inline-flex">
                 <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
                 18+ Verified
               </span>
             )}
             {ctx.activeMembership && (
-              <div className="hidden sm:block">
+              <div className="hidden md:block">
                 <MembershipCountdown expiresAt={ctx.activeMembership.expiresAt} compact />
               </div>
             )}
@@ -171,6 +217,26 @@ export default async function MemberProfileDetailPage({
                 telephone numbers, and government verification records remain strictly protected.
               </p>
             </div>
+
+            {/* Bottom Back / Forward Rose Navigation */}
+            {prevProfile && nextProfile && (
+              <div className="mt-5 flex items-center justify-between gap-2.5 border-t hairline-rose pt-4">
+                <Link
+                  href={`/profiles/${prevProfile.id}`}
+                  className="velvet-pill min-w-0 px-3.5 py-2 text-xs"
+                >
+                  <ChevronLeft className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Back: {prevProfile.nickname}</span>
+                </Link>
+                <Link
+                  href={`/profiles/${nextProfile.id}`}
+                  className="btn-burgundy min-w-0 px-4 py-2 text-xs"
+                >
+                  <span className="truncate">Next: {nextProfile.nickname}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

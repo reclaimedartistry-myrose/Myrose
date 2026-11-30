@@ -5,8 +5,12 @@ import { generateTransactionReference, signPayload, verifySignedPayload } from '
 import { sendPlatformNotification } from '@/lib/email';
 import type { ActiveMembershipInfo } from '@/lib/types';
 
+export function getPaystackSecretKey(): string {
+  return (process.env.PAYSTACK_SECRET_KEY || '').trim();
+}
+
 export function isLivePaystackConfigured(): boolean {
-  const key = process.env.PAYSTACK_SECRET_KEY || '';
+  const key = getPaystackSecretKey();
   return key.startsWith('sk_test_') || key.startsWith('sk_live_');
 }
 
@@ -45,7 +49,7 @@ export async function initializeDailyPassPayment(params: {
   const callbackUrl = `${params.originUrl}/payment/confirmation?reference=${encodeURIComponent(reference)}`;
 
   if (isLivePaystackConfigured()) {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const secretKey = getPaystackSecretKey();
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
@@ -53,12 +57,11 @@ export async function initializeDailyPassPayment(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        email: params.email,
+        email: params.email.trim(),
         amount: amountKobo,
         currency: 'NGN',
         reference,
         callback_url: callbackUrl,
-        channels: ['card', 'bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
         metadata: {
           user_id: params.userId,
           plan: 'daily_membership',
@@ -218,9 +221,76 @@ export async function verifyAndActivatePayment(reference: string): Promise<{
   message: string;
 }> {
   const db = getDb();
-  const payment = db
+  let payment = db
     .prepare(`SELECT * FROM payments WHERE reference = ? LIMIT 1`)
     .get(reference) as Record<string, unknown> | undefined;
+
+  if (!payment && isLivePaystackConfigured()) {
+    // Hydrate cross-Lambda payment record from Paystack API (e.g. when webhook lands on a fresh serverless instance)
+    const secretKey = getPaystackSecretKey();
+    const res = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${secretKey}` },
+        cache: 'no-store',
+      }
+    );
+    const data = (await res.json()) as {
+      status?: boolean;
+      data?: {
+        amount?: number;
+        channel?: string;
+        customer?: { email?: string };
+        metadata?: { user_id?: string };
+      };
+    };
+
+    if (res.ok && data.status && data.data) {
+      const custEmail = (data.data.customer?.email || '').toLowerCase().trim();
+      let resolvedUserId = data.data.metadata?.user_id || '';
+      if (resolvedUserId) {
+        const exists = db
+          .prepare(`SELECT id FROM users WHERE id = ? LIMIT 1`)
+          .get(resolvedUserId) as { id: string } | undefined;
+        if (!exists && custEmail) {
+          const byEmail = db
+            .prepare(`SELECT id FROM users WHERE email = ? LIMIT 1`)
+            .get(custEmail) as { id: string } | undefined;
+          resolvedUserId = byEmail?.id || '';
+        }
+      } else if (custEmail) {
+        const byEmail = db
+          .prepare(`SELECT id FROM users WHERE email = ? LIMIT 1`)
+          .get(custEmail) as { id: string } | undefined;
+        resolvedUserId = byEmail?.id || '';
+      }
+
+      if (resolvedUserId) {
+        const settings = getPlatformSettings();
+        const expectedKobo = settings.dailyMembershipPriceNgn * 100;
+        const amtKobo = Math.max(expectedKobo, Number(data.data.amount || expectedKobo));
+        const nowIso = new Date().toISOString();
+        db.prepare(
+          `INSERT OR IGNORE INTO payments (
+             id, user_id, reference, amount_ngn, amount_kobo, currency,
+             provider, status, channel, gateway_settled, created_at
+           ) VALUES (?, ?, ?, ?, ?, 'NGN', 'paystack', 'pending', ?, 0, ?)`
+        ).run(
+          crypto.randomUUID(),
+          resolvedUserId,
+          reference,
+          Math.floor(amtKobo / 100),
+          amtKobo,
+          data.data.channel || 'card',
+          nowIso
+        );
+        payment = db
+          .prepare(`SELECT * FROM payments WHERE reference = ? LIMIT 1`)
+          .get(reference) as Record<string, unknown> | undefined;
+      }
+    }
+  }
 
   if (!payment) {
     return {
@@ -275,7 +345,7 @@ export async function verifyAndActivatePayment(reference: string): Promise<{
   let gatewayRawJson = payment.paystack_response_json ? String(payment.paystack_response_json) : '';
 
   if (isLivePaystackConfigured()) {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const secretKey = getPaystackSecretKey();
     const res = await fetch(
       `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
       {
@@ -411,7 +481,7 @@ export async function verifyAndActivatePayment(reference: string): Promise<{
 }
 
 export function verifyPaystackWebhookHmac(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = process.env.PAYSTACK_SECRET_KEY;
+  const secret = getPaystackSecretKey();
   if (!secret || !signatureHeader) return false;
   const expected = crypto.createHmac('sha512', secret).update(rawBody).digest('hex');
   const bufA = Buffer.from(signatureHeader);
@@ -469,7 +539,7 @@ export async function initializeBookingPaystackPayment(params: {
   )}&code=${encodeURIComponent(params.bookingCode)}&token=${encodeURIComponent(challengeToken)}`;
 
   if (isLivePaystackConfigured()) {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY!;
+    const secretKey = getPaystackSecretKey();
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
@@ -477,12 +547,11 @@ export async function initializeBookingPaystackPayment(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        email: params.email,
+        email: params.email.trim(),
         amount: amountKobo,
         currency: 'NGN',
         reference,
         callback_url: callbackUrl,
-        channels: ['card', 'bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
         metadata: {
           kind: 'rose_booking',
           booking_id: params.bookingId,

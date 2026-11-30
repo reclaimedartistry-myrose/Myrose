@@ -175,20 +175,40 @@ export function DiscoveryBrowser({
   const handleDismissCurrent = (id: string) => {
     animateCardSwitch(() => {
       setDismissedIds((prev) => [...prev, id]);
-      setActiveCardIndex(0);
+      setActiveCardIndex((prev) =>
+        Math.min(prev, Math.max(0, filteredProfiles.length - 2))
+      );
+    }, 'next');
+  };
+
+  const handlePrevRose = () => {
+    if (filteredProfiles.length <= 1) return;
+    animateCardSwitch(() => {
+      setActiveCardIndex((prev) => {
+        const len = filteredProfiles.length;
+        return len > 0 ? ((prev % len) - 1 + len) % len : 0;
+      });
+    }, 'prev');
+  };
+
+  const handleNextRose = () => {
+    if (filteredProfiles.length <= 1) return;
+    animateCardSwitch(() => {
+      setActiveCardIndex((prev) => {
+        const len = filteredProfiles.length;
+        return len > 0 ? ((prev % len) + 1) % len : 0;
+      });
     }, 'next');
   };
 
   const handleRewind = () => {
-    animateCardSwitch(() => {
-      if (dismissedIds.length > 0) {
+    if (dismissedIds.length > 0) {
+      animateCardSwitch(() => {
         setDismissedIds((prev) => prev.slice(0, -1));
-      } else if (filteredProfiles.length > 1) {
-        setActiveCardIndex(
-          (prev) => (prev - 1 + filteredProfiles.length) % filteredProfiles.length
-        );
-      }
-    }, 'prev');
+      }, 'prev');
+      return;
+    }
+    handlePrevRose();
   };
 
   const akwaIbomLocs = locations.filter((l) => l.isAkwaIbom);
@@ -486,48 +506,14 @@ export function DiscoveryBrowser({
                       </>
                     );
                   })()}
-
-                  {/* Modern Frosted Prev / Next Slider Buttons */}
-                  <button
-                    type="button"
-                    aria-label="Previous Rose"
-                    onClick={() =>
-                      animateCardSwitch(
-                        () =>
-                          setActiveCardIndex(
-                            (safeIndex - 1 + filteredProfiles.length) %
-                              filteredProfiles.length
-                          ),
-                        'prev'
-                      )
-                    }
-                    className="absolute -left-1 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:left-0"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Next Rose"
-                    onClick={() =>
-                      animateCardSwitch(
-                        () =>
-                          setActiveCardIndex(
-                            (safeIndex + 1) % filteredProfiles.length
-                          ),
-                        'next'
-                      )
-                    }
-                    className="absolute -right-1 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:right-0"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
                 </>
               )}
 
               {/* Active Center Slide with Gesture Drag */}
               <div
                 onPointerDown={(e) => {
+                  const target = e.target as HTMLElement | null;
+                  if (target?.closest('button, a')) return;
                   if (filteredProfiles.length <= 1) return;
                   swipeStartRef.current = e.clientX;
                 }}
@@ -539,22 +525,9 @@ export function DiscoveryBrowser({
                 onPointerUp={() => {
                   if (swipeStartRef.current === null) return;
                   if (dragOffsetX <= -50 && filteredProfiles.length > 1) {
-                    animateCardSwitch(
-                      () =>
-                        setActiveCardIndex(
-                          (safeIndex + 1) % filteredProfiles.length
-                        ),
-                      'next'
-                    );
+                    handleNextRose();
                   } else if (dragOffsetX >= 50 && filteredProfiles.length > 1) {
-                    animateCardSwitch(
-                      () =>
-                        setActiveCardIndex(
-                          (safeIndex - 1 + filteredProfiles.length) %
-                            filteredProfiles.length
-                        ),
-                      'prev'
-                    );
+                    handlePrevRose();
                   }
                   swipeStartRef.current = null;
                   setDragOffsetX(0);
@@ -644,20 +617,27 @@ export function DiscoveryBrowser({
                       </Link>
                     </div>
 
-                    {/* Tactile Bottom Action Strip inside Card */}
-                    <div className="mt-4 flex items-center justify-center gap-3 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3.5">
+                    {/* Tactile Bottom Action Strip inside Card: Symmetric Back & Forward + Skip / Save / Profile */}
+                    <div className="mt-4 flex items-center justify-center gap-2.5 border-t hairline-rose pt-4 sm:mt-5 sm:gap-3">
                       <button
                         type="button"
                         onClick={handleRewind}
-                        title="Previous / Undo"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
+                        disabled={filteredProfiles.length <= 1 && dismissedIds.length === 0}
+                        aria-label="Back to previous Rose"
+                        title="Back / Previous Rose"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40"
                       >
-                        <RotateCcw className="h-4 w-4" />
+                        {dismissedIds.length > 0 ? (
+                          <RotateCcw className="h-4 w-4" />
+                        ) : (
+                          <ChevronLeft className="h-4.5 w-4.5" />
+                        )}
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleDismissCurrent(spotlightProfile.id)}
+                        aria-label="Skip for now"
                         title="Skip for now"
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-rose-300 hover:bg-rose-950/60 active:scale-90"
                       >
@@ -669,13 +649,10 @@ export function DiscoveryBrowser({
                         onClick={() => {
                           toggleRemember(spotlightProfile.id);
                           if (filteredProfiles.length > 1) {
-                            animateCardSwitch(
-                              () =>
-                                setActiveCardIndex((i) => (i + 1) % filteredProfiles.length),
-                              'next'
-                            );
+                            handleNextRose();
                           }
                         }}
+                        aria-label="Save Rose"
                         title="Save Rose"
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-90 ${
                           rememberedIds.includes(spotlightProfile.id)
@@ -688,40 +665,104 @@ export function DiscoveryBrowser({
 
                       <Link
                         href={`/profiles/${spotlightProfile.id}`}
+                        aria-label="Open full profile"
                         title="Open full profile"
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/22 bg-black/20 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-white/50 hover:bg-black/35 active:scale-90"
                       >
                         <Link2 className="h-4 w-4" />
                       </Link>
+
+                      <button
+                        type="button"
+                        onClick={handleNextRose}
+                        disabled={filteredProfiles.length <= 1}
+                        aria-label="Forward to next Rose"
+                        title="Forward / Next Rose"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40"
+                      >
+                        <ChevronRight className="h-4.5 w-4.5" />
+                      </button>
                     </div>
                   </div>
                 </InteractiveTiltSurface>
               </div>
 
-              {/* Modern Capsule Pagination Dots */}
+              {/* Side Prev / Next Slider Buttons — rendered above 3D card at z-30 for crisp clickability */}
               {filteredProfiles.length > 1 && (
-                <div className="mt-4 flex items-center justify-center gap-1.5">
-                  {filteredProfiles.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-label={`Slide to ${item.nickname}`}
-                      onClick={() =>
-                        animateCardSwitch(
-                          () => setActiveCardIndex(idx),
-                          idx > safeIndex ? 'next' : 'prev'
-                        )
-                      }
-                      className={`h-2 rounded-full transition-all duration-300 ${
-                        idx === safeIndex
-                          ? 'w-8 bg-gradient-to-r from-[#FDA4BA] to-[#F43F6E] shadow-[0_0_10px_rgba(244,63,110,0.75)]'
-                          : 'w-2 bg-white/25 hover:bg-white/50'
-                      }`}
-                    />
-                  ))}
-                  <span className="ml-2 text-[11px] font-medium tabular-nums text-[#FFD4E0]/75">
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous Rose"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrevRose();
+                    }}
+                    className="absolute left-1 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/65 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:left-0"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next Rose"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNextRose();
+                    }}
+                    className="absolute right-1 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/65 text-white shadow-xl backdrop-blur-md transition hover:scale-110 hover:border-[#FDA4BA] hover:bg-[#E11D48] active:scale-95 sm:right-0"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+
+              {/* Modern Capsule Pagination Bar with Back / Forward Controls */}
+              {filteredProfiles.length > 1 && (
+                <div className="mt-4 flex items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handlePrevRose}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>Back</span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    {filteredProfiles.map((item, idx) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-label={`Slide to ${item.nickname}`}
+                        onClick={() =>
+                          animateCardSwitch(
+                            () => setActiveCardIndex(idx),
+                            idx > safeIndex ? 'next' : 'prev'
+                          )
+                        }
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          idx === safeIndex
+                            ? 'w-7 bg-gradient-to-r from-[#FDA4BA] to-[#F43F6E] shadow-[0_0_10px_rgba(244,63,110,0.75)]'
+                            : 'w-2 bg-white/25 hover:bg-white/50'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <span className="text-[11px] font-medium tabular-nums text-[#FFD4E0]/80">
                     {safeIndex + 1} / {filteredProfiles.length}
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={handleNextRose}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/35 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:border-[#FDA4BA]/60 hover:bg-[#E11D48] hover:text-white active:scale-95"
+                  >
+                    <span>Forward</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
             </div>

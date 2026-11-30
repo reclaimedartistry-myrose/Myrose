@@ -304,20 +304,15 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
 
           <nav
             aria-label="Primary bottom navigation"
-            className={`fixed bottom-5 right-4 z-50 flex flex-col items-end gap-2.5 transition-all duration-300 sm:bottom-6 sm:right-6 ${
+            className={`pointer-events-none fixed bottom-5 right-4 z-50 flex flex-col items-end gap-2.5 transition-all duration-300 sm:bottom-6 sm:right-6 ${
               scrollingActive && !fabOpen ? 'scale-90 opacity-70' : 'scale-100 opacity-100'
             }`}
             style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
-            {/* Staggered Fan-Out Menu Pills */}
-            <div
-              className={`flex flex-col items-end gap-2 transition-all duration-250 ${
-                fabOpen
-                  ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
-                  : 'pointer-events-none translate-y-4 scale-95 opacity-0'
-              }`}
-            >
-              {/* Sign Out Quick Pill */}
+            {/* Staggered Fan-Out Menu Pills — only mounted when open so right-side controls stay 100% clickable */}
+            {fabOpen && (
+              <div className="pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200">
+                {/* Sign Out Quick Pill */}
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -421,7 +416,8 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                   <Sparkles className="h-3.5 w-3.5" />
                 </span>
               </Link>
-            </div>
+              </div>
+            )}
 
             {/* Corner Floating Rose Trigger Button */}
             <button
@@ -429,7 +425,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
               onClick={() => setFabOpen((v) => !v)}
               aria-expanded={fabOpen}
               aria-label={fabOpen ? 'Close quick menu' : 'Open Rose menu'}
-              className="group relative flex h-14 w-14 items-center justify-center rounded-full border border-[#FFA3BC]/45 bg-gradient-to-b from-[#E11D48] via-[#9E0E35] to-[#3B0615] shadow-[0_12px_32px_rgba(225,29,72,0.62)] ring-4 ring-[#0D0407]/85 transition-all duration-300 hover:scale-108 hover:shadow-[0_14px_38px_rgba(244,63,110,0.82)] active:scale-92"
+              className="pointer-events-auto group relative flex h-14 w-14 items-center justify-center rounded-full border border-[#FFA3BC]/45 bg-gradient-to-b from-[#E11D48] via-[#9E0E35] to-[#3B0615] shadow-[0_12px_32px_rgba(225,29,72,0.62)] ring-4 ring-[#0D0407]/85 transition-all duration-300 hover:scale-108 hover:shadow-[0_14px_38px_rgba(244,63,110,0.82)] active:scale-92"
             >
               {fabOpen ? (
                 <X className="h-6 w-6 text-white transition-transform duration-200 rotate-0" />
