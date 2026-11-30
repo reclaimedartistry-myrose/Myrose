@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Ban, Flag, X } from '@/components/PremiumIcons';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
@@ -28,6 +29,11 @@ export function ProfileGalleryAndSafety({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(initiallyBlocked);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleBlockToggle = async () => {
     const nextAction = blocked ? 'unblock' : 'block';
@@ -79,7 +85,7 @@ export function ProfileGalleryAndSafety({
       />
 
       {/* Discreet Moderation Row */}
-      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-4 py-2.5 text-xs">
+      <div className="mx-auto mt-2.5 flex max-w-[300px] items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2 text-xs sm:max-w-[340px] lg:max-w-[360px]">
         <button
           type="button"
           onClick={() => setReportOpen(true)}
@@ -100,13 +106,19 @@ export function ProfileGalleryAndSafety({
       </div>
 
       {/* Velvet Report Modal */}
-      {reportOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
-        >
-          <div className="velvet-stage w-full max-w-md rounded-3xl p-6">
+      {mounted &&
+        reportOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setReportOpen(false)}
+            className="fixed inset-0 z-[90] flex h-[100dvh] w-[100vw] items-center justify-center bg-black/82 p-4 backdrop-blur-md"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="velvet-stage max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-3xl p-5 sm:p-6"
+            >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-white">Report {nickname}</h3>
               <button
@@ -172,8 +184,9 @@ export function ProfileGalleryAndSafety({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

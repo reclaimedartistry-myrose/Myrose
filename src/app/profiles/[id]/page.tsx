@@ -73,10 +73,10 @@ export default async function MemberProfileDetailPage({
 
   return (
     <PrivacyCaptureShield viewerEmail={ctx.user.email} viewerId={ctx.user.id}>
-      <section className="mx-auto max-w-4xl px-3 pb-24 pt-2 sm:px-6 sm:pb-12">
+      <section className="mx-auto max-w-4xl px-3 pb-16 pt-1.5 sm:px-6 sm:pb-12 sm:pt-3">
       <div
         data-reveal="up"
-        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-5 sm:rounded-[32px] sm:px-8 sm:py-8"
+        className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-4 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
         {/* Top Navigation Row inside Velvet Stage: All Roses + Back / Forward Rose Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -120,7 +120,7 @@ export default async function MemberProfileDetailPage({
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-7">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-12 lg:gap-7">
           {/* Left / Top Column: Circular Halo + Full Portrait Gallery & Moderation Controls */}
           <div data-reveal="scale" className="min-w-0 lg:col-span-5">
             <ProfileGalleryAndSafety

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   CalendarClock,
@@ -47,6 +48,11 @@ export function BookRoseModal({
   const [paymentOption, setPaymentOption] = useState<BookingPaymentOption>('pay_now');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (profile) {
@@ -56,7 +62,7 @@ export function BookRoseModal({
     }
   }, [profile, defaultEmail]);
 
-  if (!profile) return null;
+  if (!profile || !mounted) return null;
 
   const options = getAllBookingOptionBreakdowns(profile.priceTagNgn);
   const selectedPricing =
@@ -112,27 +118,29 @@ export function BookRoseModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`Book ${profile.nickname}`}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      data-protected-rose-stage="true"
+      className="rose-protected-scope fixed inset-0 z-[90] flex h-[100dvh] max-h-[100dvh] w-[100vw] max-w-[100vw] items-end justify-center overflow-hidden bg-black/82 p-0 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[2rem] border border-[#FF85A2]/35 bg-gradient-to-b from-[#2A0712] via-[#19040B] to-[#0D0206] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.88)] sm:rounded-[2rem] sm:p-6"
+        className="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] border border-[#FF85A2]/35 bg-gradient-to-b from-[#2A0712] via-[#19040B] to-[#0D0206] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.88)] sm:rounded-[2rem] sm:p-6"
       >
         {/* Top Close + Rose Summary Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/12 pb-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="h-13 w-13 shrink-0 overflow-hidden rounded-2xl border border-white/25 bg-[#3A0918]">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-white/25 bg-[#3A0918]">
               {profile.primaryPhotoUrl ? (
                 <img
                   src={profile.primaryPhotoUrl}
                   alt={profile.nickname}
-                  className="h-full w-full object-cover"
+                  draggable={false}
+                  className="rose-media-armor h-full w-full object-cover object-top"
                 />
               ) : null}
             </div>
@@ -379,6 +387,7 @@ export function BookRoseModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

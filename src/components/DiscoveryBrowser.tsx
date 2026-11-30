@@ -636,7 +636,7 @@ export function DiscoveryBrowser({
                         {dismissedIds.length > 0 ? (
                           <RotateCcw className="h-4 w-4" />
                         ) : (
-                          <ChevronLeft className="h-4.5 w-4.5" />
+                          <ChevronLeft className="h-4 w-4" />
                         )}
                       </button>
 
@@ -686,7 +686,7 @@ export function DiscoveryBrowser({
                         title="Forward / Next Rose"
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/25 text-[#FFE4EC] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-[#FDA4BA] hover:bg-[#E11D48] hover:text-white active:scale-90 disabled:pointer-events-none disabled:opacity-40 sm:h-10 sm:w-10"
                       >
-                        <ChevronRight className="h-4.5 w-4.5" />
+                        <ChevronRight className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
