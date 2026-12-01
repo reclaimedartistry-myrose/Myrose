@@ -29,6 +29,7 @@ interface NavbarProps {
 }
 
 function resolveScreenTitle(pathname: string): string {
+  if (pathname === '/') return 'Home';
   if (pathname.startsWith('/discover')) return 'Approved Roses';
   if (pathname.startsWith('/profiles/')) return 'Rose Profile';
   if (pathname.startsWith('/bookings')) return 'Booking Receipt';
@@ -248,7 +249,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                       { href: '/privacy', label: 'Privacy Policy' },
                     ]
                   : [
-                      { href: '/', label: 'Center Rose Home' },
+                      { href: '/', label: 'Home' },
                       ...(showFloatingRoseMenu || isAdmin
                         ? [
                             { href: '/discover', label: 'Browse Approved Roses' },

@@ -311,8 +311,10 @@ export function GlobalTalkToAgentFab({
 }) {
   const pathname = usePathname();
 
-  // Avoid duplicating /member/* (which renders its own nickname-aware FAB) or covering /admin tables.
+  // Never display Talk to an Agent on the Home page (/), avoid duplicating /member/*,
+  // and avoid covering /admin moderation tables.
   if (
+    pathname === '/' ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/member/dashboard') ||
     pathname.startsWith('/member/application') ||

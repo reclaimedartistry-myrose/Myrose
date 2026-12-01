@@ -25,6 +25,10 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
     >
       <div className="mx-auto max-w-3xl px-4 text-center">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium text-[#8C616F]">
+          <Link href="/" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
+            Home
+          </Link>
+          <span>•</span>
           <Link href="/about" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             About
           </Link>

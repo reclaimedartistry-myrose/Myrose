@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
 import { MinimalRoseCanvas } from '@/components/MinimalRoseCanvas';
+
+export const metadata: Metadata = {
+  title: {
+    absolute: 'Home',
+  },
+};
 
 export default async function HomePage() {
   const ctx = await getAuthContext();
