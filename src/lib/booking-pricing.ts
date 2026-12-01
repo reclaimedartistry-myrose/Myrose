@@ -38,12 +38,14 @@ export function formatBookingDurationType(
   type?: BookingDurationType | string | null,
   bookingDays?: number | null
 ): string {
-  const baseLabel = type === 'overnight' ? 'Overnight' : 'Short Time';
+  if (type !== 'overnight') {
+    return 'Short Time';
+  }
   if (bookingDays === undefined || bookingDays === null) {
-    return baseLabel;
+    return 'Overnight';
   }
   const days = clampBookingDays(bookingDays);
-  return `${baseLabel} • ${days} ${days === 1 ? 'Day' : 'Days'}`;
+  return `Overnight • ${days} ${days === 1 ? 'Day' : 'Days'}`;
 }
 
 export interface LiveRoseAvailabilityInfo {

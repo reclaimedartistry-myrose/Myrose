@@ -126,12 +126,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const bookingDays = clampBookingDays(data.bookingDays);
-  const unitPriceNgn =
+  // Short Time is strictly a few hours (always 1 session); Number of Days applies only to Overnight
+  const bookingDays =
+    data.bookingType === 'overnight' ? clampBookingDays(data.bookingDays) : 1;
+  const selectedBasePriceNgn =
     data.bookingType === 'overnight'
-      ? clampOvernightPrice(profile.overnightPriceNgn)
+      ? clampOvernightPrice(profile.overnightPriceNgn) * bookingDays
       : clampShortTimePrice(profile.shortTimePriceNgn);
-  const selectedBasePriceNgn = unitPriceNgn * bookingDays;
 
   const pricing = computeBookingPricing(selectedBasePriceNgn, data.paymentOption);
   const customerSafePricing = toCustomerSafePricing(pricing);

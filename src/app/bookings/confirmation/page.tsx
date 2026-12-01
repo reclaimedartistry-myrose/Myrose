@@ -115,8 +115,9 @@ function BookingConfirmationContent() {
           <p className="mt-1 font-mono text-xs text-[#FFD4E0]">
             Booking Code: <strong>{booking.bookingCode}</strong> •{' '}
             <strong>
-              {booking.bookingType === 'overnight' ? 'Overnight' : 'Short Time'} •{' '}
-              {booking.bookingDays || 1} {(booking.bookingDays || 1) === 1 ? 'Day' : 'Days'}
+              {booking.bookingType === 'overnight'
+                ? `Overnight • ${booking.bookingDays || 1} ${(booking.bookingDays || 1) === 1 ? 'Day' : 'Days'}`
+                : 'Short Time'}
             </strong>
           </p>
         </div>
