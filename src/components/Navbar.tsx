@@ -293,8 +293,8 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
               </nav>
             </div>
 
-            <div className="mt-6 border-t border-[#FF85A2]/14 pt-4">
-              {user ? (
+            {user && (
+              <div className="mt-6 border-t border-[#FF85A2]/14 pt-4">
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -303,16 +303,8 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                   <LogOut className="h-3.5 w-3.5 shrink-0" />
                   Sign Out
                 </button>
-              ) : (
-                <Link
-                  href="/admin/login"
-                  onClick={() => setDrawerOpen(false)}
-                  className="block text-center text-xs font-medium text-[#A97B89] hover:text-white"
-                >
-                  Staff Administrator Sign-In →
-                </Link>
-              )}
-            </div>
+              </div>
+            )}
           </aside>
         </div>
       )}

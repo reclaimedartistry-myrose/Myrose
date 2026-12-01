@@ -66,7 +66,7 @@ export function PwaInstallPrompt() {
   };
 
   return (
-    <div className="fixed bottom-5 left-3 right-20 z-30 max-w-xs sm:left-6 sm:right-auto">
+    <div className="fixed bottom-20 left-3 right-3 z-30 max-w-xs sm:left-6 sm:right-auto">
       <div className="velvet-card rounded-2xl p-3.5">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">

@@ -19,7 +19,7 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
 
   return (
     <footer
-      className={`relative z-10 pt-5 ${hasBottomDock ? 'pb-20' : 'pb-6'} ${
+      className={`relative z-10 pb-20 pt-5 ${
         isLockedMobileStage ? 'hidden md:block' : ''
       }`}
     >
@@ -43,10 +43,6 @@ export function Footer({ hasBottomDock = false }: { hasBottomDock?: boolean }) {
           <span>•</span>
           <Link href="/contact" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
             Support
-          </Link>
-          <span>•</span>
-          <Link href="/admin/login" className="whitespace-nowrap transition hover:-translate-y-0.5 hover:text-[#FFE4EC]">
-            Staff
           </Link>
         </div>
         <p className="mt-2 text-[10px] leading-relaxed tracking-wide text-[#5E3B47]">
