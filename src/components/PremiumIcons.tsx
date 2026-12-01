@@ -36,6 +36,7 @@ import {
   Film as LucideFilm,
   Flag as LucideFlag,
   Globe as LucideGlobe,
+  GripVertical as LucideGripVertical,
   Headset as LucideHeadset,
   Heart as LucideHeart,
   History as LucideHistory,
@@ -184,3 +185,4 @@ export const WifiOff = createCleanIcon(LucideWifiOff);
 export const Minus = createCleanIcon(LucideMinus);
 export const Plus = createCleanIcon(LucidePlus);
 export const Copy = createCleanIcon(LucideCopy);
+export const GripVertical = createCleanIcon(LucideGripVertical);
