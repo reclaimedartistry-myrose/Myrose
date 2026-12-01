@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Clock } from '@/components/PremiumIcons';
 import { getLiveRoseAvailability } from '@/lib/booking-pricing';
+import { showActionToast } from '@/components/ActionToast';
 import type { RoseAvailabilityStatus } from '@/lib/types';
 
 interface MemberAvailabilityManagerProps {
@@ -91,7 +92,16 @@ export function MemberAvailabilityManager({
         setHoursInput(String(data.bookedHours));
       }
       setNowMs(Date.now());
-      setFeedback(data.notice || 'Availability updated.');
+      const msg = data.notice || 'Availability updated.';
+      setFeedback(msg);
+      showActionToast({
+        tone: (data.availabilityStatus || nextStatus) === 'available' ? 'success' : 'warning',
+        title:
+          (data.availabilityStatus || nextStatus) === 'available'
+            ? 'Status set to Available'
+            : `Status set to Booked (${data.bookedHours || targetHours}h)`,
+        detail: msg,
+      });
       router.refresh();
     } catch {
       setSaving(false);

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, Mail, Sparkles } from '@/components/PremiumIcons';
+import { showActionToast } from '@/components/ActionToast';
 
 function MemberRegisterContent() {
   const router = useRouter();
@@ -18,7 +19,6 @@ function MemberRegisterContent() {
   const [code, setCode] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
-  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +39,6 @@ function MemberRegisterContent() {
       const data = (await res.json()) as {
         authorised?: boolean;
         error?: string;
-        sandboxOtpPreview?: string;
       };
       setLoading(false);
       if (!res.ok || !data.authorised) {
@@ -49,9 +48,11 @@ function MemberRegisterContent() {
         );
         return;
       }
-      if (data.sandboxOtpPreview) {
-        setSandboxOtp(data.sandboxOtpPreview);
-      }
+      showActionToast({
+        tone: 'success',
+        title: 'Pre-approved email verified',
+        detail: 'Check your email for the 6-digit verification code to create your account.',
+      });
       setStep('verify_create');
     } catch {
       setLoading(false);
@@ -85,6 +86,11 @@ function MemberRegisterContent() {
         setError(data.error || 'Could not complete registration.');
         return;
       }
+      showActionToast({
+        tone: 'success',
+        title: 'Member account registered & logged in successfully',
+        detail: 'Complete your verification application below.',
+      });
       router.push(data.redirectTo || '/member/application');
       router.refresh();
     } catch {
@@ -137,31 +143,6 @@ function MemberRegisterContent() {
               {loading ? 'Checking Authorisation...' : 'Verify Email Authorisation'}
               <ArrowRight className="h-4 w-4" />
             </button>
-
-            <details className="rounded-2xl border border-white/14 bg-warmwhite p-3.5 text-xs text-charcoal-secondary">
-              <summary className="cursor-pointer font-semibold text-charcoal">
-                Sample Pre-Approved Emails (For Testing)
-              </summary>
-              <div className="mt-2 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => setEmail('invite.rose@myrose.ng')}
-                  className="block font-mono text-burgundy-700 underline"
-                >
-                  invite.rose@myrose.ng
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEmail('saviour.uyo@myrose.ng')}
-                  className="block font-mono text-burgundy-700 underline"
-                >
-                  saviour.uyo@myrose.ng
-                </button>
-                <p className="text-[11px] text-charcoal-muted">
-                  Or add any email in the Administrator Approved Email Management panel.
-                </p>
-              </div>
-            </details>
           </form>
         ) : (
           <form onSubmit={handleCompleteRegistration} className="mt-6 space-y-4">
@@ -170,20 +151,6 @@ function MemberRegisterContent() {
               <strong>{email}</strong> is authorised! Complete verification below to access your
               application form.
             </div>
-
-            {sandboxOtp && !urlToken && (
-              <div className="rounded-2xl border border-burgundy-200 bg-burgundy-50 p-3.5 text-xs text-burgundy-900">
-                <strong>Sandbox Mail Preview:</strong> Verification Code is{' '}
-                <button
-                  type="button"
-                  onClick={() => setCode(sandboxOtp)}
-                  className="rounded bg-[#22060F]/85 px-2 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
-                >
-                  {sandboxOtp}
-                </button>{' '}
-                (click to fill).
-              </div>
-            )}
 
             {!urlToken && (
               <div>

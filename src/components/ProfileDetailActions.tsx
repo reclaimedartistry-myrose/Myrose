@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Ban, Flag, X } from '@/components/PremiumIcons';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
+import { showActionToast } from '@/components/ActionToast';
 import type { PublicPhoto } from '@/lib/types';
 
 interface ProfileDetailClientProps {
@@ -44,6 +45,10 @@ export function ProfileGalleryAndSafety({
     });
     if (res.ok) {
       setBlocked(!blocked);
+      showActionToast({
+        tone: nextAction === 'block' ? 'warning' : 'info',
+        title: nextAction === 'block' ? `${nickname} hidden from your feed` : `${nickname} unblocked`,
+      });
       if (nextAction === 'block') {
         router.push('/discover');
         router.refresh();
@@ -68,6 +73,11 @@ export function ProfileGalleryAndSafety({
     setSubmitting(false);
     if (res.ok && data.ok) {
       setFeedback(data.message || 'Report submitted.');
+      showActionToast({
+        tone: 'success',
+        title: 'Safety report submitted',
+        detail: 'Our moderation team has been notified.',
+      });
       setDescription('');
       setTimeout(() => setReportOpen(false), 1800);
     } else {

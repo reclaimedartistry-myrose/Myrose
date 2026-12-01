@@ -107,7 +107,9 @@ export async function GET(req: NextRequest) {
       requestedNext: parsedState.next,
     });
 
-    const res = NextResponse.redirect(new URL(targetPath, origin));
+    const destUrl = new URL(targetPath, origin);
+    destUrl.searchParams.set('toast', 'google_logged_in');
+    const res = NextResponse.redirect(destUrl);
     await attachSessionAndPassCookies(res, userId, userRole);
     return res;
   } catch (err) {

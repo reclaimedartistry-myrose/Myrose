@@ -161,7 +161,8 @@ export function BookRoseModal({
       }
 
       if (data.redirectUrl) {
-        window.location.href = data.redirectUrl;
+        const sep = data.redirectUrl.includes('?') ? '&' : '?';
+        window.location.href = `${data.redirectUrl}${sep}toast=booking_confirmed`;
         return;
       }
     } catch {

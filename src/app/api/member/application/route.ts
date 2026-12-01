@@ -224,16 +224,28 @@ export async function PUT(req: NextRequest) {
     .prepare(`SELECT status FROM profile_applications WHERE user_id = ? LIMIT 1`)
     .get(ctx.user.id) as { status: string } | undefined;
 
+  const currentProfile = db
+    .prepare(`SELECT status FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as { status: string } | undefined;
+
+  const isAlreadyApproved =
+    currentApp?.status === 'approved' || currentProfile?.status === 'approved';
+  const isCurrentlySuspended = currentProfile?.status === 'suspended';
+
   let nextProfileStatus = 'draft';
   let nextAppStatus = currentApp?.status || 'draft';
 
-  if (body.action === 'submit') {
-    nextProfileStatus = 'pending_review';
-    nextAppStatus = 'pending_review';
-  } else if (currentApp?.status === 'approved') {
-    // Editing while approved triggers review to ensure moderation safety
+  if (isCurrentlySuspended) {
+    // Suspended accounts cannot re-queue themselves for approval
+    nextProfileStatus = 'suspended';
+    nextAppStatus = currentApp?.status === 'approved' ? 'approved' : currentApp?.status || 'draft';
+  } else if (isAlreadyApproved) {
+    // Once an account is approved, profile updates keep it approved and NEVER re-enter approval queue
     nextProfileStatus = 'approved';
     nextAppStatus = 'approved';
+  } else if (body.action === 'submit') {
+    nextProfileStatus = 'pending_review';
+    nextAppStatus = 'pending_review';
   } else if (currentApp?.status === 'corrections_requested') {
     nextProfileStatus = 'draft';
     nextAppStatus = 'corrections_requested';
@@ -360,7 +372,7 @@ export async function PUT(req: NextRequest) {
     ctx.user.id
   );
 
-  if (body.action === 'submit') {
+  if (body.action === 'submit' && !isAlreadyApproved && !isCurrentlySuspended) {
     const settings = getPlatformSettings();
     await sendPlatformNotification({
       userId: ctx.user.id,
@@ -393,6 +405,9 @@ export async function PUT(req: NextRequest) {
     ok: true,
     status: nextAppStatus,
     lastSavedAt: nowIso,
+    message: isAlreadyApproved
+      ? 'Your approved profile changes have been saved and published immediately.'
+      : 'Your application progress has been saved.',
   });
 }
 

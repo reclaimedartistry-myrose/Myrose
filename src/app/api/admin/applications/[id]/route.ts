@@ -100,9 +100,10 @@ export async function PATCH(
 
   const appRow = db
     .prepare(
-      `SELECT pa.*, u.email, u.full_name
+      `SELECT pa.*, u.email, u.full_name, mp.status AS current_profile_status
        FROM profile_applications pa
        JOIN users u ON u.id = pa.user_id
+       LEFT JOIN member_profiles mp ON mp.id = pa.profile_id
        WHERE pa.id = ? OR pa.profile_id = ? OR pa.user_id = ?
        LIMIT 1`
     )
@@ -120,6 +121,19 @@ export async function PATCH(
   const notes = sanitizeText(body.notes, 1000);
 
   if (body.action === 'approve') {
+    if (
+      String(appRow.status) === 'approved' ||
+      String(appRow.current_profile_status) === 'approved'
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'This account is already approved and published. Manage it under Profile Management instead.',
+        },
+        { status: 400 }
+      );
+    }
+
     db.prepare(
       `UPDATE profile_applications
        SET status = 'approved', admin_notes = ?, correction_notes = NULL, reviewed_by = ?, reviewed_at = ?, updated_at = ?
@@ -150,7 +164,11 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/dashboard`,
     });
 
-    return NextResponse.json({ ok: true, status: 'approved' });
+    return NextResponse.json({
+      ok: true,
+      status: 'approved',
+      message: 'Account approved successfully! Profile is now published and removed from the approval queue.',
+    });
   }
 
   if (body.action === 'reject') {

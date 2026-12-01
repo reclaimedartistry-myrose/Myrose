@@ -10,6 +10,7 @@ import { InteractiveEffectsLayer } from '@/components/InteractiveEffectsLayer';
 import { GlobalTalkToAgentFab } from '@/components/TalkToAgentFab';
 import { CookieConsentBanner } from '@/components/CookieConsentBanner';
 import { GoogleAdsenseGuard } from '@/components/GoogleAdsenseGuard';
+import { ActionToastViewport } from '@/components/ActionToast';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +54,7 @@ export default async function RootLayout({
     <html lang="en" className="dark">
       <body className="flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex-col overflow-hidden overscroll-none bg-[#0D0407] text-[#FFF6F8] antialiased selection:bg-[#E11D48] selection:text-white md:h-auto md:max-h-none md:min-h-screen md:overflow-x-clip md:overflow-y-visible">
         <InteractiveEffectsLayer />
+        <ActionToastViewport />
         <Navbar
           user={ctx.user}
           isAdmin={ctx.isAdmin}

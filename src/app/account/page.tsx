@@ -13,6 +13,7 @@ import {
   User,
 } from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
+import { showActionToast } from '@/components/ActionToast';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type { ActiveMembershipInfo, SessionUser } from '@/lib/types';
 
@@ -96,6 +97,10 @@ export default function CustomerAccountPage() {
     setCurrentPassword('');
     setNewPassword('');
     setMessage('Your account settings have been saved.');
+    showActionToast({
+      tone: 'success',
+      title: 'Account settings saved successfully',
+    });
     fetchAccount();
   };
 
@@ -104,6 +109,10 @@ export default function CustomerAccountPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileId, action: 'unblock' }),
+    });
+    showActionToast({
+      tone: 'info',
+      title: 'Profile unblocked',
     });
     fetchAccount();
   };

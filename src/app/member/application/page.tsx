@@ -15,6 +15,7 @@ import {
 } from '@/components/PremiumIcons';
 import { AKWA_IBOM_LGAS, NIGERIAN_STATES } from '@/lib/locations-data';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';
+import { showActionToast } from '@/components/ActionToast';
 
 const SUGGESTED_INTERESTS = [
   'Fine Dining',
@@ -285,6 +286,11 @@ export default function MemberApplicationFormPage() {
     const data = await res.json();
     setSavingDraft(false);
     if (data.lastSavedAt) setLastSavedAt(data.lastSavedAt);
+    showActionToast({
+      tone: 'success',
+      title: appStatus === 'approved' ? 'Profile changes saved' : 'Application draft saved',
+      detail: 'Your latest information has been stored.',
+    });
   };
 
   const handlePhotoUpload = async (
@@ -308,12 +314,20 @@ export default function MemberApplicationFormPage() {
       setError(data.error || 'Photo upload failed.');
       return;
     }
+    showActionToast({
+      tone: 'success',
+      title: 'Photograph uploaded successfully',
+    });
     loadApplication();
   };
 
   const handleDeletePhoto = async (photoId: string) => {
     await fetch(`/api/member/upload?photoId=${encodeURIComponent(photoId)}`, {
       method: 'DELETE',
+    });
+    showActionToast({
+      tone: 'info',
+      title: 'Photograph removed',
     });
     loadApplication();
   };
@@ -336,6 +350,10 @@ export default function MemberApplicationFormPage() {
       return;
     }
     setIdDocUploaded(true);
+    showActionToast({
+      tone: 'success',
+      title: 'Verification document uploaded',
+    });
   };
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
@@ -350,6 +368,7 @@ export default function MemberApplicationFormPage() {
     });
     const data = (await res.json()) as {
       ok?: boolean;
+      status?: string;
       message?: string;
       error?: string;
     };
@@ -361,11 +380,29 @@ export default function MemberApplicationFormPage() {
       return;
     }
 
-    setSubmittedBanner(
-      data.message ||
-        'Your application has been submitted successfully. Our team will review your information and notify you once a decision has been made.'
-    );
-    setAppStatus('pending_review');
+    const nextStatus = data.status || (appStatus === 'approved' ? 'approved' : 'pending_review');
+    setAppStatus(nextStatus);
+
+    if (nextStatus === 'approved') {
+      showActionToast({
+        tone: 'success',
+        title: 'Approved profile updated successfully',
+        detail: 'Your changes are live immediately.',
+      });
+      setSubmittedBanner(
+        data.message || 'Your approved profile changes have been saved and published immediately.'
+      );
+    } else {
+      showActionToast({
+        tone: 'success',
+        title: 'Application submitted for review',
+        detail: 'Our curation team will notify you once reviewed.',
+      });
+      setSubmittedBanner(
+        data.message ||
+          'Your application has been submitted successfully. Our team will review your information and notify you once a decision has been made.'
+      );
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -395,7 +432,7 @@ export default function MemberApplicationFormPage() {
             <CheckCircle2 className="h-9 w-9" />
           </div>
           <h1 className="mt-5 text-3xl font-bold text-charcoal">
-            Application Submitted
+            {appStatus === 'approved' ? 'Profile Updated' : 'Application Submitted'}
           </h1>
           <p className="mt-3 text-base leading-relaxed text-charcoal-secondary">
             {submittedBanner}
@@ -479,7 +516,7 @@ export default function MemberApplicationFormPage() {
                 required
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
-                placeholder="e.g. Imaobong"
+                placeholder="Your chosen display name"
                 className="input-rose"
               />
             </div>
@@ -1057,17 +1094,25 @@ export default function MemberApplicationFormPage() {
           </div>
 
           <div className="mt-7 flex flex-wrap items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={handleManualSaveDraft}
-              className="btn-outline-rose"
-            >
-              <Save className="h-4 w-4" />
-              Save Incomplete Progress
-            </button>
+            {appStatus !== 'approved' && (
+              <button
+                type="button"
+                onClick={handleManualSaveDraft}
+                className="btn-outline-rose"
+              >
+                <Save className="h-4 w-4" />
+                Save Incomplete Progress
+              </button>
+            )}
             <button type="submit" disabled={submitting} className="btn-burgundy px-8 py-3.5">
               <Send className="h-4 w-4" />
-              {submitting ? 'Submitting for Review...' : 'Submit Application for Review'}
+              {submitting
+                ? appStatus === 'approved'
+                  ? 'Saving Changes...'
+                  : 'Submitting for Review...'
+                : appStatus === 'approved'
+                  ? 'Save Approved Profile Changes'
+                  : 'Submit Application for Review'}
             </button>
           </div>
         </section>

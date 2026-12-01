@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, generateOtpCode, generateSecureToken } from '@/lib/security';
-import { isResendConfigured, sendPlatformNotification } from '@/lib/email';
+import { sendPlatformNotification } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for') || 'local';
@@ -84,6 +84,5 @@ export async function POST(req: NextRequest) {
     authorised: true,
     email,
     message: 'Verification code sent to your pre-approved email address.',
-    sandboxOtpPreview: isResendConfigured() ? undefined : otpCode,
   });
 }

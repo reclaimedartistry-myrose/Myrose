@@ -8,7 +8,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   }
 
-  const statusFilter = req.nextUrl.searchParams.get('status') || 'all';
+  const scope = req.nextUrl.searchParams.get('scope') || 'queue';
+  const statusFilter = req.nextUrl.searchParams.get('status') || 'queue';
   const db = getDb();
 
   const apps = db
@@ -61,14 +62,37 @@ export async function GET(req: NextRequest) {
     )
     .all();
 
-  const filtered =
-    statusFilter === 'all'
-      ? apps
-      : apps.filter(
-          (a) =>
-            String(a.application_status) === statusFilter ||
-            String(a.profile_status) === statusFilter
-        );
+  let filtered = apps;
+
+  if (scope === 'profiles') {
+    // Published & suspended profiles live exclusively in Profile Management (/admin/profiles)
+    filtered = apps.filter((a) =>
+      ['approved', 'suspended'].includes(String(a.profile_status))
+    );
+  } else {
+    // Application Approval Queue: once an account is approved (or suspended post-approval),
+    // it MUST NEVER appear for approval again!
+    const unapprovedApps = apps.filter(
+      (a) =>
+        String(a.application_status) !== 'approved' &&
+        String(a.profile_status) !== 'approved' &&
+        String(a.profile_status) !== 'suspended'
+    );
+
+    if (statusFilter === 'queue' || statusFilter === 'all') {
+      filtered = unapprovedApps.filter((a) =>
+        ['pending_review', 'corrections_requested', 'draft'].includes(
+          String(a.application_status)
+        )
+      );
+    } else {
+      filtered = unapprovedApps.filter(
+        (a) =>
+          String(a.application_status) === statusFilter ||
+          String(a.profile_status) === statusFilter
+      );
+    }
+  }
 
   return NextResponse.json({
     applications: filtered,

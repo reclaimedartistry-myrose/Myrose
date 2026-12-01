@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
+import { showActionToast } from '@/components/ActionToast';
 import type { ActiveMembershipInfo } from '@/lib/types';
 
 function PaymentConfirmationContent() {
@@ -41,9 +42,14 @@ function PaymentConfirmationContent() {
             setMembership(data.membership);
             setAmountNgn(data.amountNgn || 0);
             setMessage(data.message || 'Payment verified.');
+            showActionToast({
+              tone: 'success',
+              title: '24-Hour Discovery Pass activated!',
+              detail: 'Full verified Rose discovery is now unlocked.',
+            });
             router.refresh();
             setTimeout(() => {
-              router.replace('/discover');
+              router.replace('/discover?toast=pass_activated');
             }, 1100);
           } else {
             setStatus('failed');

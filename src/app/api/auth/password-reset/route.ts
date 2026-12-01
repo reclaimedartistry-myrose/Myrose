@@ -7,7 +7,7 @@ import {
   generateSecureToken,
   hashPassword,
 } from '@/lib/security';
-import { isResendConfigured, sendPlatformNotification } from '@/lib/email';
+import { sendPlatformNotification } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for') || 'local';
@@ -68,7 +68,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       message: 'A 6-digit recovery code has been sent to your email.',
-      sandboxOtpPreview: isResendConfigured() ? undefined : code,
     });
   }
 

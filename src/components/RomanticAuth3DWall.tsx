@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from '@/components/PremiumIcons';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
+import { showActionToast } from '@/components/ActionToast';
 
 type AuthFace = 'signin' | 'signup';
 type SignInSubView = 'default' | 'forgot_request' | 'forgot_confirm' | 'verify_otp';
@@ -48,6 +49,11 @@ interface RomanticAuth3DWallProps {
   googleClientId?: string | null;
 }
 
+function appendToastParam(rawPath: string, toastCode: string): string {
+  const sep = rawPath.includes('?') ? '&' : '?';
+  return `${rawPath}${sep}toast=${encodeURIComponent(toastCode)}`;
+}
+
 export function RomanticAuth3DWall({
   initialMode = 'signin',
   nextRedirect = null,
@@ -77,7 +83,6 @@ export function RomanticAuth3DWall({
   const [pendingEmail, setPendingEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -111,7 +116,9 @@ export function RomanticAuth3DWall({
           setGoogleLoading(false);
           return;
         }
-        window.location.assign(data.redirectTo || '/membership/paywall');
+        window.location.assign(
+          appendToastParam(data.redirectTo || '/membership/paywall', 'google_logged_in')
+        );
       } catch {
         setError('Connection interrupted during Google sign-in. Please try again.');
         setGoogleLoading(false);
@@ -218,12 +225,7 @@ export function RomanticAuth3DWall({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'send', email: loginEmail }),
-        })
-          .then((r) => r.json())
-          .then((d: { sandboxOtpPreview?: string }) => {
-            if (d.sandboxOtpPreview) setSandboxOtp(d.sandboxOtpPreview);
-          })
-          .catch(() => {});
+        }).catch(() => {});
         setSubView('verify_otp');
         setInfoMessage('Please verify your 6-digit email code to continue.');
         setLoading(false);
@@ -232,7 +234,7 @@ export function RomanticAuth3DWall({
 
       const target =
         effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/membership/paywall';
-      window.location.assign(target);
+      window.location.assign(appendToastParam(target, 'logged_in'));
     } catch {
       setError('Connection error while signing in. Please try again.');
       setLoading(false);
@@ -263,7 +265,6 @@ export function RomanticAuth3DWall({
         ok?: boolean;
         error?: string;
         email?: string;
-        sandboxOtpPreview?: string;
       };
 
       if (!res.ok || !data.ok) {
@@ -273,12 +274,14 @@ export function RomanticAuth3DWall({
       }
 
       setPendingEmail(data.email || regEmail.toLowerCase().trim());
-      if (data.sandboxOtpPreview) {
-        setSandboxOtp(data.sandboxOtpPreview);
-      }
       setFace('signin');
       setSubView('verify_otp');
-      setInfoMessage('Enter the 6-digit verification code sent to your email to continue.');
+      setInfoMessage('Account created! Enter the 6-digit verification code sent to your email.');
+      showActionToast({
+        tone: 'success',
+        title: 'Account created successfully',
+        detail: 'Check your email for your 6-digit verification code.',
+      });
       setLoading(false);
     } catch {
       setError('Connection error during registration.');
@@ -313,6 +316,11 @@ export function RomanticAuth3DWall({
         return;
       }
 
+      showActionToast({
+        tone: 'success',
+        title: 'Email verified & logged in successfully',
+        detail: 'Welcome to MY ROSE.',
+      });
       router.push(effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/');
       router.refresh();
     } catch {
@@ -335,7 +343,6 @@ export function RomanticAuth3DWall({
         ok?: boolean;
         error?: string;
         message?: string;
-        sandboxOtpPreview?: string;
       };
       if (!res.ok || !data.ok) {
         setError(data.error || 'Could not send reset code.');
@@ -343,8 +350,12 @@ export function RomanticAuth3DWall({
         return;
       }
       setPendingEmail(loginEmail.toLowerCase().trim());
-      if (data.sandboxOtpPreview) setSandboxOtp(data.sandboxOtpPreview);
       setInfoMessage(data.message || 'Check your email for a 6-digit recovery code.');
+      showActionToast({
+        tone: 'info',
+        title: 'Recovery code sent',
+        detail: 'Check your email inbox for the 6-digit code.',
+      });
       setSubView('forgot_confirm');
       setLoading(false);
     } catch {
@@ -375,6 +386,11 @@ export function RomanticAuth3DWall({
         return;
       }
       setInfoMessage('Password updated. Sign in with your new password.');
+      showActionToast({
+        tone: 'success',
+        title: 'Password updated successfully',
+        detail: 'Sign in with your new password.',
+      });
       setSubView('default');
       setOtpCode('');
       setNewPassword('');
@@ -383,14 +399,6 @@ export function RomanticAuth3DWall({
       setError('Network error resetting password.');
       setLoading(false);
     }
-  };
-
-  const fillDemo = (email: string, pass: string) => {
-    setFace('signin');
-    setSubView('default');
-    setLoginEmail(email);
-    setLoginPassword(pass);
-    setError(null);
   };
 
   const isFlipped = face === 'signup';
@@ -657,57 +665,6 @@ export function RomanticAuth3DWall({
                             New to MY ROSE? Create an 18+ Account →
                           </button>
                         </div>
-
-                        {/* Discreet Quick-Fill Demo Accounts — Truncation-safe on narrow phones */}
-                        <details className="mt-4 rounded-2xl border border-white/12 bg-black/30 p-3 text-xs">
-                          <summary className="cursor-pointer select-none text-[11px] font-medium text-[#E2BEC8]">
-                            Quick Test Accounts (1-Click Fill)
-                          </summary>
-                          <div className="mt-2.5 grid grid-cols-1 gap-2 text-left">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                fillDemo('chidi.ph@myrose.ng', 'CustomerRose!2026')
-                              }
-                              className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-[#F43F6E]"
-                            >
-                              <span className="text-[11px] font-semibold text-white">
-                                Customer (Rose → Paywall → Roses)
-                              </span>
-                              <span className="w-full truncate text-[11px] text-[#FFD4E0]/80">
-                                chidi.ph@myrose.ng
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                fillDemo('ekanem.customer@myrose.ng', 'CustomerRose!2026')
-                              }
-                              className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-[#F43F6E]"
-                            >
-                              <span className="text-[11px] font-semibold text-white">
-                                Customer (Active 24h Pass)
-                              </span>
-                              <span className="w-full truncate text-[11px] text-[#FFD4E0]/80">
-                                ekanem.customer@myrose.ng
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                fillDemo('imaobong.member@myrose.ng', 'MemberRose!2026')
-                              }
-                              className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left transition hover:border-[#F43F6E]"
-                            >
-                              <span className="text-[11px] font-semibold text-white">
-                                Approved Rose (Dashboard, Upload &amp; Customer View)
-                              </span>
-                              <span className="w-full truncate text-[11px] text-[#FFD4E0]/80">
-                                imaobong.member@myrose.ng
-                              </span>
-                            </button>
-                          </div>
-                        </details>
                       </>
                     )}
 
@@ -739,18 +696,6 @@ export function RomanticAuth3DWall({
 
                     {subView === 'forgot_confirm' && (
                       <form onSubmit={handleConfirmPasswordReset} className="mt-4 space-y-3.5">
-                        {sandboxOtp && (
-                          <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/50 p-3 text-xs text-emerald-100">
-                            Recovery Code:{' '}
-                            <button
-                              type="button"
-                              onClick={() => setOtpCode(sandboxOtp)}
-                              className="rounded bg-white/15 px-2 py-0.5 font-mono font-semibold text-white underline"
-                            >
-                              {sandboxOtp}
-                            </button>
-                          </div>
-                        )}
                         <input
                           type="text"
                           required
@@ -782,18 +727,6 @@ export function RomanticAuth3DWall({
                           Enter the 6-digit verification code sent to{' '}
                           <strong className="text-white">{pendingEmail}</strong>.
                         </p>
-                        {sandboxOtp && (
-                          <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/50 p-3 text-xs text-emerald-100">
-                            Preview Code:{' '}
-                            <button
-                              type="button"
-                              onClick={() => setOtpCode(sandboxOtp)}
-                              className="rounded bg-white/15 px-2 py-0.5 font-mono font-semibold text-white underline"
-                            >
-                              {sandboxOtp}
-                            </button>
-                          </div>
-                        )}
                         <input
                           type="text"
                           inputMode="numeric"

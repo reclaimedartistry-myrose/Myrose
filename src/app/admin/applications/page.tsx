@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   XCircle,
 } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { showActionToast } from '@/components/ActionToast';
 import type { PrivateMemberDetails } from '@/lib/types';
 
 interface ApplicationSummary {
@@ -47,7 +49,11 @@ interface InspectedBundle {
 function AdminApplicationsContent() {
   const router = useRouter();
   const sp = useSearchParams();
-  const initialStatus = sp.get('status') || 'all';
+  const rawInitialStatus = sp.get('status') || 'queue';
+  const initialStatus =
+    rawInitialStatus === 'approved' || rawInitialStatus === 'suspended' || rawInitialStatus === 'all'
+      ? 'queue'
+      : rawInitialStatus;
   const initialInspect = sp.get('inspect');
 
   const [statusFilter, setStatusFilter] = useState(initialStatus);
@@ -59,6 +65,10 @@ function AdminApplicationsContent() {
   const [decisionNotes, setDecisionNotes] = useState('');
   const [acting, setActing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [queueBanner, setQueueBanner] = useState<{
+    tone: 'success' | 'warning' | 'danger';
+    text: string;
+  } | null>(null);
 
   const loadList = useCallback(async () => {
     const res = await fetch(`/api/admin/applications?status=${encodeURIComponent(statusFilter)}`);
@@ -82,9 +92,21 @@ function AdminApplicationsContent() {
     const res = await fetch(`/api/admin/applications/${encodeURIComponent(appId)}`);
     if (res.ok) {
       const data = await res.json();
+      if (
+        String(data?.application?.status) === 'approved' ||
+        String(data?.profile?.status) === 'approved'
+      ) {
+        showActionToast({
+          tone: 'info',
+          title: 'Account is already approved',
+          detail: 'Approved profiles are managed in Profile Management.',
+        });
+        router.push('/admin/profiles');
+        return;
+      }
       setInspected(data);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (initialInspect) {
@@ -108,6 +130,9 @@ function AdminApplicationsContent() {
     setFeedback(null);
 
     const appId = String(inspected.application.id);
+    const memberLabel = String(
+      inspected.profile?.nickname || inspected.application?.full_name || 'Applicant'
+    );
     const res = await fetch(`/api/admin/applications/${encodeURIComponent(appId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -121,24 +146,99 @@ function AdminApplicationsContent() {
     setActing(false);
 
     if (!res.ok) {
-      setFeedback(data.error || 'Action failed.');
+      const errMsg = data.error || 'Action failed.';
+      setFeedback(errMsg);
+      showActionToast({ tone: 'danger', title: 'Action could not be completed', detail: errMsg });
       return;
     }
 
-    setFeedback(`Action "${action.replace('_', ' ')}" applied and notification dispatched.`);
+    if (action === 'approve') {
+      // Immediately close inspector and remove from approval queue permanently!
+      setInspected(null);
+      setApplications((prev) => prev.filter((item) => item.application_id !== appId));
+      setQueueBanner({
+        tone: 'success',
+        text: `${memberLabel} has been approved and published! Her account will no longer appear in the approval queue.`,
+      });
+      showActionToast({
+        tone: 'success',
+        title: 'Account approved successfully',
+        detail: `${memberLabel} is now live on MY ROSE and moved to Profile Management.`,
+      });
+      await loadList();
+      return;
+    }
+
+    if (action === 'reject') {
+      setInspected(null);
+      setQueueBanner({
+        tone: 'danger',
+        text: `${memberLabel}'s application was declined and the applicant has been notified.`,
+      });
+      showActionToast({
+        tone: 'danger',
+        title: 'Application declined',
+        detail: `${memberLabel} has been notified of the decision.`,
+      });
+      await loadList();
+      return;
+    }
+
+    if (action === 'request_corrections') {
+      setInspected(null);
+      setQueueBanner({
+        tone: 'warning',
+        text: `Correction instructions sent to ${memberLabel}.`,
+      });
+      showActionToast({
+        tone: 'warning',
+        title: 'Corrections requested',
+        detail: `${memberLabel} has been asked to update and resubmit.`,
+      });
+      await loadList();
+      return;
+    }
+
+    if (action === 'suspend') {
+      setInspected(null);
+      showActionToast({
+        tone: 'danger',
+        title: 'Account suspended',
+        detail: `${memberLabel} has been suspended from discovery.`,
+      });
+      await loadList();
+      return;
+    }
+
+    if (action === 'reactivate') {
+      setInspected(null);
+      showActionToast({
+        tone: 'success',
+        title: 'Account reactivated',
+        detail: `${memberLabel} has been restored to discovery.`,
+      });
+      await loadList();
+      return;
+    }
+
+    if (action === 'approve_photo') {
+      showActionToast({ tone: 'success', title: 'Photograph approved' });
+    } else if (action === 'remove_photo') {
+      showActionToast({ tone: 'warning', title: 'Photograph removed' });
+    }
+
+    setFeedback(`Action "${action.replace('_', ' ')}" applied.`);
     await openInspector(appId);
     await loadList();
   };
 
   const statusTabs = [
-    { key: 'all', label: 'All Members' },
-    { key: 'awaiting_registration', label: '1. Awaiting Registration' },
-    { key: 'draft', label: '2. Draft' },
-    { key: 'pending_review', label: '3. Pending Review' },
+    { key: 'queue', label: 'Approval Queue' },
+    { key: 'pending_review', label: 'Pending Review' },
     { key: 'corrections_requested', label: 'Corrections Requested' },
-    { key: 'approved', label: '4. Approved' },
-    { key: 'rejected', label: '5. Rejected' },
-    { key: 'suspended', label: '6. Suspended' },
+    { key: 'draft', label: 'Drafts' },
+    { key: 'awaiting_registration', label: 'Awaiting Registration' },
+    { key: 'rejected', label: 'Declined' },
   ];
 
   return (
@@ -147,15 +247,40 @@ function AdminApplicationsContent() {
 
       <div className="mx-auto max-w-6xl px-3.5 pb-24 pt-6 sm:px-6 sm:pb-12 sm:pt-8">
         <h1 className="text-xl font-bold leading-tight text-charcoal sm:text-3xl">
-          Member Application Management
+          Member Application Queue
         </h1>
         <p className="mt-1 text-sm text-charcoal-secondary">
-          Review submitted applications, verify Section B confidential residential records, approve
-          photographs, or request corrections.
+          Review unapproved applications, verify Section B confidential residential records, approve
+          photographs, or request corrections. Once approved, accounts move permanently to{' '}
+          <Link href="/admin/profiles" className="font-semibold text-[#FDA4BA] underline">
+            Profile Management
+          </Link>
+          .
         </p>
 
+        {queueBanner && (
+          <div
+            className={`mt-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium sm:text-sm ${
+              queueBanner.tone === 'success'
+                ? 'border-emerald-400/40 bg-emerald-950/60 text-emerald-100'
+                : queueBanner.tone === 'danger'
+                  ? 'border-rose-400/40 bg-rose-950/60 text-rose-100'
+                  : 'border-amber-400/40 bg-amber-950/60 text-amber-100'
+            }`}
+          >
+            <span>{queueBanner.text}</span>
+            <button
+              type="button"
+              onClick={() => setQueueBanner(null)}
+              className="rounded-full border border-white/15 bg-black/25 p-1 text-white/80 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Status Filter Pills */}
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           {statusTabs.map((t) => (
             <button
               key={t.key}
@@ -170,6 +295,12 @@ function AdminApplicationsContent() {
               {t.label}
             </button>
           ))}
+          <Link
+            href="/admin/profiles"
+            className="ml-auto rounded-full border border-emerald-400/35 bg-emerald-950/45 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-900/55"
+          >
+            Approved &amp; Suspended Profiles →
+          </Link>
         </div>
 
         {/* Status 1: Awaiting Registration View */}
@@ -491,35 +622,40 @@ function AdminApplicationsContent() {
               />
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={acting}
-                  onClick={() => performAction('approve')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Approve &amp; Publish Profile
-                </button>
+                {String(inspected.profile?.status) !== 'approved' &&
+                  String(inspected.application?.status) !== 'approved' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => performAction('approve')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Approve &amp; Publish Profile
+                      </button>
 
-                <button
-                  type="button"
-                  disabled={acting}
-                  onClick={() => performAction('request_corrections')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-amber-700"
-                >
-                  <FileWarning className="h-4 w-4" />
-                  Request Corrections
-                </button>
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => performAction('request_corrections')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-amber-700"
+                      >
+                        <FileWarning className="h-4 w-4" />
+                        Request Corrections
+                      </button>
 
-                <button
-                  type="button"
-                  disabled={acting}
-                  onClick={() => performAction('reject')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-red-700"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Reject Application
-                </button>
+                      <button
+                        type="button"
+                        disabled={acting}
+                        onClick={() => performAction('reject')}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-red-700"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        Decline Application
+                      </button>
+                    </>
+                  )}
 
                 {String(inspected.profile?.status) === 'approved' && (
                   <button

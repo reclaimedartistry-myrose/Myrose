@@ -12,6 +12,7 @@ import {
   SHORT_TIME_MAX_NGN,
   SHORT_TIME_MIN_NGN,
 } from '@/lib/booking-pricing';
+import { showActionToast } from '@/components/ActionToast';
 
 interface MemberPriceTagManagerProps {
   initialShortTimePriceNgn: number;
@@ -92,9 +93,14 @@ export function MemberPriceTagManager({
 
       if (data.shortTimePriceNgn) setShortInput(String(data.shortTimePriceNgn));
       if (data.overnightPriceNgn) setOvernightInput(String(data.overnightPriceNgn));
-      setFeedback(
-        data.notice || 'Your Short Time & Overnight companionship rates have been saved.'
-      );
+      const noticeText =
+        data.notice || 'Your Short Time & Overnight companionship rates have been saved.';
+      setFeedback(noticeText);
+      showActionToast({
+        tone: 'success',
+        title: 'Companionship rates saved',
+        detail: noticeText,
+      });
       router.refresh();
     } catch {
       setSaving(false);

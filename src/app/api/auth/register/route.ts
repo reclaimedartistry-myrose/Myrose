@@ -13,7 +13,7 @@ import {
   sanitizeText,
   signPayload,
 } from '@/lib/security';
-import { isResendConfigured, sendPlatformNotification } from '@/lib/email';
+import { sendPlatformNotification } from '@/lib/email';
 
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Please enter your full name.').max(120),
@@ -141,7 +141,6 @@ export async function POST(req: NextRequest) {
       userId,
       email: normalizedEmail,
       requiresEmailVerification: true,
-      sandboxOtpPreview: isResendConfigured() ? undefined : otpCode,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Registration failed.';

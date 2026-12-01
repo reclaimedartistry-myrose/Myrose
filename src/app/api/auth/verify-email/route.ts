@@ -10,7 +10,7 @@ import {
   signPayload,
   verifySignedPayload,
 } from '@/lib/security';
-import { isResendConfigured, sendPlatformNotification } from '@/lib/email';
+import { sendPlatformNotification } from '@/lib/email';
 
 interface SignedOtpChallenge {
   email: string;
@@ -28,35 +28,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ authenticated: false });
   }
 
-  let sandboxOtpPreview: string | null = null;
-  if (!isResendConfigured()) {
-    const db = getDb();
-    const row = db
-      .prepare(
-        `SELECT code FROM verification_codes
-         WHERE email = ? AND used_at IS NULL AND expires_at > ?
-         ORDER BY created_at DESC LIMIT 1`
-      )
-      .get(targetEmail, new Date().toISOString()) as { code: string } | undefined;
-    sandboxOtpPreview = row?.code || null;
-
-    if (!sandboxOtpPreview) {
-      const cookieStore = await cookies();
-      const otpCookie = cookieStore.get(OTP_COOKIE_NAME)?.value;
-      if (otpCookie) {
-        const parsed = verifySignedPayload<SignedOtpChallenge>(otpCookie);
-        if (parsed?.email === targetEmail) {
-          sandboxOtpPreview = parsed.code;
-        }
-      }
-    }
-  }
-
   return NextResponse.json({
     authenticated: Boolean(ctx.user),
     email: targetEmail,
     emailVerified: ctx.user?.emailVerified ?? false,
-    sandboxOtpPreview,
   });
 }
 
@@ -134,7 +109,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      sandboxOtpPreview: isResendConfigured() ? undefined : otpCode,
     });
   }
 

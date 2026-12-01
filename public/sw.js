@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-rose-pwa-v15';
+const CACHE_NAME = 'my-rose-pwa-v16';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -48,7 +48,6 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin') ||
-    url.pathname.startsWith('/images/profiles/') ||
     url.pathname.startsWith('/discover') ||
     url.pathname.startsWith('/profiles/')
   ) {

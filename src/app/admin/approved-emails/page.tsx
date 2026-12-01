@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { showActionToast } from '@/components/ActionToast';
 import type { ApprovedEmailRecord } from '@/lib/types';
 
 export default function ApprovedEmailManagementPage() {
@@ -53,6 +54,11 @@ export default function ApprovedEmailManagementPage() {
 
     setEmails(data.approvedEmails || []);
     setSuccess(`Invitation and registration authorisation sent to ${newEmail}.`);
+    showActionToast({
+      tone: 'success',
+      title: 'Candidate email authorised successfully',
+      detail: `${newEmail} can now register a Rose Member account.`,
+    });
     setNewEmail('');
     setNotes('');
   };
@@ -68,6 +74,11 @@ export default function ApprovedEmailManagementPage() {
       return;
     }
     setEmails(data.approvedEmails || []);
+    showActionToast({
+      tone: 'warning',
+      title: 'Email authorisation revoked',
+      detail: 'Unused registration eligibility has been removed.',
+    });
   };
 
   return (

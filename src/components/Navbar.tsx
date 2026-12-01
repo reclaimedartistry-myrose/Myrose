@@ -19,6 +19,7 @@ import {
 } from '@/components/PremiumIcons';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { buildAgentWhatsAppUrl } from '@/components/TalkToAgentFab';
+import { showActionToast } from '@/components/ActionToast';
 import type { ActiveMembershipInfo, SessionUser } from '@/lib/types';
 
 interface NavbarProps {
@@ -104,6 +105,11 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
     setDrawerOpen(false);
     setFabOpen(false);
     await fetch('/api/auth/logout', { method: 'POST' });
+    showActionToast({
+      tone: 'info',
+      title: 'Signed out successfully',
+      detail: 'Your session has been securely closed.',
+    });
     router.push('/');
     router.refresh();
   };

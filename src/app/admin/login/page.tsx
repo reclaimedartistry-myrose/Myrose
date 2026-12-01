@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock, ShieldCheck } from '@/components/PremiumIcons';
+import { showActionToast } from '@/components/ActionToast';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -36,6 +37,11 @@ export default function AdminLoginPage() {
         setLoading(false);
         return;
       }
+      showActionToast({
+        tone: 'success',
+        title: 'Administrator logged in successfully',
+        detail: 'Moderation console unlocked.',
+      });
       router.push(data.redirectTo || '/admin');
       router.refresh();
     } catch {
@@ -129,29 +135,6 @@ export default function AdminLoginPage() {
             {loading ? 'Authenticating...' : 'Enter Administrator Console'}
           </button>
         </form>
-
-        <div className="mt-5 space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEmail('artistryreclaimed@gmail.com');
-              setPassword('MyRoseAdmin!2026');
-            }}
-            className="velvet-pill w-full py-2 text-xs"
-          >
-            Fill Owner Admin (artistryreclaimed@gmail.com)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail('admin@myrose.ng');
-              setPassword('MyRoseAdmin!2026');
-            }}
-            className="block w-full rounded-full border border-white/12 bg-black/25 py-2 text-center text-[11px] font-medium text-[#FFD4E0]/75 hover:text-white"
-          >
-            Fill Secondary Admin (admin@myrose.ng)
-          </button>
-        </div>
       </div>
     </section>
   );

@@ -434,16 +434,24 @@ export function DiscoveryBrowser({
         {filteredProfiles.length === 0 && (
           <div className="mx-auto mt-6 max-w-md rounded-2xl border border-white/15 bg-black/25 p-6 text-center sm:p-8">
             <p className="text-sm font-semibold text-white sm:text-base">
-              {savedOnly ? 'No Saved Roses Yet' : 'No Profiles Match Current Radar'}
+              {initialProfiles.length === 0
+                ? 'No Verified Roses Published Yet'
+                : savedOnly
+                  ? 'No Saved Roses Yet'
+                  : 'No Profiles Match Current Radar'}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#E2BEC8]">
-              {savedOnly
-                ? 'Tap the heart icon on any Rose to save her here for quick access.'
-                : 'Clear your location or interest filter to view all verified MY ROSE members.'}
+              {initialProfiles.length === 0
+                ? 'Every Rose profile is individually verified by our curation team before publication. New approved profiles appear here immediately.'
+                : savedOnly
+                  ? 'Tap the heart icon on any Rose to save her here for quick access.'
+                  : 'Clear your location or interest filter to view all verified MY ROSE members.'}
             </p>
-            <button type="button" onClick={handleClearAll} className="btn-burgundy mt-4">
-              Show All Approved Roses
-            </button>
+            {initialProfiles.length > 0 && (
+              <button type="button" onClick={handleClearAll} className="btn-burgundy mt-4">
+                Show All Approved Roses
+              </button>
+            )}
           </div>
         )}
 

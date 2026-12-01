@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, MailCheck, RefreshCw } from '@/components/PremiumIcons';
+import { showActionToast } from '@/components/ActionToast';
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -12,7 +13,6 @@ function VerifyEmailContent() {
 
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
-  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,9 +21,8 @@ function VerifyEmailContent() {
   useEffect(() => {
     fetch(`/api/auth/verify-email${initialEmail ? `?email=${encodeURIComponent(initialEmail)}` : ''}`)
       .then((r) => r.json())
-      .then((data: { email?: string; emailVerified?: boolean; sandboxOtpPreview?: string }) => {
+      .then((data: { email?: string; emailVerified?: boolean }) => {
         if (data.email && !email) setEmail(data.email);
-        if (data.sandboxOtpPreview) setSandboxOtp(data.sandboxOtpPreview);
         if (data.emailVerified) {
           router.push('/membership/paywall');
         }
@@ -43,6 +42,10 @@ function VerifyEmailContent() {
       .then((data: { ok?: boolean; redirectTo?: string; error?: string }) => {
         setLoading(false);
         if (data.ok) {
+          showActionToast({
+            tone: 'success',
+            title: 'Email verified & logged in successfully',
+          });
           router.push(data.redirectTo || '/membership/paywall');
           router.refresh();
         } else {
@@ -75,6 +78,11 @@ function VerifyEmailContent() {
         setError(data.error || 'Invalid code.');
         return;
       }
+      showActionToast({
+        tone: 'success',
+        title: 'Email verified & logged in successfully',
+        detail: 'Welcome to MY ROSE.',
+      });
       router.push(data.redirectTo || '/membership/paywall');
       router.refresh();
     } catch {
@@ -95,13 +103,16 @@ function VerifyEmailContent() {
       });
       const data = (await res.json()) as {
         ok?: boolean;
-        sandboxOtpPreview?: string;
         error?: string;
       };
       setResending(false);
       if (data.ok) {
-        if (data.sandboxOtpPreview) setSandboxOtp(data.sandboxOtpPreview);
         setInfo('A fresh 6-digit verification code has been sent.');
+        showActionToast({
+          tone: 'info',
+          title: 'Verification code resent',
+          detail: 'Check your email inbox for the 6-digit code.',
+        });
       } else {
         setError(data.error || 'Could not resend code.');
       }
@@ -121,23 +132,6 @@ function VerifyEmailContent() {
           Enter the 6-digit verification code sent to{' '}
           <strong className="text-charcoal">{email || 'your email'}</strong>.
         </p>
-
-        {sandboxOtp && (
-          <div className="mt-4 rounded-2xl border border-burgundy-200 bg-burgundy-50 p-3.5 text-left text-xs text-burgundy-900">
-            <p className="font-semibold">Sandbox Email Delivery Preview:</p>
-            <p className="mt-1">
-              Your verification code is{' '}
-              <button
-                type="button"
-                onClick={() => setCode(sandboxOtp)}
-                className="rounded bg-[#22060F]/85 px-2.5 py-0.5 font-mono text-sm font-bold text-burgundy-700 underline"
-              >
-                {sandboxOtp}
-              </button>{' '}
-              (click to fill).
-            </p>
-          </div>
-        )}
 
         {error && (
           <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-950/60 px-4 py-3 text-xs text-rose-200">

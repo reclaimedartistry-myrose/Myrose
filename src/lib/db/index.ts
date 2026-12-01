@@ -67,6 +67,7 @@ export function getDb(): DatabaseSync {
   initializeSchema(db);
   seedDatabaseIfNeeded(db);
   ensureConfiguredAdmins(db);
+  purgeDemoRecords(db);
 
   global.__myrose_db__ = db;
   return db;
@@ -538,34 +539,133 @@ function initializeSchema(db: DatabaseSync) {
   }
 }
 
+const LEGACY_DEMO_EMAILS = [
+  'imaobong.member@myrose.ng',
+  'emem.member@myrose.ng',
+  'idara.member@myrose.ng',
+  'nsikak.member@myrose.ng',
+  'mfoniso.member@myrose.ng',
+  'edidiong.member@myrose.ng',
+  'utomobong.applicant@myrose.ng',
+  'invite.rose@myrose.ng',
+  'saviour.uyo@myrose.ng',
+  'ekanem.customer@myrose.ng',
+  'chidi.ph@myrose.ng',
+  'udo.eket@myrose.ng',
+] as const;
+
+const LEGACY_DEMO_USER_IDS = [
+  'usr-member-imaobong',
+  'usr-member-emem',
+  'usr-member-idara',
+  'usr-member-nsikak',
+  'usr-member-mfoniso',
+  'usr-member-edidiong',
+  'usr-member-utomobong',
+  'usr-customer-demo-001',
+  'usr-customer-demo-002',
+  'usr-customer-demo-003',
+] as const;
+
+const LEGACY_DEMO_PROFILE_IDS = [
+  'prf-rose-imaobong',
+  'prf-rose-emem',
+  'prf-rose-idara',
+  'prf-rose-nsikak',
+  'prf-rose-mfoniso',
+  'prf-rose-edidiong',
+  'prf-rose-utomobong',
+] as const;
+
+function purgeDemoRecords(db: DatabaseSync) {
+  const emailPlaceholders = LEGACY_DEMO_EMAILS.map(() => '?').join(', ');
+  const userPlaceholders = LEGACY_DEMO_USER_IDS.map(() => '?').join(', ');
+  const profilePlaceholders = LEGACY_DEMO_PROFILE_IDS.map(() => '?').join(', ');
+
+  db.prepare(
+    `DELETE FROM rose_bookings
+     WHERE profile_id IN (${profilePlaceholders})
+        OR member_user_id IN (${userPlaceholders})
+        OR customer_user_id IN (${userPlaceholders})
+        OR LOWER(customer_email) IN (${emailPlaceholders})`
+  ).run(
+    ...LEGACY_DEMO_PROFILE_IDS,
+    ...LEGACY_DEMO_USER_IDS,
+    ...LEGACY_DEMO_USER_IDS,
+    ...LEGACY_DEMO_EMAILS
+  );
+
+  db.prepare(`DELETE FROM memberships WHERE user_id IN (${userPlaceholders})`).run(
+    ...LEGACY_DEMO_USER_IDS
+  );
+
+  db.prepare(
+    `DELETE FROM payments
+     WHERE user_id IN (${userPlaceholders})
+        OR reference LIKE 'MR-SEED-%'`
+  ).run(...LEGACY_DEMO_USER_IDS);
+
+  db.prepare(`DELETE FROM approved_emails WHERE LOWER(email) IN (${emailPlaceholders})`).run(
+    ...LEGACY_DEMO_EMAILS
+  );
+
+  db.prepare(
+    `DELETE FROM profile_applications
+     WHERE user_id IN (${userPlaceholders})
+        OR profile_id IN (${profilePlaceholders})`
+  ).run(...LEGACY_DEMO_USER_IDS, ...LEGACY_DEMO_PROFILE_IDS);
+
+  db.prepare(
+    `DELETE FROM member_photos
+     WHERE user_id IN (${userPlaceholders})
+        OR profile_id IN (${profilePlaceholders})
+        OR photo_url LIKE '/images/profiles/%'`
+  ).run(...LEGACY_DEMO_USER_IDS, ...LEGACY_DEMO_PROFILE_IDS);
+
+  db.prepare(`DELETE FROM private_member_details WHERE user_id IN (${userPlaceholders})`).run(
+    ...LEGACY_DEMO_USER_IDS
+  );
+
+  db.prepare(
+    `DELETE FROM member_profiles
+     WHERE id IN (${profilePlaceholders})
+        OR user_id IN (${userPlaceholders})`
+  ).run(...LEGACY_DEMO_PROFILE_IDS, ...LEGACY_DEMO_USER_IDS);
+
+  db.prepare(
+    `DELETE FROM users
+     WHERE id IN (${userPlaceholders})
+        OR LOWER(email) IN (${emailPlaceholders})`
+  ).run(...LEGACY_DEMO_USER_IDS, ...LEGACY_DEMO_EMAILS);
+
+  db.prepare(
+    `DELETE FROM audit_logs WHERE action = 'platform_bootstrapped' AND details_json LIKE '%seededProfiles%'`
+  ).run();
+}
+
 function seedDatabaseIfNeeded(db: DatabaseSync) {
-  const existingAdmin = db.prepare(`SELECT COUNT(*) AS cnt FROM admin_users`).get() as {
-    cnt: number;
-  };
-  if (existingAdmin.cnt > 0) {
-    return;
-  }
-
-  const now = new Date();
-  const nowIso = now.toISOString();
-
-  // 1. Bootstrap Administrator (deterministic ID for multi-instance serverless consistency)
+  const nowIso = new Date().toISOString();
   const adminEmail = (process.env.INITIAL_ADMIN_EMAIL || 'admin@myrose.ng').toLowerCase().trim();
   const adminPass = process.env.INITIAL_ADMIN_PASSWORD || 'MyRoseAdmin!2026';
   const adminName = process.env.INITIAL_ADMIN_NAME || 'My Rose Administrator';
   const adminId = 'usr-admin-myrose-001';
 
-  db.prepare(
-    `INSERT INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'admin', 'Prefer not to say', '1992-04-12', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
-  ).run(adminId, adminEmail, hashPassword(adminPass), adminName, nowIso, nowIso, nowIso);
+  const existingAdmin = db.prepare(`SELECT COUNT(*) AS cnt FROM admin_users`).get() as {
+    cnt: number;
+  };
+  if (existingAdmin.cnt === 0) {
+    db.prepare(
+      `INSERT OR IGNORE INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'admin', 'Prefer not to say', '1992-04-12', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+    ).run(adminId, adminEmail, hashPassword(adminPass), adminName, nowIso, nowIso, nowIso);
 
-  db.prepare(
-    `INSERT INTO admin_users (id, user_id, role_level, is_active, created_at)
-     VALUES (?, ?, 'super_admin', 1, ?)`
-  ).run(crypto.randomUUID(), adminId, nowIso);
+    db.prepare(
+      `INSERT OR IGNORE INTO admin_users (id, user_id, role_level, is_active, created_at)
+       VALUES (?, ?, 'super_admin', 1, ?)`
+    ).run(`adm-${adminId}`, adminId, nowIso);
+  }
 
-  // 2. Configurable Platform Settings
+  // Ensure Configurable Platform Settings exist (no demo users or demo transactions)
   const defaultSettings: Array<[string, string]> = [
     ['daily_membership_price_ngn', '3000'],
     ['membership_duration_hours', '24'],
@@ -588,7 +688,7 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
     insertSetting.run(k, v, adminId, nowIso);
   }
 
-  // 3. Seed Locations
+  // Ensure Nigerian Geographic Locations exist
   const insertLoc = db.prepare(
     `INSERT OR IGNORE INTO locations (id, town, lga, state, is_akwa_ibom, is_default, latitude, longitude, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -606,464 +706,6 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       loc.sortOrder
     );
   }
-
-  // 4. Seed Curated Approved Female Members across Akwa Ibom State
-  const seededMembers = [
-    {
-      email: 'imaobong.member@myrose.ng',
-      legalFirst: 'Imaobong',
-      legalLast: 'Bassey',
-      nickname: 'Imaobong',
-      dob: '2001-05-14',
-      age: 25,
-      town: 'Uyo, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Uyo',
-      address: '14 Shelter Afrique Extension, Uyo, Akwa Ibom State',
-      phone: '+2348034110921',
-      emergencyName: 'Ekaette Bassey',
-      emergencyPhone: '+2348029104412',
-      emergencyRel: 'Sister',
-      shortBio:
-        'Interior stylist & warm conversationalist in Uyo who loves quiet jazz evenings, fine dining, and thoughtful company.',
-      aboutMe:
-        'Born and raised in Uyo, I spend my weekdays curating warm interior spaces and my weekends discovering cosy cafes, reading African fiction, or enjoying relaxed evening conversations. I appreciate kindness, emotional maturity, good humour, and genuine intention.',
-      interests: ['Fine Dining', 'Interior Design', 'Live Jazz', 'Travel', 'Literature'],
-      hobbies: ['Cafe Hopping', 'Cooking Afang & Seafood', 'Photography', 'Evening Walks'],
-      personality: 'Warm, poised, attentive, and effortlessly easy to talk to.',
-      connectionPreference: 'Romantic Dating & Meaningful Companionship',
-      languages: ['English', 'Ibibio'],
-      photos: ['/images/profiles/imaobong-1.jpg', '/images/profiles/imaobong-2.jpg'],
-      shortTimePriceNgn: 35000,
-      overnightPriceNgn: 120000,
-      bookedHours: null as number | null,
-      approvedDaysAgo: 1,
-    },
-    {
-      email: 'emem.member@myrose.ng',
-      legalFirst: 'Emem',
-      legalLast: 'Udoh',
-      nickname: 'Emem',
-      dob: '1999-08-22',
-      age: 27,
-      town: 'Eket, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Eket',
-      address: '8 Grace Bill Road Residential Estate, Eket, Akwa Ibom State',
-      phone: '+2348062291834',
-      emergencyName: 'Anietie Udoh',
-      emergencyPhone: '+2348057721903',
-      emergencyRel: 'Brother',
-      shortBio:
-        'Curator & creative entrepreneur in Eket drawn to contemporary art, coastal getaways, and authentic connection.',
-      aboutMe:
-        'I run a boutique lifestyle studio in Eket and split my free time between art exhibitions in Uyo and breezy afternoons near the coast. I value honesty, respect, stimulating conversation, and someone who enjoys celebrating the finer quiet moments of life.',
-      interests: ['Contemporary Art', 'Entrepreneurship', 'Wine Tasting', 'Coastal Travel'],
-      hobbies: ['Painting', 'Gallery Visits', 'Yoga', 'Hosting Dinner Evenings'],
-      personality: 'Graceful, articulate, perceptive, and grounded.',
-      connectionPreference: 'Serious Relationship & Cultured Social Discovery',
-      languages: ['English', 'Ibibio', 'French'],
-      photos: ['/images/profiles/emem-1.jpg', '/images/profiles/emem-2.jpg'],
-      shortTimePriceNgn: 30000,
-      overnightPriceNgn: 90000,
-      bookedHours: null as number | null,
-      approvedDaysAgo: 2,
-    },
-    {
-      email: 'idara.member@myrose.ng',
-      legalFirst: 'Idara',
-      legalLast: 'Ekong',
-      nickname: 'Idara',
-      dob: '2002-02-19',
-      age: 24,
-      town: 'Ibeno, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Ibeno',
-      address: '22 Waterside Crescent, Mkpanak, Ibeno, Akwa Ibom State',
-      phone: '+2348135502918',
-      emergencyName: 'comfort Ekong',
-      emergencyPhone: '+2348038841205',
-      emergencyRel: 'Mother',
-      shortBio:
-        'Hospitality coordinator near Ibeno Beach with a radiant smile, love for ocean sunsets, and spontaneous weekend drives.',
-      aboutMe:
-        'Living close to the Atlantic shoreline in Ibeno has given me a calm, sunny outlook on life. Whether it is watching the tide come in at golden hour, enjoying grilled fish with great music, or exploring Uyo for the weekend, I bring warmth and genuine presence.',
-      interests: ['Beach Walks', 'Hospitality', 'Afrobeats & Soul', 'Travel', 'Wellness'],
-      hobbies: ['Sunset Strolls', 'Swimming', 'Baking', 'Board Games'],
-      personality: 'Playful, affectionate, serene, and sincere.',
-      connectionPreference: 'Romantic Dating & Weekend Companionship',
-      languages: ['English', 'Ibibio', 'Pidgin'],
-      photos: ['/images/profiles/idara-1.jpg'],
-      shortTimePriceNgn: 25000,
-      overnightPriceNgn: 70000,
-      bookedHours: 2 as number | null,
-      approvedDaysAgo: 3,
-    },
-    {
-      email: 'nsikak.member@myrose.ng',
-      legalFirst: 'Nsikak',
-      legalLast: 'Akpan',
-      nickname: 'Nsikak',
-      dob: '1997-09-09',
-      age: 29,
-      town: 'Ikot Ekpene, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Ikot Ekpene',
-      address: '5 Raffia City GRA Phase 2, Ikot Ekpene, Akwa Ibom State',
-      phone: '+2348091147823',
-      emergencyName: 'Ubong Akpan',
-      emergencyPhone: '+2348083329011',
-      emergencyRel: 'Brother',
-      shortBio:
-        'Pharmacist in Ikot Ekpene with an appreciation for refined evenings, intelligent wit, and intentional romance.',
-      aboutMe:
-        'As a healthcare professional in Ikot Ekpene, my days are structured and purposeful, so I cherish unhurried evenings with someone genuinely kind and accomplished. I enjoy live highlife and soul music, great restaurants in Uyo, and meaningful one-on-one conversation.',
-      interests: ['Wellness', 'Fine Dining', 'Live Music', 'Current Affairs', 'Cinema'],
-      hobbies: ['Reading Biographies', 'Pilates', 'Perfume Collecting', 'Road Trips'],
-      personality: 'Composed, witty, compassionate, and discerning.',
-      connectionPreference: 'Intentional Dating & Long-Term Partnership',
-      languages: ['English', 'Annang', 'Ibibio'],
-      photos: ['/images/profiles/nsikak-1.jpg'],
-      shortTimePriceNgn: 35000,
-      overnightPriceNgn: 100000,
-      bookedHours: null as number | null,
-      approvedDaysAgo: 4,
-    },
-    {
-      email: 'mfoniso.member@myrose.ng',
-      legalFirst: 'Mfoniso',
-      legalLast: 'Etim',
-      nickname: 'Mfoniso',
-      dob: '2003-06-30',
-      age: 23,
-      town: 'Oron, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Oron',
-      address: '11 Oron Road Civic Close, Oron, Akwa Ibom State',
-      phone: '+2347064419820',
-      emergencyName: 'Arit Etim',
-      emergencyPhone: '+2348026198432',
-      emergencyRel: 'Aunt',
-      shortBio:
-        'Literature graduate & culinary enthusiast in Oron who adores riverside breezes, poetry, and heartfelt laughter.',
-      aboutMe:
-        'I am gentle-natured, curious, and happiest over a slow cup of spiced tea or a thoughtfully prepared meal. Oron’s rich maritime heritage shaped my love for seafood gastronomy and storytelling. Looking to meet respectful, gentlemanly company.',
-      interests: ['Culinary Arts', 'Poetry', 'Cultural Heritage', 'Botanical Gardens'],
-      hobbies: ['Journaling', 'Seafood Gastronomy', 'Acoustic Music', 'Nature Walks'],
-      personality: 'Gentle, observant, romantic, and cheerful.',
-      connectionPreference: 'Social Discovery & Romantic Companionship',
-      languages: ['English', 'Oron', 'Efik'],
-      photos: ['/images/profiles/mfoniso-1.jpg'],
-      shortTimePriceNgn: 40000,
-      overnightPriceNgn: 150000,
-      bookedHours: null as number | null,
-      approvedDaysAgo: 5,
-    },
-    {
-      email: 'edidiong.member@myrose.ng',
-      legalFirst: 'Edidiong',
-      legalLast: 'Inyang',
-      nickname: 'Edidiong',
-      dob: '2000-01-17',
-      age: 26,
-      town: 'Abak, Akwa Ibom',
-      state: 'Akwa Ibom',
-      lga: 'Abak',
-      address: '19 Ikot Okoro Road Layout, Abak, Akwa Ibom State',
-      phone: '+2348149920314',
-      emergencyName: 'Iniobong Inyang',
-      emergencyPhone: '+2348035518290',
-      emergencyRel: 'Father',
-      shortBio:
-        'Fashion consultant connecting Abak and Uyo — effortlessly stylish, warm-hearted, and drawn to ambitious minds.',
-      aboutMe:
-        'Style for me is quiet confidence and grace. I split my week between Abak and Uyo consulting for bespoke tailoring clients. Outside work, I love cinema nights, exploring new lounges, fitness routines, and building genuine rapport with respectful men.',
-      interests: ['Bespoke Fashion', 'Fitness', 'Cinema', 'Travel', 'Deep Conversation'],
-      hobbies: ['Sketching Designs', 'Tennis', 'Trying New Lounges', 'Podcasts'],
-      personality: 'Confident, gracious, vibrant, and loyal.',
-      connectionPreference: 'Romantic Dating & Genuine Companionship',
-      languages: ['English', 'Annang', 'Ibibio'],
-      photos: ['/images/profiles/edidiong-1.jpg'],
-      shortTimePriceNgn: 30000,
-      overnightPriceNgn: 110000,
-      bookedHours: null as number | null,
-      approvedDaysAgo: 6,
-    },
-  ];
-
-  const memberDefaultPasswordHash = hashPassword('MemberRose!2026');
-
-  for (const m of seededMembers) {
-    const slug = m.nickname.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const userId = `usr-member-${slug}`;
-    const profileId = `prf-rose-${slug}`;
-    const approvedTime = new Date(now.getTime() - m.approvedDaysAgo * 86_400_000).toISOString();
-
-    db.prepare(
-      `INSERT INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'member', 'Female', ?, ?, 1, 1, ?, 1, ?, ?)`
-    ).run(
-      userId,
-      m.email,
-      memberDefaultPasswordHash,
-      `${m.legalFirst} ${m.legalLast}`,
-      m.dob,
-      m.town,
-      approvedTime,
-      approvedTime,
-      approvedTime
-    );
-
-    db.prepare(
-      `INSERT INTO approved_emails (id, email, notes, status, added_by, used_by_user_id, used_at, created_at)
-       VALUES (?, ?, 'Verified Akwa Ibom founding member', 'registered', ?, ?, ?, ?)`
-    ).run(crypto.randomUUID(), m.email, adminId, userId, approvedTime, approvedTime);
-
-    const seededBookedUntil = m.bookedHours
-      ? new Date(now.getTime() + m.bookedHours * 3_600_000).toISOString()
-      : null;
-
-    db.prepare(
-      `INSERT INTO member_profiles (
-         id, user_id, nickname, age, general_location, state, lga,
-         price_tag_ngn, short_time_price_ngn, overnight_price_ngn,
-         availability_status, booked_hours, booked_at, booked_until, views_count,
-         short_bio, about_me, interests_json, hobbies_json, personality,
-         connection_preference, languages_json, primary_photo_url,
-         is_verified, status, approved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
-    ).run(
-      profileId,
-      userId,
-      m.nickname,
-      m.age,
-      m.town,
-      m.state,
-      m.lga,
-      m.shortTimePriceNgn,
-      m.shortTimePriceNgn,
-      m.overnightPriceNgn,
-      m.bookedHours ? 'booked' : 'available',
-      m.bookedHours,
-      m.bookedHours ? nowIso : null,
-      seededBookedUntil,
-      118 + m.approvedDaysAgo * 29,
-      m.shortBio,
-      m.aboutMe,
-      JSON.stringify(m.interests),
-      JSON.stringify(m.hobbies),
-      m.personality,
-      m.connectionPreference,
-      JSON.stringify(m.languages),
-      m.photos[0],
-      approvedTime,
-      approvedTime,
-      approvedTime
-    );
-
-    db.prepare(
-      `INSERT INTO private_member_details (
-         id, user_id, legal_first_name, legal_last_name, date_of_birth,
-         residential_address, phone_number, emergency_contact_name,
-         emergency_contact_phone, emergency_contact_relationship,
-         id_document_type, id_document_storage_path,
-         consent_accurate_info, consent_age_18, consent_profile_review,
-         consent_display_photos, consent_display_public_info, consent_terms_privacy,
-         consented_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'National ID (NIN)', 'verified-on-file', 1, 1, 1, 1, 1, 1, ?, ?)`
-    ).run(
-      crypto.randomUUID(),
-      userId,
-      m.legalFirst,
-      m.legalLast,
-      m.dob,
-      m.address,
-      m.phone,
-      m.emergencyName,
-      m.emergencyPhone,
-      m.emergencyRel,
-      approvedTime,
-      approvedTime
-    );
-
-    m.photos.forEach((photoUrl, idx) => {
-      db.prepare(
-        `INSERT INTO member_photos (id, user_id, profile_id, photo_url, is_primary, approval_status, display_order, created_at)
-         VALUES (?, ?, ?, ?, ?, 'approved', ?, ?)`
-      ).run(crypto.randomUUID(), userId, profileId, photoUrl, idx === 0 ? 1 : 0, idx, approvedTime);
-    });
-
-    db.prepare(
-      `INSERT INTO profile_applications (
-         id, user_id, profile_id, status, draft_json, admin_notes,
-         reviewed_by, submitted_at, reviewed_at, last_saved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, 'approved', '{}', 'Identity & photographs verified in Uyo.', ?, ?, ?, ?, ?, ?)`
-    ).run(
-      crypto.randomUUID(),
-      userId,
-      profileId,
-      adminId,
-      approvedTime,
-      approvedTime,
-      approvedTime,
-      approvedTime,
-      approvedTime
-    );
-  }
-
-  // 5. Seed 1 Pending Review Application so Admin Moderation Queue is immediately testable
-  const pendingUserId = 'usr-member-utomobong';
-  const pendingProfileId = 'prf-rose-utomobong';
-  const pendingSubmittedAt = new Date(now.getTime() - 4 * 3_600_000).toISOString();
-
-  db.prepare(
-    `INSERT INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
-     VALUES (?, 'utomobong.applicant@myrose.ng', ?, 'Utomobong Essien', 'member', 'Female', '2001-11-03', 'Etinan, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
-  ).run(pendingUserId, memberDefaultPasswordHash, pendingSubmittedAt, pendingSubmittedAt, pendingSubmittedAt);
-
-  db.prepare(
-    `INSERT INTO approved_emails (id, email, notes, status, added_by, used_by_user_id, used_at, created_at)
-     VALUES (?, 'utomobong.applicant@myrose.ng', 'Referred from Etinan lounge showcase', 'registered', ?, ?, ?, ?)`
-  ).run(crypto.randomUUID(), adminId, pendingUserId, pendingSubmittedAt, pendingSubmittedAt);
-
-  db.prepare(
-    `INSERT INTO member_profiles (
-       id, user_id, nickname, age, general_location, state, lga,
-       short_bio, about_me, interests_json, hobbies_json, personality,
-       connection_preference, languages_json, primary_photo_url,
-       is_verified, status, approved_at, created_at, updated_at
-     ) VALUES (?, ?, 'Utomobong', 25, 'Etinan, Akwa Ibom', 'Akwa Ibom', 'Etinan',
-       'Event planner in Etinan & Uyo with a bright spirit and love for cultural gatherings.',
-       'I organise intimate milestone celebrations across Akwa Ibom and enjoy meeting thoughtful, respectful men for genuine companionship and relaxed dinners.',
-       ?, ?, 'Warm, organised, expressive, and gracious.',
-       'Romantic Dating & Social Companionship', ?, '/images/profiles/imaobong-2.jpg',
-       0, 'pending_review', NULL, ?, ?)`
-  ).run(
-    pendingProfileId,
-    pendingUserId,
-    JSON.stringify(['Event Curation', 'Fine Dining', 'Music', 'Travel']),
-    JSON.stringify(['Decorating', 'Dancing', 'Cooking']),
-    JSON.stringify(['English', 'Ibibio']),
-    pendingSubmittedAt,
-    pendingSubmittedAt
-  );
-
-  db.prepare(
-    `INSERT INTO private_member_details (
-       id, user_id, legal_first_name, legal_last_name, date_of_birth,
-       residential_address, phone_number, emergency_contact_name,
-       emergency_contact_phone, emergency_contact_relationship,
-       id_document_type, id_document_storage_path,
-       consent_accurate_info, consent_age_18, consent_profile_review,
-       consent_display_photos, consent_display_public_info, consent_terms_privacy,
-       consented_at, updated_at
-     ) VALUES (?, ?, 'Utomobong', 'Essien', '2001-11-03',
-       '7 Secretariat Road, Etinan, Akwa Ibom State', '+2348073190442',
-       'Mfon Essien', '+2348025519087', 'Sister',
-       'Voter Card (PVC)', 'verified-on-file',
-       1, 1, 1, 1, 1, 1, ?, ?)`
-  ).run(crypto.randomUUID(), pendingUserId, pendingSubmittedAt, pendingSubmittedAt);
-
-  db.prepare(
-    `INSERT INTO member_photos (id, user_id, profile_id, photo_url, is_primary, approval_status, display_order, created_at)
-     VALUES (?, ?, ?, '/images/profiles/imaobong-2.jpg', 1, 'pending', 0, ?)`
-  ).run(crypto.randomUUID(), pendingUserId, pendingProfileId, pendingSubmittedAt);
-
-  db.prepare(
-    `INSERT INTO profile_applications (
-       id, user_id, profile_id, status, draft_json, submitted_at, last_saved_at, created_at, updated_at
-     ) VALUES (?, ?, ?, 'pending_review', '{}', ?, ?, ?, ?)`
-  ).run(
-    crypto.randomUUID(),
-    pendingUserId,
-    pendingProfileId,
-    pendingSubmittedAt,
-    pendingSubmittedAt,
-    pendingSubmittedAt,
-    pendingSubmittedAt
-  );
-
-  // 6. Seed 2 Pre-Approved Unused Female Member Emails (Awaiting Registration)
-  const unusedInvites = [
-    { email: 'invite.rose@myrose.ng', notes: 'Pre-approved female candidate — Uyo' },
-    { email: 'saviour.uyo@myrose.ng', notes: 'Pre-approved female candidate — Eket' },
-  ];
-  for (const inv of unusedInvites) {
-    db.prepare(
-      `INSERT INTO approved_emails (id, email, notes, status, added_by, created_at)
-       VALUES (?, ?, ?, 'awaiting_registration', ?, ?)`
-    ).run(crypto.randomUUID(), inv.email, inv.notes, adminId, nowIso);
-  }
-
-  // 7. Seed Demo Customers & Verified Historical Transactions so Analytics Charts & History are populated
-  const demoCustomers = [
-    {
-      email: 'ekanem.customer@myrose.ng',
-      name: 'Ekanem Obot',
-      loc: 'Uyo, Akwa Ibom',
-      activePass: true,
-      daysAgo: 0,
-    },
-    {
-      email: 'chidi.ph@myrose.ng',
-      name: 'Chidi Nwosu',
-      loc: 'Port Harcourt, Rivers',
-      activePass: false,
-      daysAgo: 2,
-    },
-    {
-      email: 'udo.eket@myrose.ng',
-      name: 'Udoette Archibong',
-      loc: 'Eket, Akwa Ibom',
-      activePass: false,
-      daysAgo: 4,
-    },
-  ];
-
-  const custPassHash = hashPassword('CustomerRose!2026');
-  demoCustomers.forEach((c, idx) => {
-    const custId = `usr-customer-demo-00${idx + 1}`;
-    const createdTime = new Date(now.getTime() - (c.daysAgo + 1) * 86_400_000).toISOString();
-    db.prepare(
-      `INSERT INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'customer', 'Male', '1993-07-18', ?, 1, 1, ?, 1, ?, ?)`
-    ).run(custId, c.email, custPassHash, c.name, c.loc, createdTime, createdTime, createdTime);
-
-    const paidAtDate = c.activePass
-      ? new Date(now.getTime() - 3 * 3_600_000) // 3 hours ago -> 21 hours remaining!
-      : new Date(now.getTime() - c.daysAgo * 86_400_000 - 6 * 3_600_000);
-    const expiresAtDate = new Date(paidAtDate.getTime() + 24 * 3_600_000);
-    const paymentId = crypto.randomUUID();
-    const ref = `MR-SEED-00${idx + 1}`;
-
-    db.prepare(
-      `INSERT INTO payments (id, user_id, reference, amount_ngn, amount_kobo, currency, channel, provider, status, gateway_settled, verified_at, created_at)
-       VALUES (?, ?, ?, 3000, 300000, 'NGN', 'card', 'paystack', 'success', 1, ?, ?)`
-    ).run(paymentId, custId, ref, paidAtDate.toISOString(), paidAtDate.toISOString());
-
-    db.prepare(
-      `INSERT INTO memberships (id, user_id, payment_id, starts_at, expires_at, duration_hours, status, created_at)
-       VALUES (?, ?, ?, ?, ?, 24, ?, ?)`
-    ).run(
-      crypto.randomUUID(),
-      custId,
-      paymentId,
-      paidAtDate.toISOString(),
-      expiresAtDate.toISOString(),
-      c.activePass ? 'active' : 'expired',
-      paidAtDate.toISOString()
-    );
-  });
-
-  db.prepare(
-    `INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id, details_json, created_at)
-     VALUES (?, ?, 'platform_bootstrapped', 'system', 'initial', ?, ?)`
-  ).run(
-    crypto.randomUUID(),
-    adminId,
-    JSON.stringify({ market: 'Akwa Ibom, Nigeria', seededProfiles: 6 }),
-    nowIso
-  );
 }
 
 // ============================================================================

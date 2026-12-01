@@ -18,6 +18,7 @@ import {
 import type { RoseBookingRecord } from '@/lib/types';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 import { CustomerSatisfactionCodeCard } from '@/components/CustomerSatisfactionCodeCard';
+import { showActionToast } from '@/components/ActionToast';
 
 function BookingConfirmationContent() {
   const sp = useSearchParams();
@@ -45,6 +46,11 @@ function BookingConfirmationContent() {
         setLoading(false);
         if (data.ok && data.booking) {
           setBooking(data.booking);
+          showActionToast({
+            tone: 'success',
+            title: 'Booking confirmed successfully',
+            detail: 'Your private 6-digit Meet-Up Code is ready.',
+          });
         } else {
           setError(data.error || 'Could not locate booking details.');
         }

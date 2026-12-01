@@ -12,6 +12,7 @@ import {
   X,
 } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { showActionToast } from '@/components/ActionToast';
 
 interface ProfileRow {
   application_id: string;
@@ -50,7 +51,7 @@ export default function AdminProfileManagementPage() {
 
   const loadAll = async () => {
     const [appRes, repRes] = await Promise.all([
-      fetch('/api/admin/applications'),
+      fetch('/api/admin/applications?scope=profiles'),
       fetch('/api/admin/reports'),
     ]);
     if (appRes.status === 403 || appRes.status === 401) {
@@ -75,11 +76,26 @@ export default function AdminProfileManagementPage() {
 
   const toggleSuspend = async (row: ProfileRow) => {
     const action = row.profile_status === 'approved' ? 'suspend' : 'reactivate';
-    await fetch(`/api/admin/applications/${encodeURIComponent(row.application_id)}`, {
+    const res = await fetch(`/api/admin/applications/${encodeURIComponent(row.application_id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
     });
+    if (res.ok) {
+      showActionToast({
+        tone: action === 'suspend' ? 'danger' : 'success',
+        title: action === 'suspend' ? 'Account suspended' : 'Account reactivated',
+        detail:
+          action === 'suspend'
+            ? `${row.nickname} has been suspended and removed from public discovery.`
+            : `${row.nickname} has been reactivated and restored to discovery.`,
+      });
+    } else {
+      showActionToast({
+        tone: 'danger',
+        title: 'Unable to update account status',
+      });
+    }
     loadAll();
   };
 
@@ -87,7 +103,7 @@ export default function AdminProfileManagementPage() {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
-    await fetch(`/api/admin/applications/${encodeURIComponent(editing.application_id)}`, {
+    const res = await fetch(`/api/admin/applications/${encodeURIComponent(editing.application_id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -101,15 +117,28 @@ export default function AdminProfileManagementPage() {
     });
     setSaving(false);
     setEditing(null);
+    if (res.ok) {
+      showActionToast({
+        tone: 'success',
+        title: 'Member profile updated successfully',
+        detail: `${editNickname}'s live profile details have been saved.`,
+      });
+    }
     loadAll();
   };
 
   const resolveReport = async (reportId: string, status: 'resolved' | 'dismissed') => {
-    await fetch('/api/admin/reports', {
+    const res = await fetch('/api/admin/reports', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reportId, status }),
     });
+    if (res.ok) {
+      showActionToast({
+        tone: status === 'resolved' ? 'success' : 'info',
+        title: status === 'resolved' ? 'Safety report resolved' : 'Safety report dismissed',
+      });
+    }
     loadAll();
   };
 
@@ -130,6 +159,16 @@ export default function AdminProfileManagementPage() {
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {loading ? (
             <p className="text-sm text-charcoal-secondary">Loading profiles...</p>
+          ) : profiles.length === 0 ? (
+            <div className="card-rose col-span-full p-8 text-center">
+              <p className="text-sm font-semibold text-charcoal">
+                No Approved or Suspended Profiles Yet
+              </p>
+              <p className="mt-1 text-xs text-charcoal-secondary">
+                Once you approve an applicant in the Member Application Queue, her live profile
+                appears here for ongoing moderation.
+              </p>
+            </div>
           ) : (
             profiles.map((p) => (
               <div key={p.profile_id} className="card-rose overflow-hidden">

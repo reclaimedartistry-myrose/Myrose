@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, CreditCard, Save, Settings } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { showActionToast } from '@/components/ActionToast';
 import type { PlatformSettings } from '@/lib/types';
 
 export default function AdminPaymentManagementPage() {
@@ -54,6 +55,16 @@ export default function AdminPaymentManagementPage() {
     if (res.ok && data.settings) {
       setSettings(data.settings);
       setSavedNotice('Paywall configuration & administrator email updated immediately.');
+      showActionToast({
+        tone: 'success',
+        title: 'Platform configuration saved',
+        detail: 'Paywall price, pass duration, and notification settings updated.',
+      });
+    } else {
+      showActionToast({
+        tone: 'danger',
+        title: 'Failed to save platform settings',
+      });
     }
   };
 

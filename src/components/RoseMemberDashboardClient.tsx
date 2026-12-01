@@ -35,6 +35,7 @@ import { MemberPriceTagManager } from '@/components/MemberPriceTagManager';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
 import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';
+import { showActionToast } from '@/components/ActionToast';
 import {
   formatBookingDurationType,
   getAllBookingOptionBreakdowns,
@@ -137,6 +138,11 @@ export function RoseMemberDashboardClient({
   const handleSignOut = async () => {
     setSigningOut(true);
     await fetch('/api/auth/logout', { method: 'POST' });
+    showActionToast({
+      tone: 'info',
+      title: 'Signed out successfully',
+      detail: 'Your Rose Member session has been closed.',
+    });
     router.push('/');
     router.refresh();
   };
@@ -247,6 +253,11 @@ export function RoseMemberDashboardClient({
             createdPhoto.fileSizeBytes || file.size
           )}) and added to your gallery.`
         );
+        showActionToast({
+          tone: 'success',
+          title: `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photograph'} uploaded successfully`,
+          detail: 'Added to your member gallery.',
+        });
         router.refresh();
       }
     } catch (err) {
@@ -264,6 +275,10 @@ export function RoseMemberDashboardClient({
     });
     if (res.ok) {
       setMedia((prev) => prev.map((m) => ({ ...m, isPrimary: m.id === photoId })));
+      showActionToast({
+        tone: 'success',
+        title: 'Primary cover portrait updated',
+      });
       router.refresh();
     }
   };
@@ -274,6 +289,10 @@ export function RoseMemberDashboardClient({
     });
     if (res.ok) {
       setMedia((prev) => prev.filter((m) => m.id !== photoId));
+      showActionToast({
+        tone: 'info',
+        title: 'Gallery media deleted',
+      });
       router.refresh();
     }
   };
@@ -325,6 +344,11 @@ export function RoseMemberDashboardClient({
         [bookingId]:
           'Customer Satisfaction Code verified! Recorded as a Successful Meet Up.',
       }));
+      showActionToast({
+        tone: 'success',
+        title: 'Customer Satisfaction Code verified!',
+        detail: 'Meet-up confirmed and recorded as completed.',
+      });
       router.refresh();
     } catch {
       setCompletingId(null);
