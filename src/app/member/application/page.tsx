@@ -88,7 +88,8 @@ export default function MemberApplicationFormPage() {
 
   // Section C (Public Profile)
   const [photos, setPhotos] = useState<MemberPhotoRow[]>([]);
-  const [priceTagNgn, setPriceTagNgn] = useState('50000');
+  const [shortTimePriceNgn, setShortTimePriceNgn] = useState('30000');
+  const [overnightPriceNgn, setOvernightPriceNgn] = useState('80000');
   const [shortBio, setShortBio] = useState('');
   const [aboutMe, setAboutMe] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -135,8 +136,11 @@ export default function MemberApplicationFormPage() {
       setStateVal(data.profile.state || 'Akwa Ibom');
       setLga(data.profile.lga || 'Uyo');
       setGeneralLocation(data.profile.generalLocation || 'Uyo, Akwa Ibom');
-      if (data.profile.priceTagNgn) {
-        setPriceTagNgn(String(data.profile.priceTagNgn));
+      if (data.profile.shortTimePriceNgn || data.profile.priceTagNgn) {
+        setShortTimePriceNgn(String(data.profile.shortTimePriceNgn || data.profile.priceTagNgn));
+      }
+      if (data.profile.overnightPriceNgn) {
+        setOvernightPriceNgn(String(data.profile.overnightPriceNgn));
       }
       setShortBio(data.profile.shortBio || '');
       setAboutMe(data.profile.aboutMe || '');
@@ -196,7 +200,9 @@ export default function MemberApplicationFormPage() {
       emergencyContactPhone,
       emergencyContactRelationship,
       idDocumentType,
-      priceTagNgn: Math.max(1000, Number(priceTagNgn) || 50000),
+      priceTagNgn: Math.min(40000, Math.max(20000, Number(shortTimePriceNgn) || 30000)),
+      shortTimePriceNgn: Math.min(40000, Math.max(20000, Number(shortTimePriceNgn) || 30000)),
+      overnightPriceNgn: Math.min(300000, Math.max(50000, Number(overnightPriceNgn) || 80000)),
       shortBio,
       aboutMe,
       interests,
@@ -228,7 +234,8 @@ export default function MemberApplicationFormPage() {
       emergencyContactPhone,
       emergencyContactRelationship,
       idDocumentType,
-      priceTagNgn,
+      shortTimePriceNgn,
+      overnightPriceNgn,
       shortBio,
       aboutMe,
       interests,
@@ -811,35 +818,50 @@ export default function MemberApplicationFormPage() {
 
           <div className="mt-6 space-y-4">
             <div className="rounded-2xl border border-amber-300/35 bg-amber-950/35 p-4">
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-amber-200">
-                Your Booking Price Tag (₦ NGN) * — 10% Company Commission Applies
-              </label>
-              <p className="mb-3 text-xs leading-relaxed text-amber-100/90">
-                Enter your companionship rate in Naira.{' '}
-                <strong>Please note: 10% of the money belongs to the company (MY ROSE)</strong>, and{' '}
-                <strong>90% belongs to you</strong>. (On a ₦
-                {Math.max(1000, Number(priceTagNgn) || 50000).toLocaleString()} booking, MY ROSE
-                receives ₦
-                {Math.round(
-                  Math.max(1000, Number(priceTagNgn) || 50000) * 0.1
-                ).toLocaleString()}{' '}
-                and you receive ₦
-                {(
-                  Math.max(1000, Number(priceTagNgn) || 50000) -
-                  Math.round(Math.max(1000, Number(priceTagNgn) || 50000) * 0.1)
-                ).toLocaleString()}
-                .)
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-amber-200">
+                Your Companionship Rates (Short Time &amp; Overnight) * — 10% Company Commission
               </p>
-              <input
-                type="number"
-                required
-                min={1000}
-                step={500}
-                value={priceTagNgn}
-                onChange={(e) => setPriceTagNgn(e.target.value)}
-                placeholder="50000"
-                className="input-rose tabular-nums"
-              />
+              <p className="mb-3 text-xs leading-relaxed text-amber-100/90">
+                Set your <strong>Short Time (₦20,000 – ₦40,000)</strong> and{' '}
+                <strong>Overnight (₦50,000 – ₦300,000)</strong> rates.{' '}
+                <strong>10% belongs to MY ROSE</strong> and <strong>90% belongs to you</strong>.
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-amber-100">
+                    Short Time Price (₦20,000 – ₦40,000) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={20000}
+                    max={40000}
+                    step={1000}
+                    value={shortTimePriceNgn}
+                    onChange={(e) => setShortTimePriceNgn(e.target.value)}
+                    placeholder="30000"
+                    className="input-rose tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-amber-100">
+                    Overnight Price (₦50,000 – ₦300,000) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={50000}
+                    max={300000}
+                    step={5000}
+                    value={overnightPriceNgn}
+                    onChange={(e) => setOvernightPriceNgn(e.target.value)}
+                    placeholder="80000"
+                    className="input-rose tabular-nums"
+                  />
+                </div>
+              </div>
             </div>
 
             <div>

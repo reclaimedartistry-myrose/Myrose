@@ -1,7 +1,95 @@
+import type { BookingDurationType, RoseAvailabilityStatus } from '@/lib/types';
+
 export type BookingPaymentOption =
   | 'pay_now'
   | 'pay_on_arrival'
   | 'pay_before_departure';
+
+export const SHORT_TIME_MIN_NGN = 20_000;
+export const SHORT_TIME_MAX_NGN = 40_000;
+export const SHORT_TIME_DEFAULT_NGN = 30_000;
+
+export const OVERNIGHT_MIN_NGN = 50_000;
+export const OVERNIGHT_MAX_NGN = 300_000;
+export const OVERNIGHT_DEFAULT_NGN = 80_000;
+
+export function clampShortTimePrice(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return SHORT_TIME_DEFAULT_NGN;
+  return Math.min(SHORT_TIME_MAX_NGN, Math.max(SHORT_TIME_MIN_NGN, Math.round(n)));
+}
+
+export function clampOvernightPrice(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return OVERNIGHT_DEFAULT_NGN;
+  return Math.min(OVERNIGHT_MAX_NGN, Math.max(OVERNIGHT_MIN_NGN, Math.round(n)));
+}
+
+export function formatBookingDurationType(type?: BookingDurationType | string | null): string {
+  return type === 'overnight' ? 'Overnight' : 'Short Time';
+}
+
+export interface LiveRoseAvailabilityInfo {
+  isAvailable: boolean;
+  status: RoseAvailabilityStatus;
+  remainingHours: number;
+  remainingMinutesTotal: number;
+  bookedHours: number | null;
+  bookedAt: string | null;
+  bookedUntil: string | null;
+  /** Exact user-facing label, e.g. "Available" or "Not Available (Will be available in 2 hours)" */
+  statusLabel: string;
+  /** Compact mobile label for tight list rows */
+  compactLabel: string;
+}
+
+export function getLiveRoseAvailability(
+  input: {
+    availabilityStatus?: string | null;
+    bookedHours?: number | null;
+    bookedAt?: string | null;
+    bookedUntil?: string | null;
+  },
+  nowMs: number = Date.now()
+): LiveRoseAvailabilityInfo {
+  const bookedUntilIso = input.bookedUntil || null;
+  const untilMs = bookedUntilIso ? new Date(bookedUntilIso).getTime() : NaN;
+  const isActivelyBooked =
+    input.availabilityStatus === 'booked' &&
+    Number.isFinite(untilMs) &&
+    untilMs > nowMs;
+
+  if (!isActivelyBooked) {
+    return {
+      isAvailable: true,
+      status: 'available',
+      remainingHours: 0,
+      remainingMinutesTotal: 0,
+      bookedHours: null,
+      bookedAt: null,
+      bookedUntil: null,
+      statusLabel: 'Available',
+      compactLabel: 'Available',
+    };
+  }
+
+  const remainingMs = Math.max(0, untilMs - nowMs);
+  const remainingMinutesTotal = Math.max(1, Math.ceil(remainingMs / 60_000));
+  const remainingHours = Math.max(1, Math.ceil(remainingMs / 3_600_000));
+  const hourWord = remainingHours === 1 ? 'hour' : 'hours';
+
+  return {
+    isAvailable: false,
+    status: 'booked',
+    remainingHours,
+    remainingMinutesTotal,
+    bookedHours: input.bookedHours ? Number(input.bookedHours) : remainingHours,
+    bookedAt: input.bookedAt || null,
+    bookedUntil: bookedUntilIso,
+    statusLabel: `Not Available (Will be available in ${remainingHours} ${hourWord})`,
+    compactLabel: `Not Available (${remainingHours}${remainingHours === 1 ? 'hr' : 'hrs'})`,
+  };
+}
 
 export interface BookingPriceBreakdown {
   paymentOption: BookingPaymentOption;
@@ -27,7 +115,7 @@ export function computeBookingPricing(
   rawBasePriceNgn: number,
   paymentOption: BookingPaymentOption
 ): BookingPriceBreakdown {
-  const basePriceNgn = Math.max(1000, Math.round(Number(rawBasePriceNgn) || 50000));
+  const basePriceNgn = Math.max(1000, Math.round(Number(rawBasePriceNgn) || SHORT_TIME_DEFAULT_NGN));
 
   const surchargePercent: 0 | 10 | 15 =
     paymentOption === 'pay_on_arrival'
@@ -61,8 +149,8 @@ export function computeBookingPricing(
     paymentOption === 'pay_now'
       ? "Pay the exact amount inputted by the Rose securely via Paystack (automatic 10% company split)."
       : paymentOption === 'pay_on_arrival'
-        ? "Pay 10% higher than the Rose's original profile price immediately when she arrives."
-        : "Pay 15% higher than the Rose's original profile price before departure.";
+        ? "Pay 10% higher than the Rose's listed rate immediately when she arrives."
+        : "Pay 15% higher than the Rose's listed rate before departure.";
 
   return {
     paymentOption,

@@ -23,6 +23,8 @@ import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
 import { BookRoseModal } from '@/components/BookRoseModal';
 import { ModernRangeSlider } from '@/components/ModernRangeSlider';
+import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
+import { getLiveRoseAvailability } from '@/lib/booking-pricing';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
 
 interface DiscoveryBrowserProps {
@@ -581,8 +583,19 @@ export function DiscoveryBrowser({
                       <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
                         {spotlightProfile.generalLocation} • VERIFIED
                       </span>
-                      <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
-                        ₦{spotlightProfile.priceTagNgn.toLocaleString()}
+                      <RoseAvailabilityBadge
+                        availabilityStatus={spotlightProfile.availabilityStatus}
+                        bookedHours={spotlightProfile.bookedHours}
+                        bookedAt={spotlightProfile.bookedAt}
+                        bookedUntil={spotlightProfile.bookedUntil}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                      <span className="rounded-full border border-[#FF85A2]/55 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-white sm:text-[11px]">
+                        Short Time: ₦{spotlightProfile.shortTimePriceNgn.toLocaleString()}
+                      </span>
+                      <span className="rounded-full border border-white/25 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-[#FFD4E0] sm:text-[11px]">
+                        Overnight: ₦{spotlightProfile.overnightPriceNgn.toLocaleString()}
                       </span>
                     </div>
                     <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
@@ -608,13 +621,23 @@ export function DiscoveryBrowser({
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setBookingProfile(spotlightProfile)}
-                        className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
-                      >
-                        Book • ₦{spotlightProfile.priceTagNgn.toLocaleString()}
-                      </button>
+                      {getLiveRoseAvailability(spotlightProfile).isAvailable ? (
+                        <button
+                          type="button"
+                          onClick={() => setBookingProfile(spotlightProfile)}
+                          className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                        >
+                          Book {spotlightProfile.nickname}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setBookingProfile(spotlightProfile)}
+                          className="rounded-full border border-amber-400/45 bg-amber-950/65 px-4 py-2 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-950/85"
+                        >
+                          {getLiveRoseAvailability(spotlightProfile).compactLabel}
+                        </button>
+                      )}
                       <Link
                         href={`/profiles/${spotlightProfile.id}`}
                         className="btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
@@ -817,16 +840,27 @@ export function DiscoveryBrowser({
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-white">
-                            {p.nickname}, {p.age}
-                            {isSaved ? ' ♥' : ''}
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold text-white">
+                              {p.nickname}, {p.age}
+                              {isSaved ? ' ♥' : ''}
+                            </p>
+                          </div>
                           <p className="truncate text-[11px] text-[#FFD4E0]/85">
                             <span className="whitespace-nowrap font-semibold text-white">
-                              ₦{p.priceTagNgn.toLocaleString()}
+                              ₦{p.shortTimePriceNgn.toLocaleString()}
                             </span>{' '}
-                            • {p.generalLocation}
+                            / ₦{p.overnightPriceNgn.toLocaleString()} • {p.lga}
                           </p>
+                          <div className="mt-1">
+                            <RoseAvailabilityBadge
+                              availabilityStatus={p.availabilityStatus}
+                              bookedHours={p.bookedHours}
+                              bookedAt={p.bookedAt}
+                              bookedUntil={p.bookedUntil}
+                              compact
+                            />
+                          </div>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -836,9 +870,13 @@ export function DiscoveryBrowser({
                               e.stopPropagation();
                               setBookingProfile(p);
                             }}
-                            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] active:scale-95"
+                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                              getLiveRoseAvailability(p).isAvailable
+                                ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
+                                : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
+                            }`}
                           >
-                            Book
+                            {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
                           </button>
 
                           <Link
@@ -886,10 +924,19 @@ export function DiscoveryBrowser({
                       </p>
                       <p className="truncate text-[11px] text-[#FFD4E0]/85">
                         <strong className="whitespace-nowrap text-white">
-                          ₦{p.priceTagNgn.toLocaleString()}
+                          ₦{p.shortTimePriceNgn.toLocaleString()}
                         </strong>{' '}
-                        • {p.generalLocation}
+                        / ₦{p.overnightPriceNgn.toLocaleString()} • {p.generalLocation}
                       </p>
+                      <div className="mt-1">
+                        <RoseAvailabilityBadge
+                          availabilityStatus={p.availabilityStatus}
+                          bookedHours={p.bookedHours}
+                          bookedAt={p.bookedAt}
+                          bookedUntil={p.bookedUntil}
+                          compact
+                        />
+                      </div>
                     </div>
                   </Link>
 
@@ -897,9 +944,13 @@ export function DiscoveryBrowser({
                     <button
                       type="button"
                       onClick={() => setBookingProfile(p)}
-                      className="shrink-0 whitespace-nowrap rounded-full border border-[#FF85A2]/55 bg-[#E11D48] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#F43F6E] sm:px-3"
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3 ${
+                        getLiveRoseAvailability(p).isAvailable
+                          ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
+                          : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
+                      }`}
                     >
-                      Book
+                      {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
                     </button>
                     <Link
                       href={`/profiles/${p.id}`}

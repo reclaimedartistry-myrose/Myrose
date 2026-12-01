@@ -1,10 +1,16 @@
 import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
 import {
+  expireElapsedMemberBookings,
   getDb,
   listAgentMessagesForMember,
   listBookingsForMember,
 } from '@/lib/db';
+import {
+  clampOvernightPrice,
+  clampShortTimePrice,
+  getLiveRoseAvailability,
+} from '@/lib/booking-pricing';
 import { RoseMemberDashboardClient } from '@/components/RoseMemberDashboardClient';
 
 function parseArrayJson(raw: unknown): string[] {
@@ -33,6 +39,8 @@ export default async function MemberDashboardPage({
   }
 
   const db = getDb();
+  expireElapsedMemberBookings(db);
+
   const profileRow = db
     .prepare(`SELECT * FROM member_profiles WHERE user_id = ? LIMIT 1`)
     .get(ctx.user.id) as Record<string, unknown> | undefined;
@@ -53,6 +61,22 @@ export default async function MemberDashboardPage({
   const status = String(appRow?.status || profileRow?.status || 'draft');
   const initialTab = sp.tab === 'profile' ? 'profile' : 'overview';
 
+  const shortTimePriceNgn = clampShortTimePrice(
+    profileRow?.short_time_price_ngn ?? profileRow?.price_tag_ngn
+  );
+  const overnightPriceNgn = clampOvernightPrice(profileRow?.overnight_price_ngn);
+  const liveAvail = getLiveRoseAvailability({
+    availabilityStatus: profileRow?.availability_status
+      ? String(profileRow.availability_status)
+      : 'available',
+    bookedHours:
+      profileRow?.booked_hours !== null && profileRow?.booked_hours !== undefined
+        ? Number(profileRow.booked_hours)
+        : null,
+    bookedAt: profileRow?.booked_at ? String(profileRow.booked_at) : null,
+    bookedUntil: profileRow?.booked_until ? String(profileRow.booked_until) : null,
+  });
+
   const profileData = {
     id: String(profileRow?.id || ''),
     nickname: String(profileRow?.nickname || ctx.user.fullName),
@@ -60,7 +84,13 @@ export default async function MemberDashboardPage({
     generalLocation: String(profileRow?.general_location || 'Uyo, Akwa Ibom'),
     state: String(profileRow?.state || 'Akwa Ibom'),
     lga: String(profileRow?.lga || 'Uyo'),
-    priceTagNgn: Math.max(1000, Number(profileRow?.price_tag_ngn || 50000)),
+    priceTagNgn: shortTimePriceNgn,
+    shortTimePriceNgn,
+    overnightPriceNgn,
+    availabilityStatus: liveAvail.status,
+    bookedHours: liveAvail.bookedHours,
+    bookedAt: liveAvail.bookedAt,
+    bookedUntil: liveAvail.bookedUntil,
     viewsCount: Number(profileRow?.views_count || 0),
     shortBio: String(profileRow?.short_bio || ''),
     aboutMe: String(profileRow?.about_me || ''),

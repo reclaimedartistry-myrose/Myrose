@@ -52,6 +52,10 @@ export interface PublicPhoto {
   displayOrder: number;
 }
 
+export type BookingDurationType = 'short_time' | 'overnight';
+
+export type RoseAvailabilityStatus = 'available' | 'booked';
+
 /**
  * Strictly public member profile representation.
  * Never includes residential address, private phone, legal name, email, or ID documents.
@@ -65,6 +69,12 @@ export interface PublicMemberProfile {
   state: string;
   lga: string;
   priceTagNgn: number;
+  shortTimePriceNgn: number;
+  overnightPriceNgn: number;
+  availabilityStatus: RoseAvailabilityStatus;
+  bookedHours: number | null;
+  bookedAt: string | null;
+  bookedUntil: string | null;
   viewsCount?: number;
   shortBio: string;
   aboutMe: string;
@@ -96,6 +106,7 @@ export interface RoseBookingRecord {
   memberUserId: string;
   roseNickname: string;
   rosePhotoUrl?: string;
+  bookingType: BookingDurationType;
   meetingCity: string;
   meetingLocationDetails: string;
   preferredDateTime: string | null;

@@ -79,6 +79,9 @@ export default async function CustomerBookingsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-[#FF85A2]/45 bg-[#E11D48]/25 px-2.5 py-1 text-[11px] font-semibold text-[#FFD4E0]">
+                    {b.bookingType === 'overnight' ? 'Overnight' : 'Short Time'}
+                  </span>
                   <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold tabular-nums text-white">
                     ₦{b.totalAmountNgn.toLocaleString()}
                   </span>

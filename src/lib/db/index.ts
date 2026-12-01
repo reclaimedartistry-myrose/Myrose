@@ -4,6 +4,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from '@/lib/security';
+import {
+  clampOvernightPrice,
+  clampShortTimePrice,
+  getLiveRoseAvailability,
+} from '@/lib/booking-pricing';
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type {
   ActiveMembershipInfo,
@@ -16,6 +21,7 @@ import type {
   PrivateMemberDetails,
   PublicMemberProfile,
   PublicPhoto,
+  RoseAvailabilityStatus,
   RoseBookingRecord,
   SessionUser,
   UserRole,
@@ -220,7 +226,14 @@ function initializeSchema(db: DatabaseSync) {
       general_location TEXT NOT NULL,
       state TEXT NOT NULL DEFAULT 'Akwa Ibom',
       lga TEXT NOT NULL DEFAULT 'Uyo',
-      price_tag_ngn INTEGER NOT NULL DEFAULT 50000,
+      price_tag_ngn INTEGER NOT NULL DEFAULT 30000,
+      short_time_price_ngn INTEGER NOT NULL DEFAULT 30000,
+      overnight_price_ngn INTEGER NOT NULL DEFAULT 80000,
+      availability_status TEXT NOT NULL DEFAULT 'available'
+        CHECK (availability_status IN ('available', 'booked')),
+      booked_hours INTEGER,
+      booked_at TEXT,
+      booked_until TEXT,
       views_count INTEGER NOT NULL DEFAULT 0,
       short_bio TEXT NOT NULL DEFAULT '',
       about_me TEXT NOT NULL DEFAULT '',
@@ -406,6 +419,8 @@ function initializeSchema(db: DatabaseSync) {
       profile_id TEXT NOT NULL REFERENCES member_profiles(id) ON DELETE CASCADE,
       member_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       rose_nickname TEXT NOT NULL,
+      booking_type TEXT NOT NULL DEFAULT 'short_time'
+        CHECK (booking_type IN ('short_time', 'overnight')),
       meeting_city TEXT NOT NULL,
       meeting_location_details TEXT NOT NULL,
       preferred_date_time TEXT,
@@ -442,10 +457,42 @@ function initializeSchema(db: DatabaseSync) {
   // Safe forward migrations
   const cols = db.prepare(`PRAGMA table_info(member_profiles)`).all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === 'price_tag_ngn')) {
-    db.exec(`ALTER TABLE member_profiles ADD COLUMN price_tag_ngn INTEGER NOT NULL DEFAULT 50000;`);
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN price_tag_ngn INTEGER NOT NULL DEFAULT 30000;`);
+  }
+  if (!cols.some((c) => c.name === 'short_time_price_ngn')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN short_time_price_ngn INTEGER NOT NULL DEFAULT 30000;`);
+  }
+  if (!cols.some((c) => c.name === 'overnight_price_ngn')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN overnight_price_ngn INTEGER NOT NULL DEFAULT 80000;`);
+  }
+  if (!cols.some((c) => c.name === 'availability_status')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN availability_status TEXT NOT NULL DEFAULT 'available';`);
+  }
+  if (!cols.some((c) => c.name === 'booked_hours')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN booked_hours INTEGER;`);
+  }
+  if (!cols.some((c) => c.name === 'booked_at')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN booked_at TEXT;`);
+  }
+  if (!cols.some((c) => c.name === 'booked_until')) {
+    db.exec(`ALTER TABLE member_profiles ADD COLUMN booked_until TEXT;`);
   }
   if (!cols.some((c) => c.name === 'views_count')) {
     db.exec(`ALTER TABLE member_profiles ADD COLUMN views_count INTEGER NOT NULL DEFAULT 142;`);
+  }
+
+  // Ensure existing rows strictly satisfy Short Time [20k..40k] & Overnight [50k..300k]
+  db.exec(`
+    UPDATE member_profiles
+    SET short_time_price_ngn = MIN(40000, MAX(20000, COALESCE(short_time_price_ngn, 30000))),
+        overnight_price_ngn = MIN(300000, MAX(50000, COALESCE(overnight_price_ngn, CASE WHEN price_tag_ngn >= 50000 THEN price_tag_ngn ELSE 80000 END)))
+    WHERE short_time_price_ngn < 20000 OR short_time_price_ngn > 40000
+       OR overnight_price_ngn < 50000 OR overnight_price_ngn > 300000;
+  `);
+
+  const bookingCols = db.prepare(`PRAGMA table_info(rose_bookings)`).all() as Array<{ name: string }>;
+  if (!bookingCols.some((c) => c.name === 'booking_type')) {
+    db.exec(`ALTER TABLE rose_bookings ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'short_time';`);
   }
 
   const photoCols = db.prepare(`PRAGMA table_info(member_photos)`).all() as Array<{ name: string }>;
@@ -558,7 +605,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Meaningful Companionship',
       languages: ['English', 'Ibibio'],
       photos: ['/images/profiles/imaobong-1.jpg', '/images/profiles/imaobong-2.jpg'],
-      priceTagNgn: 60000,
+      shortTimePriceNgn: 35000,
+      overnightPriceNgn: 120000,
+      bookedHours: null as number | null,
       approvedDaysAgo: 1,
     },
     {
@@ -586,7 +635,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Serious Relationship & Cultured Social Discovery',
       languages: ['English', 'Ibibio', 'French'],
       photos: ['/images/profiles/emem-1.jpg', '/images/profiles/emem-2.jpg'],
-      priceTagNgn: 50000,
+      shortTimePriceNgn: 30000,
+      overnightPriceNgn: 90000,
+      bookedHours: null as number | null,
       approvedDaysAgo: 2,
     },
     {
@@ -614,7 +665,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Weekend Companionship',
       languages: ['English', 'Ibibio', 'Pidgin'],
       photos: ['/images/profiles/idara-1.jpg'],
-      priceTagNgn: 45000,
+      shortTimePriceNgn: 25000,
+      overnightPriceNgn: 70000,
+      bookedHours: 2 as number | null,
       approvedDaysAgo: 3,
     },
     {
@@ -642,7 +695,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Intentional Dating & Long-Term Partnership',
       languages: ['English', 'Annang', 'Ibibio'],
       photos: ['/images/profiles/nsikak-1.jpg'],
-      priceTagNgn: 55000,
+      shortTimePriceNgn: 35000,
+      overnightPriceNgn: 100000,
+      bookedHours: null as number | null,
       approvedDaysAgo: 4,
     },
     {
@@ -670,7 +725,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Social Discovery & Romantic Companionship',
       languages: ['English', 'Oron', 'Efik'],
       photos: ['/images/profiles/mfoniso-1.jpg'],
-      priceTagNgn: 75000,
+      shortTimePriceNgn: 40000,
+      overnightPriceNgn: 150000,
+      bookedHours: null as number | null,
       approvedDaysAgo: 5,
     },
     {
@@ -698,7 +755,9 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       connectionPreference: 'Romantic Dating & Genuine Companionship',
       languages: ['English', 'Annang', 'Ibibio'],
       photos: ['/images/profiles/edidiong-1.jpg'],
-      priceTagNgn: 65000,
+      shortTimePriceNgn: 30000,
+      overnightPriceNgn: 110000,
+      bookedHours: null as number | null,
       approvedDaysAgo: 6,
     },
   ];
@@ -731,13 +790,19 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
        VALUES (?, ?, 'Verified Akwa Ibom founding member', 'registered', ?, ?, ?, ?)`
     ).run(crypto.randomUUID(), m.email, adminId, userId, approvedTime, approvedTime);
 
+    const seededBookedUntil = m.bookedHours
+      ? new Date(now.getTime() + m.bookedHours * 3_600_000).toISOString()
+      : null;
+
     db.prepare(
       `INSERT INTO member_profiles (
-         id, user_id, nickname, age, general_location, state, lga, price_tag_ngn, views_count,
+         id, user_id, nickname, age, general_location, state, lga,
+         price_tag_ngn, short_time_price_ngn, overnight_price_ngn,
+         availability_status, booked_hours, booked_at, booked_until, views_count,
          short_bio, about_me, interests_json, hobbies_json, personality,
          connection_preference, languages_json, primary_photo_url,
          is_verified, status, approved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)`
     ).run(
       profileId,
       userId,
@@ -746,7 +811,13 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
       m.town,
       m.state,
       m.lga,
-      m.priceTagNgn,
+      m.shortTimePriceNgn,
+      m.shortTimePriceNgn,
+      m.overnightPriceNgn,
+      m.bookedHours ? 'booked' : 'available',
+      m.bookedHours,
+      m.bookedHours ? nowIso : null,
+      seededBookedUntil,
       118 + m.approvedDaysAgo * 29,
       m.shortBio,
       m.aboutMe,
@@ -1116,6 +1187,20 @@ function safeJsonArray(raw: unknown): string[] {
   }
 }
 
+export function expireElapsedMemberBookings(dbInstance?: DatabaseSync): void {
+  const db = dbInstance || getDb();
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `UPDATE member_profiles
+     SET availability_status = 'available',
+         booked_hours = NULL,
+         booked_at = NULL,
+         booked_until = NULL
+     WHERE availability_status = 'booked'
+       AND (booked_until IS NULL OR booked_until <= ?)`
+  ).run(nowIso);
+}
+
 /**
  * Strictly queries ONLY public `member_profiles` and approved `member_photos`
  * where profile status = 'approved' and owner account is active.
@@ -1132,6 +1217,7 @@ export function listApprovedPublicProfiles(options?: {
   preferredLocation?: string;
 }): PublicMemberProfile[] {
   const db = getDb();
+  expireElapsedMemberBookings(db);
   const conditions: string[] = [`mp.status = 'approved'`, `u.is_active = 1`];
   const params: Array<string | number> = [];
 
@@ -1186,7 +1272,9 @@ export function listApprovedPublicProfiles(options?: {
   const sql = `
     SELECT
       mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-      mp.state, mp.lga, mp.price_tag_ngn, mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
+      mp.state, mp.lga, mp.price_tag_ngn, mp.short_time_price_ngn, mp.overnight_price_ngn,
+      mp.availability_status, mp.booked_hours, mp.booked_at, mp.booked_until,
+      mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
       mp.hobbies_json, mp.personality, mp.connection_preference,
       mp.languages_json, mp.primary_photo_url, mp.is_verified,
       mp.status, mp.approved_at
@@ -1216,6 +1304,14 @@ export function listApprovedPublicProfiles(options?: {
       displayOrder: Number(p.display_order),
     }));
     const firstImage = photos.find((p) => p.mediaType !== 'video');
+    const shortTimePriceNgn = clampShortTimePrice(row.short_time_price_ngn ?? row.price_tag_ngn);
+    const overnightPriceNgn = clampOvernightPrice(row.overnight_price_ngn);
+    const liveAvail = getLiveRoseAvailability({
+      availabilityStatus: row.availability_status ? String(row.availability_status) : 'available',
+      bookedHours: row.booked_hours !== null && row.booked_hours !== undefined ? Number(row.booked_hours) : null,
+      bookedAt: row.booked_at ? String(row.booked_at) : null,
+      bookedUntil: row.booked_until ? String(row.booked_until) : null,
+    });
 
     return {
       id: profileId,
@@ -1225,7 +1321,13 @@ export function listApprovedPublicProfiles(options?: {
       generalLocation: String(row.general_location),
       state: String(row.state),
       lga: String(row.lga),
-      priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
+      priceTagNgn: shortTimePriceNgn,
+      shortTimePriceNgn,
+      overnightPriceNgn,
+      availabilityStatus: liveAvail.status,
+      bookedHours: liveAvail.bookedHours,
+      bookedAt: liveAvail.bookedAt,
+      bookedUntil: liveAvail.bookedUntil,
       viewsCount: Number(row.views_count || 0),
       shortBio: String(row.short_bio),
       aboutMe: String(row.about_me),
@@ -1248,11 +1350,14 @@ export function getApprovedPublicProfileById(
   viewerUserId?: string
 ): (PublicMemberProfile & { isBlockedByViewer: boolean }) | null {
   const db = getDb();
+  expireElapsedMemberBookings(db);
   const row = db
     .prepare(
       `SELECT
          mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-         mp.state, mp.lga, mp.price_tag_ngn, mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
+         mp.state, mp.lga, mp.price_tag_ngn, mp.short_time_price_ngn, mp.overnight_price_ngn,
+         mp.availability_status, mp.booked_hours, mp.booked_at, mp.booked_until,
+         mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
          mp.hobbies_json, mp.personality, mp.connection_preference,
          mp.languages_json, mp.primary_photo_url, mp.is_verified,
          mp.status, mp.approved_at
@@ -1294,6 +1399,15 @@ export function getApprovedPublicProfileById(
     isBlockedByViewer = Boolean(blk);
   }
 
+  const shortTimePriceNgn = clampShortTimePrice(row.short_time_price_ngn ?? row.price_tag_ngn);
+  const overnightPriceNgn = clampOvernightPrice(row.overnight_price_ngn);
+  const liveAvail = getLiveRoseAvailability({
+    availabilityStatus: row.availability_status ? String(row.availability_status) : 'available',
+    bookedHours: row.booked_hours !== null && row.booked_hours !== undefined ? Number(row.booked_hours) : null,
+    bookedAt: row.booked_at ? String(row.booked_at) : null,
+    bookedUntil: row.booked_until ? String(row.booked_until) : null,
+  });
+
   return {
     id: String(row.id),
     userId: String(row.user_id),
@@ -1302,7 +1416,13 @@ export function getApprovedPublicProfileById(
     generalLocation: String(row.general_location),
     state: String(row.state),
     lga: String(row.lga),
-    priceTagNgn: Math.max(1000, Number(row.price_tag_ngn || 50000)),
+    priceTagNgn: shortTimePriceNgn,
+    shortTimePriceNgn,
+    overnightPriceNgn,
+    availabilityStatus: liveAvail.status,
+    bookedHours: liveAvail.bookedHours,
+    bookedAt: liveAvail.bookedAt,
+    bookedUntil: liveAvail.bookedUntil,
     viewsCount: Number(row.views_count || 0),
     shortBio: String(row.short_bio),
     aboutMe: String(row.about_me),
@@ -1421,22 +1541,90 @@ export function listPaymentsForUser(userId: string): PaymentRecord[] {
   }));
 }
 
-export function updateMemberPriceTag(userId: string, rawPriceNgn: number): number {
+export function updateMemberPricing(
+  userId: string,
+  opts: { shortTimePriceNgn: number; overnightPriceNgn: number }
+): { shortTimePriceNgn: number; overnightPriceNgn: number } {
   const db = getDb();
-  const cleanPrice = Math.min(10_000_000, Math.max(1_000, Math.round(rawPriceNgn)));
+  const shortTimePriceNgn = clampShortTimePrice(opts.shortTimePriceNgn);
+  const overnightPriceNgn = clampOvernightPrice(opts.overnightPriceNgn);
   const nowIso = new Date().toISOString();
 
-  const existing = db
-    .prepare(`SELECT id FROM member_profiles WHERE user_id = ? LIMIT 1`)
-    .get(userId) as { id: string } | undefined;
+  db.prepare(
+    `UPDATE member_profiles
+     SET price_tag_ngn = ?,
+         short_time_price_ngn = ?,
+         overnight_price_ngn = ?,
+         updated_at = ?
+     WHERE user_id = ?`
+  ).run(shortTimePriceNgn, shortTimePriceNgn, overnightPriceNgn, nowIso, userId);
 
-  if (existing) {
+  return { shortTimePriceNgn, overnightPriceNgn };
+}
+
+export function updateMemberAvailability(
+  userId: string,
+  opts: { status: RoseAvailabilityStatus; hours?: number }
+): {
+  availabilityStatus: RoseAvailabilityStatus;
+  bookedHours: number | null;
+  bookedAt: string | null;
+  bookedUntil: string | null;
+} {
+  const db = getDb();
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  if (opts.status === 'booked') {
+    const cleanHours = Math.min(72, Math.max(1, Math.round(Number(opts.hours) || 2)));
+    const bookedUntilIso = new Date(now.getTime() + cleanHours * 3_600_000).toISOString();
+
     db.prepare(
-      `UPDATE member_profiles SET price_tag_ngn = ?, updated_at = ? WHERE user_id = ?`
-    ).run(cleanPrice, nowIso, userId);
+      `UPDATE member_profiles
+       SET availability_status = 'booked',
+           booked_hours = ?,
+           booked_at = ?,
+           booked_until = ?,
+           updated_at = ?
+       WHERE user_id = ?`
+    ).run(cleanHours, nowIso, bookedUntilIso, nowIso, userId);
+
+    return {
+      availabilityStatus: 'booked',
+      bookedHours: cleanHours,
+      bookedAt: nowIso,
+      bookedUntil: bookedUntilIso,
+    };
   }
 
-  return cleanPrice;
+  db.prepare(
+    `UPDATE member_profiles
+     SET availability_status = 'available',
+         booked_hours = NULL,
+         booked_at = NULL,
+         booked_until = NULL,
+         updated_at = ?
+     WHERE user_id = ?`
+  ).run(nowIso, userId);
+
+  return {
+    availabilityStatus: 'available',
+    bookedHours: null,
+    bookedAt: null,
+    bookedUntil: null,
+  };
+}
+
+export function updateMemberPriceTag(userId: string, rawPriceNgn: number): number {
+  const cleanShortTime = clampShortTimePrice(rawPriceNgn);
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `UPDATE member_profiles
+     SET price_tag_ngn = ?, short_time_price_ngn = ?, updated_at = ?
+     WHERE user_id = ?`
+  ).run(cleanShortTime, cleanShortTime, nowIso, userId);
+  return cleanShortTime;
 }
 
 export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBookingRecord | null {
@@ -1452,6 +1640,7 @@ export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBoo
     memberUserId: String(row.member_user_id),
     roseNickname: String(row.rose_nickname),
     rosePhotoUrl: row.primary_photo_url ? String(row.primary_photo_url) : undefined,
+    bookingType: row.booking_type === 'overnight' ? 'overnight' : 'short_time',
     meetingCity: String(row.meeting_city),
     meetingLocationDetails: String(row.meeting_location_details),
     preferredDateTime: row.preferred_date_time ? String(row.preferred_date_time) : null,

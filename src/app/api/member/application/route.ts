@@ -6,6 +6,7 @@ import {
   getPrivateMemberDetailsForAdminOrSelf,
 } from '@/lib/db';
 import { calculateAgeFromDob, sanitizeText } from '@/lib/security';
+import { clampOvernightPrice, clampShortTimePrice } from '@/lib/booking-pricing';
 import { sendPlatformNotification } from '@/lib/email';
 
 export async function GET() {
@@ -53,7 +54,9 @@ export async function GET() {
           generalLocation: String(profileRow.general_location || 'Uyo, Akwa Ibom'),
           state: String(profileRow.state || 'Akwa Ibom'),
           lga: String(profileRow.lga || 'Uyo'),
-          priceTagNgn: Math.max(1000, Number(profileRow.price_tag_ngn || 50000)),
+          priceTagNgn: clampShortTimePrice(profileRow.short_time_price_ngn ?? profileRow.price_tag_ngn),
+          shortTimePriceNgn: clampShortTimePrice(profileRow.short_time_price_ngn ?? profileRow.price_tag_ngn),
+          overnightPriceNgn: clampOvernightPrice(profileRow.overnight_price_ngn),
           shortBio: String(profileRow.short_bio || ''),
           aboutMe: String(profileRow.about_me || ''),
           interests: safeParseArr(profileRow.interests_json),
@@ -108,6 +111,8 @@ export async function PUT(req: NextRequest) {
     idDocumentType?: string;
     // Section C (Public)
     priceTagNgn?: number;
+    shortTimePriceNgn?: number;
+    overnightPriceNgn?: number;
     shortBio?: string;
     aboutMe?: string;
     interests?: string[];
@@ -238,10 +243,13 @@ export async function PUT(req: NextRequest) {
   const lgaVal = sanitizeText(body.lga, 80) || 'Uyo';
   const generalLocationVal =
     sanitizeText(body.generalLocation, 120) || `${lgaVal}, ${stateVal}`;
-  const cleanPriceTag =
-    body.priceTagNgn && Number(body.priceTagNgn) >= 1000
-      ? Math.min(10_000_000, Math.round(Number(body.priceTagNgn)))
+  const cleanShortTime =
+    body.shortTimePriceNgn || body.priceTagNgn
+      ? clampShortTimePrice(body.shortTimePriceNgn ?? body.priceTagNgn)
       : null;
+  const cleanOvernight = body.overnightPriceNgn
+    ? clampOvernightPrice(body.overnightPriceNgn)
+    : null;
 
   db.prepare(
     `UPDATE member_profiles
@@ -251,6 +259,8 @@ export async function PUT(req: NextRequest) {
          state = ?,
          lga = ?,
          price_tag_ngn = COALESCE(?, price_tag_ngn),
+         short_time_price_ngn = COALESCE(?, short_time_price_ngn),
+         overnight_price_ngn = COALESCE(?, overnight_price_ngn),
          short_bio = ?,
          about_me = ?,
          interests_json = ?,
@@ -268,7 +278,9 @@ export async function PUT(req: NextRequest) {
     generalLocationVal,
     stateVal,
     lgaVal,
-    cleanPriceTag,
+    cleanShortTime,
+    cleanShortTime,
+    cleanOvernight,
     sanitizeText(body.shortBio, 300),
     sanitizeText(body.aboutMe, 2500),
     JSON.stringify(interests),

@@ -29,11 +29,21 @@ import {
   Upload,
   UserCheck,
 } from '@/components/PremiumIcons';
+import { MemberAvailabilityManager } from '@/components/MemberAvailabilityManager';
 import { MemberPriceTagManager } from '@/components/MemberPriceTagManager';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
+import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';
-import { getAllBookingOptionBreakdowns } from '@/lib/booking-pricing';
-import type { AgentSupportMessage, PublicPhoto, RoseBookingRecord } from '@/lib/types';
+import {
+  formatBookingDurationType,
+  getAllBookingOptionBreakdowns,
+} from '@/lib/booking-pricing';
+import type {
+  AgentSupportMessage,
+  PublicPhoto,
+  RoseAvailabilityStatus,
+  RoseBookingRecord,
+} from '@/lib/types';
 
 interface MemberMediaRow {
   id: string;
@@ -53,6 +63,12 @@ interface RoseProfilePreviewData {
   state: string;
   lga: string;
   priceTagNgn: number;
+  shortTimePriceNgn: number;
+  overnightPriceNgn: number;
+  availabilityStatus: RoseAvailabilityStatus;
+  bookedHours: number | null;
+  bookedAt: string | null;
+  bookedUntil: string | null;
   viewsCount: number;
   shortBio: string;
   aboutMe: string;
@@ -335,6 +351,13 @@ export function RoseMemberDashboardClient({
                   <BadgeCheck className="h-3 w-3" />
                   {profile.status.replace('_', ' ')}
                 </span>
+                <RoseAvailabilityBadge
+                  availabilityStatus={profile.availabilityStatus}
+                  bookedHours={profile.bookedHours}
+                  bookedAt={profile.bookedAt}
+                  bookedUntil={profile.bookedUntil}
+                  compact
+                />
               </div>
               <h1 className="mt-0.5 truncate text-xl font-bold text-white sm:text-2xl">
                 Welcome, {profile.nickname}
@@ -451,6 +474,14 @@ export function RoseMemberDashboardClient({
               </p>
             </div>
           </div>
+
+          {/* Live Availability & Booked Duration Control */}
+          <MemberAvailabilityManager
+            initialStatus={profile.availabilityStatus}
+            initialBookedHours={profile.bookedHours}
+            initialBookedAt={profile.bookedAt}
+            initialBookedUntil={profile.bookedUntil}
+          />
 
           {/* Add Photos & Videos up to 50MB */}
           <div className="card-rose p-4 sm:p-6">
@@ -617,9 +648,10 @@ export function RoseMemberDashboardClient({
             </div>
           </div>
 
-          {/* Price Tag & 10% Company Commission Manager */}
+          {/* Short Time & Overnight Price Manager */}
           <MemberPriceTagManager
-            initialPriceTagNgn={profile.priceTagNgn}
+            initialShortTimePriceNgn={profile.shortTimePriceNgn}
+            initialOvernightPriceNgn={profile.overnightPriceNgn}
             isApproved={profile.status === 'approved'}
           />
 
@@ -660,6 +692,9 @@ export function RoseMemberDashboardClient({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full border border-[#FF85A2]/45 bg-[#E11D48]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFD4E0]">
+                          {formatBookingDurationType(b.bookingType)}
+                        </span>
                         <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                           Your 90%: ₦{b.roseEarningsNgn.toLocaleString()}
                         </span>
@@ -817,6 +852,12 @@ export function RoseMemberDashboardClient({
                         {profile.lga}, {profile.state} • 18+ Verified Rose
                       </p>
                     </div>
+                    <RoseAvailabilityBadge
+                      availabilityStatus={profile.availabilityStatus}
+                      bookedHours={profile.bookedHours}
+                      bookedAt={profile.bookedAt}
+                      bookedUntil={profile.bookedUntil}
+                    />
                   </div>
 
                   {/* Customer Price Tag & 3 Booking Options Preview */}
@@ -824,14 +865,15 @@ export function RoseMemberDashboardClient({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FDA4BA]">
-                          Verified Companionship Price Tag
+                          Short Time &amp; Overnight Rates
                         </p>
-                        <p className="mt-0.5 text-2xl font-bold tabular-nums text-white">
-                          ₦{profile.priceTagNgn.toLocaleString()}
+                        <p className="mt-0.5 text-lg font-bold tabular-nums text-white sm:text-xl">
+                          Short Time: ₦{profile.shortTimePriceNgn.toLocaleString()} • Overnight: ₦
+                          {profile.overnightPriceNgn.toLocaleString()}
                         </p>
                       </div>
                       <span className="rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white">
-                        Book {profile.nickname} (Customer Button)
+                        Book {profile.nickname}
                       </span>
                     </div>
 
@@ -930,11 +972,19 @@ export function RoseMemberDashboardClient({
                   {profile.nickname}, {profile.age}
                 </h2>
                 <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-                  <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/80">
-                    {profile.generalLocation} • VERIFIED
+                  <RoseAvailabilityBadge
+                    availabilityStatus={profile.availabilityStatus}
+                    bookedHours={profile.bookedHours}
+                    bookedAt={profile.bookedAt}
+                    bookedUntil={profile.bookedUntil}
+                  />
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                    Short: ₦{profile.shortTimePriceNgn.toLocaleString()}
                   </span>
-                  <span className="rounded-full border border-[#FF85A2]/50 bg-black/35 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                    ₦{profile.priceTagNgn.toLocaleString()}
+                  <span className="rounded-full border border-white/25 bg-black/35 px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-[#FFD4E0]">
+                    Overnight: ₦{profile.overnightPriceNgn.toLocaleString()}
                   </span>
                 </div>
                 <p className="mx-auto mt-2.5 line-clamp-3 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/85">

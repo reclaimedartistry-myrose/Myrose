@@ -10,13 +10,20 @@ import {
   listBookingsForMember,
   markBookingMeetupCompleted,
 } from '@/lib/db';
-import { computeBookingPricing } from '@/lib/booking-pricing';
+import {
+  clampOvernightPrice,
+  clampShortTimePrice,
+  computeBookingPricing,
+  formatBookingDurationType,
+  getLiveRoseAvailability,
+} from '@/lib/booking-pricing';
 import { initializeBookingPaystackPayment } from '@/lib/paystack';
 import { sanitizeText, signPayload } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 
 const createBookingSchema = z.object({
   profileId: z.string().min(3),
+  bookingType: z.enum(['short_time', 'overnight']).optional().default('short_time'),
   meetingCity: z.string().min(2).max(120),
   meetingLocationDetails: z
     .string()
@@ -85,7 +92,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const pricing = computeBookingPricing(profile.priceTagNgn, data.paymentOption);
+  const liveAvail = getLiveRoseAvailability(profile);
+  if (!liveAvail.isAvailable) {
+    return NextResponse.json(
+      {
+        error: `${profile.nickname} is currently ${liveAvail.statusLabel}.`,
+      },
+      { status: 409 }
+    );
+  }
+
+  const selectedBasePriceNgn =
+    data.bookingType === 'overnight'
+      ? clampOvernightPrice(profile.overnightPriceNgn)
+      : clampShortTimePrice(profile.shortTimePriceNgn);
+
+  const pricing = computeBookingPricing(selectedBasePriceNgn, data.paymentOption);
   const bookingId = crypto.randomUUID();
   const bookingCode = `MRB-${Date.now().toString(36).slice(-4).toUpperCase()}-${crypto
     .randomBytes(2)
@@ -99,6 +121,7 @@ export async function POST(req: NextRequest) {
   const specialNotes = sanitizeText(data.specialNotes, 500) || null;
   const customerEmail = data.customerEmail.toLowerCase().trim();
   const customerPhone = sanitizeText(data.customerPhone, 30);
+  const durationLabel = formatBookingDurationType(data.bookingType);
 
   const initialPaymentStatus =
     data.paymentOption === 'pay_now'
@@ -114,11 +137,11 @@ export async function POST(req: NextRequest) {
   db.prepare(
     `INSERT INTO rose_bookings (
        id, booking_code, customer_user_id, customer_name, customer_email, customer_phone,
-       profile_id, member_user_id, rose_nickname, meeting_city, meeting_location_details,
+       profile_id, member_user_id, rose_nickname, booking_type, meeting_city, meeting_location_details,
        preferred_date_time, special_notes, payment_option, base_price_ngn, surcharge_percent,
        surcharge_ngn, total_amount_ngn, company_commission_ngn, rose_earnings_ngn,
        payment_reference, payment_status, booking_status, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
   ).run(
     bookingId,
     bookingCode,
@@ -129,6 +152,7 @@ export async function POST(req: NextRequest) {
     profile.id,
     profile.userId,
     profile.nickname,
+    data.bookingType,
     meetingCity,
     meetingLocationDetails,
     preferredDateTime,
@@ -157,6 +181,7 @@ export async function POST(req: NextRequest) {
     memberUserId: profile.userId,
     roseNickname: profile.nickname,
     rosePhotoUrl: profile.primaryPhotoUrl,
+    bookingType: data.bookingType,
     meetingCity,
     meetingLocationDetails,
     preferredDateTime,
@@ -208,8 +233,8 @@ export async function POST(req: NextRequest) {
       userId: profile.userId,
       recipientEmail: memberRow.email,
       eventType: 'rose_booked',
-      subject: `New Booking (${bookingCode}) from ${ctx.user.fullName}`,
-      bodyText: `You have a new confirmed booking (${bookingCode}).\n\nMeeting Location: ${meetingLocationDetails}, ${meetingCity}\nTime: ${preferredDateTime || 'Flexible'}\nCustomer Contact: ${customerPhone} / ${customerEmail}\nPayment Option: ${pricing.label} — Total ₦${pricing.totalAmountNgn.toLocaleString()} (Company 10%: ₦${pricing.companyCommissionNgn.toLocaleString()} | Your Share: ₦${pricing.roseEarningsNgn.toLocaleString()}).`,
+      subject: `New ${durationLabel} Booking (${bookingCode}) from ${ctx.user.fullName}`,
+      bodyText: `You have a new confirmed ${durationLabel} booking (${bookingCode}).\n\nDuration: ${durationLabel}\nMeeting Location: ${meetingLocationDetails}, ${meetingCity}\nTime: ${preferredDateTime || 'Flexible'}\nCustomer Contact: ${customerPhone} / ${customerEmail}\nPayment Option: ${pricing.label} — Total ₦${pricing.totalAmountNgn.toLocaleString()} (Company 10%: ₦${pricing.companyCommissionNgn.toLocaleString()} | Your Share: ₦${pricing.roseEarningsNgn.toLocaleString()}).`,
       actionUrl: '/member/dashboard',
     });
   }
@@ -257,4 +282,3 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({ ok: true, booking: updated });
 }
-

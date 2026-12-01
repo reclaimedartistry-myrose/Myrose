@@ -198,9 +198,9 @@ export function upsertVerifiedGoogleUser(opts: {
 
   if (userRole === 'admin') {
     db.prepare(
-      `INSERT OR IGNORE INTO admin_users (id, user_id, is_super_admin, is_active, created_at)
-       VALUES (?, ?, 1, 1, ?)`
-    ).run(crypto.randomUUID(), userId, nowIso);
+      `INSERT OR IGNORE INTO admin_users (id, user_id, role_level, is_active, created_at)
+       VALUES (?, ?, 'super_admin', 1, ?)`
+    ).run(`adm-${userId}`, userId, nowIso);
   }
 
   const hasActivePass =
