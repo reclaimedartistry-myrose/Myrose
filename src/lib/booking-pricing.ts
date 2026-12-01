@@ -150,21 +150,21 @@ export function computeBookingPricing(
 
   const label =
     paymentOption === 'pay_now'
-      ? 'Pay Now on Site (Paystack)'
+      ? 'Pay Now Online (Paystack)'
       : paymentOption === 'pay_on_arrival'
         ? 'Payment on Arrival (+10%)'
         : 'Payment Before Departure (+15%)';
 
   const shortBadge =
     paymentOption === 'pay_now'
-      ? 'Exact Price • Auto 10% Split'
+      ? 'Exact Listed Rate • 0% Extra'
       : paymentOption === 'pay_on_arrival'
         ? '+10% on Arrival'
         : '+15% Before Departure';
 
   const description =
     paymentOption === 'pay_now'
-      ? "Pay the exact amount inputted by the Rose securely via Paystack (automatic 10% company split)."
+      ? 'Pay the exact listed rate securely online via Paystack with zero extra fee.'
       : paymentOption === 'pay_on_arrival'
         ? "Pay 10% higher than the Rose's listed rate immediately when she arrives."
         : "Pay 15% higher than the Rose's listed rate before departure.";

@@ -3,12 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAuthContext } from '@/lib/auth';
 import {
+  generateMeetupVerificationCode,
   getApprovedPublicProfileById,
   getDb,
   listAllBookingsForAdmin,
   listBookingsForCustomer,
   listBookingsForMember,
-  markBookingMeetupCompleted,
+  verifyAndCompleteBookingMeetup,
 } from '@/lib/db';
 import {
   MAX_BOOKING_DAYS,
@@ -48,6 +49,19 @@ const createBookingSchema = z.object({
   specialNotes: z.string().max(500).optional().default(''),
   paymentOption: z.enum(['pay_now', 'pay_on_arrival', 'pay_before_departure']),
 });
+
+function toCustomerSafePricing(pricing: ReturnType<typeof computeBookingPricing>) {
+  return {
+    paymentOption: pricing.paymentOption,
+    label: pricing.label,
+    shortBadge: pricing.shortBadge,
+    description: pricing.description,
+    basePriceNgn: pricing.basePriceNgn,
+    surchargePercent: pricing.surchargePercent,
+    surchargeNgn: pricing.surchargeNgn,
+    totalAmountNgn: pricing.totalAmountNgn,
+  };
+}
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -120,11 +134,14 @@ export async function POST(req: NextRequest) {
   const selectedBasePriceNgn = unitPriceNgn * bookingDays;
 
   const pricing = computeBookingPricing(selectedBasePriceNgn, data.paymentOption);
+  const customerSafePricing = toCustomerSafePricing(pricing);
+
   const bookingId = crypto.randomUUID();
   const bookingCode = `MRB-${Date.now().toString(36).slice(-4).toUpperCase()}-${crypto
     .randomBytes(2)
     .toString('hex')
     .toUpperCase()}`;
+  const meetupVerificationCode = generateMeetupVerificationCode();
   const nowIso = new Date().toISOString();
 
   const meetingCity = sanitizeText(data.meetingCity, 120);
@@ -152,8 +169,9 @@ export async function POST(req: NextRequest) {
        profile_id, member_user_id, rose_nickname, booking_type, booking_days, meeting_city, meeting_location_details,
        preferred_date_time, special_notes, payment_option, base_price_ngn, surcharge_percent,
        surcharge_ngn, total_amount_ngn, company_commission_ngn, rose_earnings_ngn,
+       meetup_verification_code, customer_satisfied, meetup_verified_at,
        payment_reference, payment_status, booking_status, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?, ?)`
   ).run(
     bookingId,
     bookingCode,
@@ -177,12 +195,14 @@ export async function POST(req: NextRequest) {
     pricing.totalAmountNgn,
     pricing.companyCommissionNgn,
     pricing.roseEarningsNgn,
+    meetupVerificationCode,
     initialPaymentStatus,
     initialBookingStatus,
     nowIso,
     nowIso
   );
 
+  // Never include internal company/rose split fields inside customer-transmitted snapshot tokens
   const bookingSnapshot = {
     id: bookingId,
     bookingCode,
@@ -205,15 +225,14 @@ export async function POST(req: NextRequest) {
     surchargePercent: pricing.surchargePercent,
     surchargeNgn: pricing.surchargeNgn,
     totalAmountNgn: pricing.totalAmountNgn,
-    companyCommissionNgn: pricing.companyCommissionNgn,
-    roseEarningsNgn: pricing.roseEarningsNgn,
+    meetupVerificationCode,
     createdAt: nowIso,
   };
 
   const originUrl =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || req.nextUrl.origin;
 
-  // Option 1: Pay Rose's exact price on site via Paystack (Auto 10% Company Split)
+  // Option 1: Pay listed price online via Paystack
   if (data.paymentOption === 'pay_now') {
     const checkout = await initializeBookingPaystackPayment({
       userId: ctx.user.id,
@@ -233,7 +252,7 @@ export async function POST(req: NextRequest) {
       requiresPaystack: true,
       bookingCode,
       authorizationUrl: checkout.authorizationUrl,
-      pricing,
+      pricing: customerSafePricing,
       bookingDays,
     });
   }
@@ -249,10 +268,20 @@ export async function POST(req: NextRequest) {
       recipientEmail: memberRow.email,
       eventType: 'rose_booked',
       subject: `New ${durationLabel} Booking (${bookingCode}) from ${ctx.user.fullName}`,
-      bodyText: `You have a new confirmed ${durationLabel} booking (${bookingCode}).\n\nDuration: ${durationLabel}\nMeeting Location: ${meetingLocationDetails}, ${meetingCity}\nTime: ${preferredDateTime || 'Flexible'}\nCustomer Contact: ${customerPhone} / ${customerEmail}\nPayment Option: ${pricing.label} — Total ₦${pricing.totalAmountNgn.toLocaleString()} (Company 10%: ₦${pricing.companyCommissionNgn.toLocaleString()} | Your Share: ₦${pricing.roseEarningsNgn.toLocaleString()}).`,
+      bodyText: `You have a new confirmed ${durationLabel} booking (${bookingCode}).\n\nDuration: ${durationLabel}\nMeeting Location: ${meetingLocationDetails}, ${meetingCity}\nTime: ${preferredDateTime || 'Flexible'}\nCustomer Contact: ${customerPhone} / ${customerEmail}\nPayment Option: ${pricing.label} — Total ₦${pricing.totalAmountNgn.toLocaleString()}.\n\nIMPORTANT: After meeting the customer and ensuring they are satisfied, ask the customer for their 6-digit Satisfaction Code and enter it on your Rose Dashboard to record a Successful Meet Up.`,
       actionUrl: '/member/dashboard',
     });
   }
+
+  // Send customer their private 6-digit Meet-Up Satisfaction Code
+  await sendPlatformNotification({
+    userId: ctx.user.id,
+    recipientEmail: customerEmail,
+    eventType: 'customer_booking_confirmed',
+    subject: `Booking Confirmed (${bookingCode}) — Your 6-Digit Satisfaction Code`,
+    bodyText: `Your ${durationLabel} booking with ${profile.nickname} (${bookingCode}) is confirmed.\n\nYour Private 6-Digit Meet-Up Satisfaction Code: ${meetupVerificationCode}\n\nKeep this code private until you meet with ${profile.nickname} and are satisfied. Only share this code with her once you are happy so she can enter it on MY ROSE to confirm a Successful Meet Up.`,
+    actionUrl: '/account/bookings',
+  });
 
   const signedReceiptToken = signPayload({
     kind: 'booking_receipt',
@@ -272,7 +301,7 @@ export async function POST(req: NextRequest) {
     redirectUrl: `/bookings/confirmation?code=${encodeURIComponent(
       bookingCode
     )}&token=${encodeURIComponent(signedReceiptToken)}`,
-    pricing,
+    pricing: customerSafePricing,
     bookingDays,
   });
 }
@@ -281,20 +310,52 @@ export async function PATCH(req: NextRequest) {
   const ctx = await getAuthContext();
   if (!ctx.user || ctx.user.role !== 'member') {
     return NextResponse.json(
-      { error: 'Only the booked Rose can mark a meetup as completed.' },
+      { error: 'Only the booked Rose can verify a meet-up code.' },
       { status: 403 }
     );
   }
 
-  const body = (await req.json()) as { bookingId?: string };
+  const body = (await req.json()) as {
+    bookingId?: string;
+    satisfactionCode?: string;
+  };
   if (!body.bookingId) {
     return NextResponse.json({ error: 'bookingId is required.' }, { status: 400 });
   }
-
-  const updated = markBookingMeetupCompleted(body.bookingId, ctx.user.id);
-  if (!updated) {
-    return NextResponse.json({ error: 'Booking not found.' }, { status: 404 });
+  if (!body.satisfactionCode || !String(body.satisfactionCode).trim()) {
+    return NextResponse.json(
+      {
+        error:
+          'Please enter the 6-digit Satisfaction Code given to you by the satisfied customer.',
+      },
+      { status: 400 }
+    );
   }
 
-  return NextResponse.json({ ok: true, booking: updated });
+  const result = verifyAndCompleteBookingMeetup(
+    body.bookingId,
+    ctx.user.id,
+    body.satisfactionCode
+  );
+
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  if (!result.alreadyCompleted) {
+    await sendPlatformNotification({
+      userId: result.booking.customerUserId,
+      recipientEmail: result.booking.customerEmail,
+      eventType: 'meetup_satisfaction_verified',
+      subject: `Meet-Up & Satisfaction Verified (${result.booking.bookingCode})`,
+      bodyText: `Your 6-digit Satisfaction Code for booking ${result.booking.bookingCode} with ${result.booking.roseNickname} was verified. Thank you for confirming a respectful, satisfactory meet-up on MY ROSE.`,
+      actionUrl: '/account/bookings',
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    booking: result.booking,
+    alreadyCompleted: Boolean(result.alreadyCompleted),
+  });
 }

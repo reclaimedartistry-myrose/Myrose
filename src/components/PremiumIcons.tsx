@@ -22,6 +22,7 @@ import {
   ChevronRight as LucideChevronRight,
   Clock as LucideClock,
   Coins as LucideCoins,
+  Copy as LucideCopy,
   CreditCard as LucideCreditCard,
   Download as LucideDownload,
   Edit3 as LucideEdit3,
@@ -182,3 +183,4 @@ export const FileWarning = createCleanIcon(LucideFileWarning);
 export const WifiOff = createCleanIcon(LucideWifiOff);
 export const Minus = createCleanIcon(LucideMinus);
 export const Plus = createCleanIcon(LucidePlus);
+export const Copy = createCleanIcon(LucideCopy);

@@ -12,6 +12,7 @@ import {
 import { getAuthContext } from '@/lib/auth';
 import { listBookingsForCustomer } from '@/lib/db';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
+import { CustomerSatisfactionCodeCard } from '@/components/CustomerSatisfactionCodeCard';
 
 export default async function CustomerBookingsPage() {
   const ctx = await getAuthContext();
@@ -133,6 +134,14 @@ export default async function CustomerBookingsPage() {
                   </p>
                 </div>
               </div>
+
+              <CustomerSatisfactionCodeCard
+                code={b.meetupVerificationCode}
+                roseNickname={b.roseNickname}
+                bookingStatus={b.bookingStatus}
+                customerSatisfied={b.customerSatisfied}
+                meetupVerifiedAt={b.meetupVerifiedAt}
+              />
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-[#FFD4E0]/70">
                 <span className="inline-flex items-center gap-1">

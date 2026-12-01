@@ -17,6 +17,7 @@ import {
 } from '@/components/PremiumIcons';
 import type { RoseBookingRecord } from '@/lib/types';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
+import { CustomerSatisfactionCodeCard } from '@/components/CustomerSatisfactionCodeCard';
 
 function BookingConfirmationContent() {
   const sp = useSearchParams();
@@ -90,7 +91,7 @@ function BookingConfirmationContent() {
 
   const paymentLabel =
     booking.paymentStatus === 'paid_online'
-      ? 'Paid Online via Paystack (Auto 10% Split)'
+      ? 'Paid Online via Paystack (0% Extra)'
       : booking.paymentStatus === 'due_on_arrival'
         ? 'Payment on Arrival (+10%)'
         : booking.paymentStatus === 'due_before_departure'
@@ -119,6 +120,15 @@ function BookingConfirmationContent() {
             </strong>
           </p>
         </div>
+
+        {/* Customer-Only 6-Digit Meet-Up & Satisfaction Verification Code */}
+        <CustomerSatisfactionCodeCard
+          code={booking.meetupVerificationCode}
+          roseNickname={booking.roseNickname}
+          bookingStatus={booking.bookingStatus}
+          customerSatisfied={booking.customerSatisfied}
+          meetupVerifiedAt={booking.meetupVerifiedAt}
+        />
 
         {/* Summary Card */}
         <div className="mt-6 space-y-3 rounded-2xl border border-white/15 bg-black/30 p-4 text-xs sm:p-5">

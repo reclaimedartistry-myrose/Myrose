@@ -117,8 +117,11 @@ export interface RoseBookingRecord {
   surchargePercent: number;
   surchargeNgn: number;
   totalAmountNgn: number;
-  companyCommissionNgn: number;
-  roseEarningsNgn: number;
+  companyCommissionNgn?: number;
+  roseEarningsNgn?: number;
+  meetupVerificationCode?: string | null;
+  customerSatisfied?: boolean;
+  meetupVerifiedAt?: string | null;
   paymentReference: string | null;
   paymentStatus:
     | 'pending_paystack'

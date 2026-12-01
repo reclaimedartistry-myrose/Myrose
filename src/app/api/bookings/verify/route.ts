@@ -27,19 +27,33 @@ export async function GET(req: NextRequest) {
       }>(token)
     : null;
 
-  let booking = getBookingByCodeOrReference(reference || code);
+  const audience = ctx.isAdmin
+    ? 'admin'
+    : ctx.user?.role === 'member'
+      ? 'member'
+      : 'customer';
+
+  let booking = getBookingByCodeOrReference(reference || code, audience);
 
   if (!booking && decodedToken?.snap) {
     const s = decodedToken.snap;
     const snapDays = Math.min(30, Math.max(1, Math.round(Number(s.bookingDays) || 1)));
+    const snapTotal = Number(s.totalAmountNgn);
+    const snapCompany = Math.round(snapTotal * 0.1);
+    const snapRose = snapTotal - snapCompany;
+    const snapVerificationCode = s.meetupVerificationCode
+      ? String(s.meetupVerificationCode)
+      : String(Math.floor(100000 + Math.random() * 900000));
+
     db.prepare(
       `INSERT OR IGNORE INTO rose_bookings (
          id, booking_code, customer_user_id, customer_name, customer_email, customer_phone,
          profile_id, member_user_id, rose_nickname, booking_type, booking_days, meeting_city, meeting_location_details,
          preferred_date_time, special_notes, payment_option, base_price_ngn, surcharge_percent,
          surcharge_ngn, total_amount_ngn, company_commission_ngn, rose_earnings_ngn,
+         meetup_verification_code, customer_satisfied, meetup_verified_at,
          payment_reference, payment_status, booking_status, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`
     ).run(
       String(s.id),
       String(s.bookingCode),
@@ -60,16 +74,20 @@ export async function GET(req: NextRequest) {
       Number(s.basePriceNgn),
       Number(s.surchargePercent),
       Number(s.surchargeNgn),
-      Number(s.totalAmountNgn),
-      Number(s.companyCommissionNgn),
-      Number(s.roseEarningsNgn),
+      snapTotal,
+      snapCompany,
+      snapRose,
+      snapVerificationCode,
       reference || null,
       String(s.paymentStatus || (reference ? 'pending_paystack' : 'due_on_arrival')),
       String(s.bookingStatus || (reference ? 'awaiting_payment' : 'confirmed')),
       String(s.createdAt || nowIso),
       nowIso
     );
-    booking = getBookingByCodeOrReference(reference || code || String(s.bookingCode));
+    booking = getBookingByCodeOrReference(
+      reference || code || String(s.bookingCode),
+      audience
+    );
   }
 
   if (!booking) {
@@ -170,12 +188,23 @@ export async function GET(req: NextRequest) {
           recipientEmail: memberRow.email,
           eventType: 'rose_booked_paid',
           subject: `Paid Booking Confirmed (${booking.bookingCode})`,
-          bodyText: `Online payment of ₦${booking.totalAmountNgn.toLocaleString()} has been verified via Paystack for booking ${booking.bookingCode}.\nCompany 10%: ₦${booking.companyCommissionNgn.toLocaleString()} | Your 90% Share: ₦${booking.roseEarningsNgn.toLocaleString()}.\nMeeting Location: ${booking.meetingLocationDetails}, ${booking.meetingCity}\nCustomer Contact: ${booking.customerPhone} / ${booking.customerEmail}`,
+          bodyText: `Online payment of ₦${booking.totalAmountNgn.toLocaleString()} has been verified via Paystack for booking ${booking.bookingCode}.\nMeeting Location: ${booking.meetingLocationDetails}, ${booking.meetingCity}\nCustomer Contact: ${booking.customerPhone} / ${booking.customerEmail}\n\nAfter meeting the customer and ensuring they are satisfied, ask the customer for their 6-digit Satisfaction Code and enter it on your Rose Dashboard to record a Successful Meet Up.`,
           actionUrl: '/member/dashboard',
         });
       }
 
-      booking = getBookingByCodeOrReference(booking.bookingCode) as RoseBookingRecord;
+      if (booking.meetupVerificationCode) {
+        await sendPlatformNotification({
+          userId: booking.customerUserId,
+          recipientEmail: booking.customerEmail,
+          eventType: 'customer_booking_confirmed',
+          subject: `Paid Booking Confirmed (${booking.bookingCode}) — Your 6-Digit Satisfaction Code`,
+          bodyText: `Your payment of ₦${booking.totalAmountNgn.toLocaleString()} for ${booking.roseNickname} (${booking.bookingCode}) is verified.\n\nYour Private 6-Digit Meet-Up Satisfaction Code: ${booking.meetupVerificationCode}\n\nKeep this code private until you meet with ${booking.roseNickname} and are satisfied. Only share this code with her once you are happy so she can enter it on MY ROSE to confirm a Successful Meet Up.`,
+          actionUrl: '/account/bookings',
+        });
+      }
+
+      booking = getBookingByCodeOrReference(booking.bookingCode, audience) as RoseBookingRecord;
     }
   }
 

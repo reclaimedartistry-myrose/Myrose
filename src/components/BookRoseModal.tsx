@@ -584,10 +584,9 @@ export function BookRoseModal({
                       : `Confirm ${durationSummary} (₦${selectedPricing.totalAmountNgn.toLocaleString()})`}
                 </span>
               </button>
-              <p className="mt-2 text-center text-[11px] text-[#FFD4E0]/70">
-                10% platform commission (₦{selectedPricing.companyCommissionNgn.toLocaleString()})
-                belongs to MY ROSE • 90% (₦{selectedPricing.roseEarningsNgn.toLocaleString()}) to{' '}
-                {profile.nickname}.
+              <p className="mt-2 text-center text-[11px] text-[#FFD4E0]/75">
+                After booking, you will receive a private 6-digit Satisfaction Code — only share it
+                with {profile.nickname} once you have met and are satisfied.
               </p>
             </div>
           </form>

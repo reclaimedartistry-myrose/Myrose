@@ -557,8 +557,6 @@ export async function initializeBookingPaystackPayment(params: {
           booking_id: params.bookingId,
           booking_code: params.bookingCode,
           rose_nickname: params.roseNickname,
-          company_commission_ngn: params.companyCommissionNgn,
-          rose_earnings_ngn: params.roseEarningsNgn,
         },
       }),
     });

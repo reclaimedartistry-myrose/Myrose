@@ -8,16 +8,18 @@ import { Footer } from '@/components/Footer';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { InteractiveEffectsLayer } from '@/components/InteractiveEffectsLayer';
 import { GlobalTalkToAgentFab } from '@/components/TalkToAgentFab';
+import { CookieConsentBanner } from '@/components/CookieConsentBanner';
+import { GoogleAdsenseGuard } from '@/components/GoogleAdsenseGuard';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
-    default: 'MY ROSE — Discover. Connect. Find Your Rose.',
+    default: 'MY ROSE — Verified Social Networking & Lifestyle Connections',
     template: '%s | MY ROSE',
   },
   description:
-    'Private 18+ social discovery and curated companionship across Akwa Ibom State & Nigeria.',
+    'Verified 18+ social networking, cultural dining etiquette, and curated event introductions across Akwa Ibom State & Nigeria.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
@@ -69,6 +71,8 @@ export default async function RootLayout({
           hasFloatingRoseMenu={hasPaidPass}
           userName={ctx.user?.fullName}
         />
+        <GoogleAdsenseGuard />
+        <CookieConsentBanner />
         <PwaInstallPrompt />
       </body>
     </html>

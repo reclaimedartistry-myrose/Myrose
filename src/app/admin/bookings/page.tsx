@@ -12,7 +12,10 @@ export default async function AdminBookingsPage() {
 
   const bookings = listAllBookingsForAdmin();
   const totalGrossNgn = bookings.reduce((sum, b) => sum + b.totalAmountNgn, 0);
-  const totalCompany10Ngn = bookings.reduce((sum, b) => sum + b.companyCommissionNgn, 0);
+  const totalCompany10Ngn = bookings.reduce(
+    (sum, b) => sum + (b.companyCommissionNgn ?? 0),
+    0
+  );
   const paidOnlineCount = bookings.filter((b) => b.paymentStatus === 'paid_online').length;
 
   return (
@@ -84,8 +87,17 @@ export default async function AdminBookingsPage() {
                     Total: ₦{b.totalAmountNgn.toLocaleString()}
                   </span>
                   <span className="rounded-full border border-emerald-400/35 bg-emerald-950/60 px-2.5 py-0.5 font-semibold text-emerald-300">
-                    Company 10%: ₦{b.companyCommissionNgn.toLocaleString()}
+                    Company Share: ₦{(b.companyCommissionNgn ?? 0).toLocaleString()}
                   </span>
+                  {b.customerSatisfied || b.bookingStatus === 'completed' ? (
+                    <span className="rounded-full border border-emerald-300/45 bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-200">
+                      Meet-Up &amp; Satisfaction Verified
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 font-mono text-[11px] text-[#FFD4E0]">
+                      Code: {b.meetupVerificationCode || '—'} (Awaiting Meet-Up)
+                    </span>
+                  )}
                   <span className="rounded-full border border-amber-400/35 bg-amber-950/50 px-2.5 py-0.5 font-semibold text-amber-200">
                     {b.paymentStatus}
                   </span>

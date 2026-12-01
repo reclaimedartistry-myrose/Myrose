@@ -435,6 +435,9 @@ function initializeSchema(db: DatabaseSync) {
       total_amount_ngn INTEGER NOT NULL,
       company_commission_ngn INTEGER NOT NULL,
       rose_earnings_ngn INTEGER NOT NULL,
+      meetup_verification_code TEXT,
+      customer_satisfied INTEGER NOT NULL DEFAULT 0,
+      meetup_verified_at TEXT,
       payment_reference TEXT UNIQUE,
       payment_status TEXT NOT NULL DEFAULT 'pending_paystack'
         CHECK (payment_status IN ('pending_paystack', 'paid_online', 'due_on_arrival', 'due_before_departure', 'settled', 'cancelled')),
@@ -499,6 +502,26 @@ function initializeSchema(db: DatabaseSync) {
   }
   if (!bookingCols.some((c) => c.name === 'booking_days')) {
     db.exec(`ALTER TABLE rose_bookings ADD COLUMN booking_days INTEGER NOT NULL DEFAULT 1;`);
+  }
+  if (!bookingCols.some((c) => c.name === 'meetup_verification_code')) {
+    db.exec(`ALTER TABLE rose_bookings ADD COLUMN meetup_verification_code TEXT;`);
+  }
+  if (!bookingCols.some((c) => c.name === 'customer_satisfied')) {
+    db.exec(`ALTER TABLE rose_bookings ADD COLUMN customer_satisfied INTEGER NOT NULL DEFAULT 0;`);
+  }
+  if (!bookingCols.some((c) => c.name === 'meetup_verified_at')) {
+    db.exec(`ALTER TABLE rose_bookings ADD COLUMN meetup_verified_at TEXT;`);
+  }
+
+  // Backfill any legacy booking rows missing a 6-digit satisfaction code
+  const missingCodeRows = db
+    .prepare(`SELECT id FROM rose_bookings WHERE meetup_verification_code IS NULL OR meetup_verification_code = ''`)
+    .all() as Array<{ id: string }>;
+  for (const r of missingCodeRows) {
+    db.prepare(`UPDATE rose_bookings SET meetup_verification_code = ? WHERE id = ?`).run(
+      String(crypto.randomInt(100000, 1000000)),
+      r.id
+    );
   }
 
   const photoCols = db.prepare(`PRAGMA table_info(member_photos)`).all() as Array<{ name: string }>;
@@ -1633,9 +1656,18 @@ export function updateMemberPriceTag(userId: string, rawPriceNgn: number): numbe
   return cleanShortTime;
 }
 
-export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBookingRecord | null {
+export function generateMeetupVerificationCode(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+export type BookingAudience = 'customer' | 'member' | 'admin';
+
+export function mapBookingRow(
+  row: Record<string, unknown> | undefined,
+  audience: BookingAudience = 'customer'
+): RoseBookingRecord | null {
   if (!row) return null;
-  return {
+  const base: RoseBookingRecord = {
     id: String(row.id),
     bookingCode: String(row.booking_code),
     customerUserId: String(row.customer_user_id),
@@ -1657,18 +1689,34 @@ export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBoo
     surchargePercent: Number(row.surcharge_percent),
     surchargeNgn: Number(row.surcharge_ngn),
     totalAmountNgn: Number(row.total_amount_ngn),
-    companyCommissionNgn: Number(row.company_commission_ngn),
-    roseEarningsNgn: Number(row.rose_earnings_ngn),
+    customerSatisfied: Boolean(row.customer_satisfied),
+    meetupVerifiedAt: row.meetup_verified_at ? String(row.meetup_verified_at) : null,
     paymentReference: row.payment_reference ? String(row.payment_reference) : null,
     paymentStatus: String(row.payment_status) as RoseBookingRecord['paymentStatus'],
     bookingStatus: String(row.booking_status) as RoseBookingRecord['bookingStatus'],
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
+
+  // Never expose internal company split to customers
+  if (audience === 'member' || audience === 'admin') {
+    base.companyCommissionNgn = Number(row.company_commission_ngn);
+    base.roseEarningsNgn = Number(row.rose_earnings_ngn);
+  }
+
+  // Never expose customer's secret 6-digit satisfaction code to the Rose
+  if (audience === 'customer' || audience === 'admin') {
+    base.meetupVerificationCode = row.meetup_verification_code
+      ? String(row.meetup_verification_code)
+      : null;
+  }
+
+  return base;
 }
 
 export function getBookingByCodeOrReference(
-  codeOrRef: string
+  codeOrRef: string,
+  audience: BookingAudience = 'customer'
 ): RoseBookingRecord | null {
   const db = getDb();
   const row = db
@@ -1680,7 +1728,7 @@ export function getBookingByCodeOrReference(
        LIMIT 1`
     )
     .get(codeOrRef, codeOrRef) as Record<string, unknown> | undefined;
-  return mapBookingRow(row);
+  return mapBookingRow(row, audience);
 }
 
 export function listBookingsForCustomer(customerUserId: string): RoseBookingRecord[] {
@@ -1694,7 +1742,7 @@ export function listBookingsForCustomer(customerUserId: string): RoseBookingReco
        ORDER BY b.created_at DESC`
     )
     .all(customerUserId) as Array<Record<string, unknown>>;
-  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+  return rows.map((r) => mapBookingRow(r, 'customer')!).filter(Boolean);
 }
 
 export function listBookingsForMember(memberUserId: string): RoseBookingRecord[] {
@@ -1708,7 +1756,7 @@ export function listBookingsForMember(memberUserId: string): RoseBookingRecord[]
        ORDER BY b.created_at DESC`
     )
     .all(memberUserId) as Array<Record<string, unknown>>;
-  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+  return rows.map((r) => mapBookingRow(r, 'member')!).filter(Boolean);
 }
 
 export function listAllBookingsForAdmin(): RoseBookingRecord[] {
@@ -1721,7 +1769,7 @@ export function listAllBookingsForAdmin(): RoseBookingRecord[] {
        ORDER BY b.created_at DESC`
     )
     .all() as Array<Record<string, unknown>>;
-  return rows.map((r) => mapBookingRow(r)!).filter(Boolean);
+  return rows.map((r) => mapBookingRow(r, 'admin')!).filter(Boolean);
 }
 
 export function incrementProfileViews(profileId: string): void {
@@ -1731,31 +1779,94 @@ export function incrementProfileViews(profileId: string): void {
   ).run(profileId);
 }
 
-export function markBookingMeetupCompleted(
+export function verifyAndCompleteBookingMeetup(
   bookingId: string,
-  memberUserId: string
-): RoseBookingRecord | null {
+  memberUserId: string,
+  rawSubmittedCode: string
+):
+  | { ok: true; booking: RoseBookingRecord; alreadyCompleted?: boolean }
+  | { ok: false; error: string; status: number } {
   const db = getDb();
   const nowIso = new Date().toISOString();
   const existing = db
-    .prepare(`SELECT id, payment_status FROM rose_bookings WHERE id = ? AND member_user_id = ? LIMIT 1`)
-    .get(bookingId, memberUserId) as { id: string; payment_status: string } | undefined;
+    .prepare(
+      `SELECT b.*, mp.primary_photo_url
+       FROM rose_bookings b
+       LEFT JOIN member_profiles mp ON mp.id = b.profile_id
+       WHERE b.id = ? AND b.member_user_id = ?
+       LIMIT 1`
+    )
+    .get(bookingId, memberUserId) as Record<string, unknown> | undefined;
 
-  if (!existing) return null;
+  if (!existing) {
+    return { ok: false, error: 'Booking not found for your account.', status: 404 };
+  }
 
+  if (existing.booking_status === 'completed') {
+    return {
+      ok: true,
+      booking: mapBookingRow(existing, 'member')!,
+      alreadyCompleted: true,
+    };
+  }
+
+  if (existing.booking_status === 'awaiting_payment') {
+    return {
+      ok: false,
+      error: 'This booking is still awaiting online payment confirmation.',
+      status: 400,
+    };
+  }
+
+  if (existing.booking_status === 'cancelled') {
+    return {
+      ok: false,
+      error: 'Cancelled bookings cannot be marked as completed.',
+      status: 400,
+    };
+  }
+
+  const submittedDigits = String(rawSubmittedCode || '').replace(/[^0-9]/g, '');
+  const expectedDigits = String(existing.meetup_verification_code || '').replace(/[^0-9]/g, '');
+
+  if (submittedDigits.length !== 6 || expectedDigits.length !== 6) {
+    return {
+      ok: false,
+      error:
+        'Please enter the 6-digit Satisfaction Code given to you by the customer after your meet-up.',
+      status: 400,
+    };
+  }
+
+  const submittedBuf = Buffer.from(submittedDigits, 'utf8');
+  const expectedBuf = Buffer.from(expectedDigits, 'utf8');
+  if (
+    submittedBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(submittedBuf, expectedBuf)
+  ) {
+    return {
+      ok: false,
+      error:
+        'Incorrect Satisfaction Code. Only the 6-digit code shared by a satisfied customer can confirm a Successful Meet Up.',
+      status: 400,
+    };
+  }
+
+  const currentPayStatus = String(existing.payment_status);
   const nextPayStatus =
-    existing.payment_status === 'due_on_arrival' ||
-    existing.payment_status === 'due_before_departure'
+    currentPayStatus === 'due_on_arrival' || currentPayStatus === 'due_before_departure'
       ? 'settled'
-      : existing.payment_status;
+      : currentPayStatus;
 
   db.prepare(
     `UPDATE rose_bookings
      SET booking_status = 'completed',
+         customer_satisfied = 1,
+         meetup_verified_at = ?,
          payment_status = ?,
          updated_at = ?
      WHERE id = ? AND member_user_id = ?`
-  ).run(nextPayStatus, nowIso, bookingId, memberUserId);
+  ).run(nowIso, nextPayStatus, nowIso, bookingId, memberUserId);
 
   const updated = db
     .prepare(
@@ -1766,7 +1877,7 @@ export function markBookingMeetupCompleted(
     )
     .get(bookingId) as Record<string, unknown> | undefined;
 
-  return mapBookingRow(updated);
+  return { ok: true, booking: mapBookingRow(updated, 'member')! };
 }
 
 export function listAgentMessagesForMember(userId: string): AgentSupportMessage[] {

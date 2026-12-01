@@ -16,6 +16,7 @@ import {
   Film,
   Globe,
   Heart,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -117,6 +118,9 @@ export function RoseMemberDashboardClient({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
+  const [codeInputs, setCodeInputs] = useState<Record<string, string>>({});
+  const [codeErrorById, setCodeErrorById] = useState<Record<string, string>>({});
+  const [codeSuccessById, setCodeSuccessById] = useState<Record<string, string>>({});
   const [signingOut, setSigningOut] = useState(false);
 
   // Computed Overview KPIs
@@ -124,7 +128,10 @@ export function RoseMemberDashboardClient({
   const totalBooked = bookings.length;
   const successfulMeetups = bookings.filter((b) => b.bookingStatus === 'completed').length;
   const activeBookings = bookings.filter((b) => b.bookingStatus !== 'cancelled');
-  const totalRoseRevenueNgn = activeBookings.reduce((sum, b) => sum + b.roseEarningsNgn, 0);
+  const totalRoseRevenueNgn = activeBookings.reduce(
+    (sum, b) => sum + (b.roseEarningsNgn ?? 0),
+    0
+  );
   const totalGrossBookingsNgn = activeBookings.reduce((sum, b) => sum + b.totalAmountNgn, 0);
 
   const handleSignOut = async () => {
@@ -272,21 +279,59 @@ export function RoseMemberDashboardClient({
   };
 
   const handleMarkMeetupCompleted = async (bookingId: string) => {
+    const rawCode = (codeInputs[bookingId] || '').trim();
+    if (!rawCode) {
+      setCodeErrorById((prev) => ({
+        ...prev,
+        [bookingId]:
+          'Enter the 6-digit Satisfaction Code given to you by the customer after your meet-up.',
+      }));
+      return;
+    }
+
     setCompletingId(bookingId);
+    setCodeErrorById((prev) => {
+      const next = { ...prev };
+      delete next[bookingId];
+      return next;
+    });
+
     try {
       const res = await fetch('/api/bookings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId }),
+        body: JSON.stringify({ bookingId, satisfactionCode: rawCode }),
       });
-      const data = (await res.json()) as { ok?: boolean; booking?: RoseBookingRecord };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        booking?: RoseBookingRecord;
+      };
       setCompletingId(null);
-      if (res.ok && data.ok && data.booking) {
-        setBookings((prev) => prev.map((b) => (b.id === bookingId ? data.booking! : b)));
-        router.refresh();
+
+      if (!res.ok || !data.ok || !data.booking) {
+        setCodeErrorById((prev) => ({
+          ...prev,
+          [bookingId]:
+            data.error ||
+            'Invalid Satisfaction Code. Please verify the 6-digit code with the customer.',
+        }));
+        return;
       }
+
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? data.booking! : b)));
+      setCodeSuccessById((prev) => ({
+        ...prev,
+        [bookingId]:
+          'Customer Satisfaction Code verified! Recorded as a Successful Meet Up.',
+      }));
+      router.refresh();
     } catch {
       setCompletingId(null);
+      setCodeErrorById((prev) => ({
+        ...prev,
+        [bookingId]: 'Connection error while verifying the Satisfaction Code.',
+      }));
     }
   };
 
@@ -696,12 +741,12 @@ export function RoseMemberDashboardClient({
                           {formatBookingDurationType(b.bookingType, b.bookingDays)}
                         </span>
                         <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                          Your 90%: ₦{b.roseEarningsNgn.toLocaleString()}
+                          Your Payout: ₦{(b.roseEarningsNgn ?? 0).toLocaleString()}
                         </span>
                         {b.bookingStatus === 'completed' ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/75 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" />
-                            Successful Meet Up
+                            Verified Meet Up (Satisfied)
                           </span>
                         ) : (
                           <span className="rounded-full border border-amber-400/35 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
@@ -755,26 +800,81 @@ export function RoseMemberDashboardClient({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-                      <span className="text-[11px] text-[#FFD4E0]/75">
-                        Total Paid/Due: ₦{b.totalAmountNgn.toLocaleString()} (Company 10%: ₦
-                        {b.companyCommissionNgn.toLocaleString()})
-                      </span>
+                    <div className="mt-3 border-t border-white/10 pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#FFD4E0]/75">
+                        <span>
+                          Total Paid/Due: ₦{b.totalAmountNgn.toLocaleString()} (Net Payout: ₦
+                          {(b.roseEarningsNgn ?? 0).toLocaleString()})
+                        </span>
+                        {b.bookingStatus === 'completed' && b.meetupVerifiedAt && (
+                          <span className="text-emerald-300">
+                            Code verified{' '}
+                            {new Date(b.meetupVerifiedAt).toLocaleString('en-NG', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        )}
+                      </div>
+
+                      {codeSuccessById[b.id] && (
+                        <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-emerald-400/35 bg-emerald-950/55 p-2.5 text-[11px] text-emerald-100">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                          <span>{codeSuccessById[b.id]}</span>
+                        </div>
+                      )}
 
                       {b.bookingStatus !== 'completed' && b.bookingStatus !== 'cancelled' && (
-                        <button
-                          type="button"
-                          disabled={completingId === b.id}
-                          onClick={() => handleMarkMeetupCompleted(b.id)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-600/30 px-3.5 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-600/50 active:scale-95"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>
-                            {completingId === b.id
-                              ? 'Updating...'
-                              : 'Mark Meet Up Successful'}
-                          </span>
-                        </button>
+                        <div className="mt-3 rounded-2xl border border-[#FF85A2]/30 bg-black/40 p-3">
+                          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#FDA4BA]">
+                            <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
+                            <span>Confirm Meet-Up &amp; Customer Satisfaction</span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-[#FFD4E0]/80">
+                            Ask {b.customerName} for their <strong>6-digit Satisfaction Code</strong>{' '}
+                            once you have met and they are satisfied, then enter it below to record a
+                            Successful Meet Up:
+                          </p>
+
+                          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={7}
+                              value={codeInputs[b.id] || ''}
+                              onChange={(e) =>
+                                setCodeInputs((prev) => ({
+                                  ...prev,
+                                  [b.id]: e.target.value.replace(/[^0-9\s-]/g, ''),
+                                }))
+                              }
+                              placeholder="Enter 6-digit customer code"
+                              className="input-rose py-2 font-mono text-xs font-bold tracking-[0.16em] sm:w-52"
+                            />
+                            <button
+                              type="button"
+                              disabled={completingId === b.id}
+                              onClick={() => handleMarkMeetupCompleted(b.id)}
+                              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-600/35 px-4 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-600/55 active:scale-95 disabled:opacity-60"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {completingId === b.id
+                                  ? 'Verifying Code...'
+                                  : 'Verify Code & Record Meet Up'}
+                              </span>
+                            </button>
+                          </div>
+
+                          {codeErrorById[b.id] && (
+                            <div className="mt-2 flex items-start gap-1.5 text-[11px] text-rose-300">
+                              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <span>{codeErrorById[b.id]}</span>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

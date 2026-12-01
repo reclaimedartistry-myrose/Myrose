@@ -16,6 +16,8 @@ export type NotificationEventType =
   | 'payment_confirmed'
   | 'rose_booked'
   | 'rose_booked_paid'
+  | 'customer_booking_confirmed'
+  | 'meetup_satisfaction_verified'
   | 'support_inquiry';
 
 export function isResendConfigured(): boolean {
@@ -59,7 +61,7 @@ export async function sendPlatformNotification(params: {
           }
           <hr style="border: none; border-top: 1px solid #EFE4E6; margin: 28px 0 16px;" />
           <p style="font-family: sans-serif; font-size: 12px; color: #85777C;">
-            My Rose Adult Social Discovery Platform • Akwa Ibom, Nigeria (18+ Only)
+            MY ROSE Verified Social Networking Platform • Akwa Ibom, Nigeria (18+)
           </p>
         </div>
       `;
