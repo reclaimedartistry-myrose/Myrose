@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { GripVertical, Headset } from '@/components/PremiumIcons';
+import { Headset, X } from '@/components/PremiumIcons';
 import type { AgentSupportMessage } from '@/lib/types';
 
 export const AGENT_WHATSAPP_DISPLAY = '+234 702 531 4099';
 export const AGENT_WHATSAPP_E164 = '2347025314099';
 
-const STORAGE_KEY = 'myrose_agent_fab_pos_v1';
+const STORAGE_KEY = 'myrose_agent_fab_pos_v2';
 const EDGE_MARGIN = 10;
 const DRAG_THRESHOLD_PX = 6;
 
@@ -27,11 +27,14 @@ interface TalkToAgentFabProps {
 }
 
 export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentFabProps) {
+  const pathname = usePathname();
   const whatsappUrl = buildAgentWhatsAppUrl(memberNickname);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState<number>(0);
 
   const dragStateRef = useRef<{
     active: boolean;
@@ -51,13 +54,18 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     movedBeyondThreshold: false,
   });
 
-  const suppressClickUntilRef = useRef<number>(0);
+  const suppressToggleUntilRef = useRef<number>(0);
+
+  // Minimize back to the Headset icon on route navigation
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   const clampCoordinates = useCallback((rawX: number, rawY: number) => {
     if (typeof window === 'undefined') return { x: rawX, y: rawY };
     const el = containerRef.current;
-    const width = el?.offsetWidth || 168;
-    const height = el?.offsetHeight || 44;
+    const width = el?.offsetWidth || 48;
+    const height = el?.offsetHeight || 48;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
@@ -72,6 +80,7 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
 
   // Restore saved user position across route navigations and keep clamped on screen resize
   useEffect(() => {
+    setViewportWidth(window.innerWidth);
     try {
       const savedRaw = window.sessionStorage.getItem(STORAGE_KEY);
       if (savedRaw) {
@@ -89,6 +98,7 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     }
 
     const handleResize = () => {
+      setViewportWidth(window.innerWidth);
       setPos((prev) => (prev ? clampCoordinates(prev.x, prev.y) : null));
     };
 
@@ -100,7 +110,32 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     };
   }, [clampCoordinates]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLAnchorElement>) => {
+  // Collapse when clicking/tapping outside or pressing Escape
+  useEffect(() => {
+    if (!open) return;
+
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [open]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const el = containerRef.current;
     if (!el) return;
@@ -126,7 +161,7 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     }
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const state = dragStateRef.current;
     if (!state.active || state.pointerId !== e.pointerId) return;
 
@@ -144,7 +179,7 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     }
   };
 
-  const finishDrag = (e: React.PointerEvent<HTMLAnchorElement>) => {
+  const finishDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
     const state = dragStateRef.current;
     if (!state.active || state.pointerId !== e.pointerId) return;
 
@@ -162,7 +197,7 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     }
 
     if (wasDragged) {
-      suppressClickUntilRef.current = Date.now() + 350;
+      suppressToggleUntilRef.current = Date.now() + 300;
       const el = containerRef.current;
       if (el && typeof window !== 'undefined' && window.innerWidth > 0 && window.innerHeight > 0) {
         const rect = el.getBoundingClientRect();
@@ -183,17 +218,24 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
     }
   };
 
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (dragStateRef.current.movedBeyondThreshold || Date.now() < suppressClickUntilRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
+  const handleToggleButton = () => {
+    if (dragStateRef.current.movedBeyondThreshold || Date.now() < suppressToggleUntilRef.current) {
+      return;
     }
+    setOpen((prev) => !prev);
   };
+
+  // Expand toward the interior of the screen so the pill never overflows 100vw
+  const expandLeftward = pos
+    ? viewportWidth > 0
+      ? pos.x + 26 > viewportWidth / 2
+      : align === 'right'
+    : align === 'right';
 
   const defaultAnchorClasses =
     align === 'left'
-      ? 'bottom-4 left-3.5 sm:bottom-6 sm:left-6'
-      : 'bottom-4 right-3.5 sm:bottom-6 sm:right-6';
+      ? 'left-3.5 sm:left-6'
+      : 'right-3.5 sm:right-6';
 
   return (
     <div
@@ -202,39 +244,60 @@ export function TalkToAgentFab({ memberNickname, align = 'right' }: TalkToAgentF
       style={
         pos
           ? { left: `${pos.x}px`, top: `${pos.y}px` }
-          : { paddingBottom: 'env(safe-area-inset-bottom, 0px)' }
+          : { bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }
       }
     >
-      <a
-        href={whatsappUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        draggable={false}
-        onDragStart={(e) => e.preventDefault()}
+      {/* Expanded "Talk to an Agent" Action Pill (Revealed When Minimized Headset Button Is Clicked) */}
+      {open && (
+        <a
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          draggable={false}
+          onClick={() => setOpen(false)}
+          aria-label={`Talk to an Agent on WhatsApp (${AGENT_WHATSAPP_DISPLAY})`}
+          className={`absolute top-1/2 -translate-y-1/2 inline-flex max-w-[calc(100vw-5rem)] items-center gap-2 whitespace-nowrap rounded-full border border-[#FFA3BC]/65 bg-gradient-to-r from-[#E11D48] via-[#B8113D] to-[#650924] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_16px_40px_rgba(225,29,72,0.78)] ring-4 ring-[#0D0407]/85 transition-all duration-200 hover:scale-[1.03] hover:shadow-[0_20px_46px_rgba(244,63,110,0.9)] active:scale-95 sm:px-5 sm:py-3 sm:text-sm ${
+            expandLeftward ? 'right-full mr-2.5' : 'left-full ml-2.5'
+          }`}
+        >
+          <span className="relative flex h-2 w-2 shrink-0 sm:h-2.5 sm:w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 sm:h-2.5 sm:w-2.5" />
+          </span>
+          <Headset className="h-4 w-4 shrink-0 text-[#FFE4EC]" />
+          <span>Talk to an Agent</span>
+        </a>
+      )}
+
+      {/* Minimized Moveable Circular Headset Trigger Button */}
+      <button
+        type="button"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
-        onClick={handleClick}
-        title="Drag to move anywhere • Tap to message an Agent on WhatsApp"
-        aria-label={`Talk to an Agent on WhatsApp (${AGENT_WHATSAPP_DISPLAY}) — draggable floating button`}
-        className={`group inline-flex max-w-[calc(100vw-1.5rem)] touch-none select-none items-center gap-1.5 rounded-full border border-[#FFA3BC]/60 bg-gradient-to-r from-[#E11D48] via-[#B8113D] to-[#650924] pl-2.5 pr-3.5 py-2.5 text-[11px] font-semibold text-white ring-4 ring-[#0D0407]/85 sm:gap-2 sm:pl-3.5 sm:pr-5 sm:py-3.5 sm:text-sm ${
+        onClick={handleToggleButton}
+        aria-expanded={open}
+        aria-label={open ? 'Minimize Talk to an Agent' : 'Open Talk to an Agent'}
+        title="Drag to move • Click to open Talk to an Agent"
+        className={`group relative flex h-12 w-12 touch-none select-none items-center justify-center rounded-full border border-[#FFA3BC]/60 bg-gradient-to-b from-[#E11D48] via-[#B8113D] to-[#580820] text-white ring-4 ring-[#0D0407]/85 sm:h-14 sm:w-14 ${
           isDragging
-            ? 'scale-105 cursor-grabbing shadow-[0_22px_50px_rgba(244,63,110,0.92)] transition-none'
-            : 'cursor-grab shadow-[0_14px_36px_rgba(225,29,72,0.68)] transition-all duration-200 hover:scale-[1.03] hover:shadow-[0_18px_42px_rgba(244,63,110,0.85)] active:cursor-grabbing'
+            ? 'scale-108 cursor-grabbing shadow-[0_22px_50px_rgba(244,63,110,0.95)] transition-none'
+            : 'cursor-grab shadow-[0_14px_34px_rgba(225,29,72,0.68)] transition-all duration-200 hover:scale-[1.06] hover:shadow-[0_18px_42px_rgba(244,63,110,0.88)] active:cursor-grabbing'
         }`}
       >
-        <GripVertical
-          aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-[#FFD4E0]/75 transition-opacity group-hover:text-white sm:h-4 sm:w-4"
-        />
-        <span className="relative flex h-2 w-2 shrink-0 sm:h-2.5 sm:w-2.5">
+        {/* Subtle Live Online Indicator Badge */}
+        <span className="pointer-events-none absolute right-0.5 top-0.5 flex h-2.5 w-2.5 sm:h-3 sm:w-3">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 sm:h-2.5 sm:w-2.5" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#19040B] sm:h-3 sm:w-3" />
         </span>
-        <Headset className="h-3.5 w-3.5 shrink-0 text-[#FFE4EC] sm:h-4 sm:w-4" />
-        <span className="whitespace-nowrap">Talk to an Agent</span>
-      </a>
+
+        {open ? (
+          <X className="h-5 w-5 text-white sm:h-6 sm:w-6" />
+        ) : (
+          <Headset className="h-5 w-5 text-[#FFF5F7] transition-transform duration-200 group-hover:scale-110 sm:h-6 sm:w-6" />
+        )}
+      </button>
     </div>
   );
 }
