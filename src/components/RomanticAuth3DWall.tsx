@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,16 +17,42 @@ import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 type AuthFace = 'signin' | 'signup';
 type SignInSubView = 'default' | 'forgot_request' | 'forgot_confirm' | 'verify_otp';
 
+interface GoogleGsiCredentialResponse {
+  credential?: string;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: GoogleGsiCredentialResponse) => void;
+            auto_select?: boolean;
+            cancel_on_tap_outside?: boolean;
+            context?: 'signin' | 'signup' | 'use';
+            use_fedcm_for_prompt?: boolean;
+          }) => void;
+          prompt: () => void;
+        };
+      };
+    };
+  }
+}
+
 interface RomanticAuth3DWallProps {
   initialMode?: AuthFace;
   nextRedirect?: string | null;
   authError?: string | null;
+  googleClientId?: string | null;
 }
 
 export function RomanticAuth3DWall({
   initialMode = 'signin',
   nextRedirect = null,
   authError = null,
+  googleClientId = null,
 }: RomanticAuth3DWallProps) {
   const router = useRouter();
   const [face, setFace] = useState<AuthFace>(initialMode);
@@ -61,6 +87,71 @@ export function RomanticAuth3DWall({
   const akwaIbomLocs = NIGERIAN_LOCATIONS.filter((l) => l.isAkwaIbom);
   const otherLocs = NIGERIAN_LOCATIONS.filter((l) => !l.isAkwaIbom);
   const effectiveNext = nextRedirect && nextRedirect.startsWith('/') ? nextRedirect : '/';
+
+  useEffect(() => {
+    if (!googleClientId || typeof window === 'undefined') return;
+
+    const handleGsiCredential = async (response: GoogleGsiCredentialResponse) => {
+      if (!response?.credential) return;
+      setError(null);
+      setInfoMessage(null);
+      setGoogleLoading(true);
+      try {
+        const res = await fetch('/api/auth/google/verify-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idToken: response.credential,
+            next: effectiveNext,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; redirectTo?: string; error?: string };
+        if (!res.ok || !data.ok) {
+          setError(data.error || 'Could not sign in with the selected Google account.');
+          setGoogleLoading(false);
+          return;
+        }
+        window.location.assign(data.redirectTo || '/membership/paywall');
+      } catch {
+        setError('Connection interrupted during Google sign-in. Please try again.');
+        setGoogleLoading(false);
+      }
+    };
+
+    const initGoogleDevicePicker = () => {
+      if (!window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleGsiCredential,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        context: face === 'signup' ? 'signup' : 'signin',
+        use_fedcm_for_prompt: true,
+      });
+      window.google.accounts.id.prompt();
+    };
+
+    if (window.google?.accounts?.id) {
+      initGoogleDevicePicker();
+      return;
+    }
+
+    const existingScript = document.getElementById(
+      'google-gsi-client-script'
+    ) as HTMLScriptElement | null;
+    if (existingScript) {
+      existingScript.addEventListener('load', initGoogleDevicePicker);
+      return () => existingScript.removeEventListener('load', initGoogleDevicePicker);
+    }
+
+    const script = document.createElement('script');
+    script.id = 'google-gsi-client-script';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = initGoogleDevicePicker;
+    document.head.appendChild(script);
+  }, [googleClientId, effectiveNext, face]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) return;

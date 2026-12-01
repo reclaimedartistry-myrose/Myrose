@@ -1,10 +1,46 @@
 import 'server-only';
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSessionCookie, PASS_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/lib/auth';
-import { getActiveMembershipForUser } from '@/lib/db';
-import { sanitizeText, signPayload } from '@/lib/security';
+import { getActiveMembershipForUser, getDb } from '@/lib/db';
+import { hashPassword, sanitizeText, signPayload } from '@/lib/security';
 
 const SESSION_MAX_AGE_SEC = 14 * 24 * 3600;
+
+export function getGoogleClientId(): string {
+  const clientId = (
+    process.env.GOOGLE_CLIENT_ID ||
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+    ''
+  ).trim();
+  if (!clientId || clientId.length <= 5 || clientId.startsWith('your_')) {
+    return '';
+  }
+  return clientId;
+}
+
+export function getGoogleClientSecret(): string {
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  if (!clientSecret || clientSecret.length <= 5 || clientSecret.startsWith('your_')) {
+    return '';
+  }
+  return clientSecret;
+}
+
+export function isGoogleClientIdConfigured(): boolean {
+  return Boolean(getGoogleClientId());
+}
+
+export function isLiveGoogleOAuthConfigured(): boolean {
+  return Boolean(getGoogleClientId() && getGoogleClientSecret());
+}
+
+export function sanitizeNextRedirect(nextPath: string | null | undefined): string {
+  if (!nextPath || !nextPath.startsWith('/') || nextPath.startsWith('//')) {
+    return '/';
+  }
+  return nextPath;
+}
 
 export function getRequestOrigin(req: NextRequest): string {
   const forwardedHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
@@ -56,7 +92,6 @@ export function resolvePostAuthDestination(opts: {
     return '/member/dashboard';
   }
 
-  // Customer: advance smoothly to requested page or next stage (/discover or /membership/paywall)
   if (safeNext && safeNext !== '/' && safeNext !== '/login' && safeNext !== '/register') {
     return safeNext;
   }
@@ -81,6 +116,7 @@ export async function attachSessionAndPassCookies(
   });
 
   res.cookies.delete('myrose_google_oauth_state');
+  res.cookies.delete('myrose_google_oauth_nonce');
 
   let hasActivePass = false;
   if (role === 'customer') {
@@ -109,4 +145,66 @@ export async function attachSessionAndPassCookies(
   }
 
   return { hasActivePass };
+}
+
+export function upsertVerifiedGoogleUser(opts: {
+  email: string;
+  rawName?: string;
+}): { userId: string; userRole: string; hasActivePass: boolean } {
+  const normalizedEmail = opts.email.toLowerCase().trim();
+  const fullName = deriveDisplayNameFromEmail(opts.rawName, normalizedEmail);
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+
+  const adminEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const isConfiguredAdmin = adminEmails.includes(normalizedEmail);
+
+  const existing = db
+    .prepare(`SELECT id, role, is_active FROM users WHERE email = ? LIMIT 1`)
+    .get(normalizedEmail) as { id: string; role: string; is_active: number } | undefined;
+
+  let userId: string;
+  let userRole = isConfiguredAdmin ? 'admin' : 'customer';
+
+  if (existing) {
+    if (Number(existing.is_active) !== 1) {
+      throw new Error('ACCOUNT_SUSPENDED');
+    }
+    if (existing.role === 'member' && !isConfiguredAdmin) {
+      throw new Error('ROSE_MEMBER_ISOLATED');
+    }
+
+    userId = existing.id;
+    userRole = isConfiguredAdmin ? 'admin' : existing.role;
+    db.prepare(
+      `UPDATE users
+       SET role = ?, email_verified = 1, age_verified = 1, age_verified_at = COALESCE(age_verified_at, ?), updated_at = ?
+       WHERE id = ?`
+    ).run(userRole, nowIso, nowIso, userId);
+  } else {
+    userId = crypto.randomUUID();
+    const randomPassHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+    db.prepare(
+      `INSERT INTO users (
+         id, email, password_hash, full_name, role, gender, date_of_birth,
+         preferred_location, email_verified, age_verified, age_verified_at,
+         is_active, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, 'Prefer not to say', '1996-01-01', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+    ).run(userId, normalizedEmail, randomPassHash, fullName, userRole, nowIso, nowIso, nowIso);
+  }
+
+  if (userRole === 'admin') {
+    db.prepare(
+      `INSERT OR IGNORE INTO admin_users (id, user_id, is_super_admin, is_active, created_at)
+       VALUES (?, ?, 1, 1, ?)`
+    ).run(crypto.randomUUID(), userId, nowIso);
+  }
+
+  const hasActivePass =
+    userRole === 'customer' ? Boolean(getActiveMembershipForUser(userId)) : false;
+
+  return { userId, userRole, hasActivePass };
 }

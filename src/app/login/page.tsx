@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
+import { getGoogleClientId } from '@/lib/google-auth-utils';
 import { RomanticAuth3DWall } from '@/components/RomanticAuth3DWall';
+
+export const dynamic = 'force-dynamic';
 
 export default async function LoginPage({
   searchParams,
@@ -25,6 +28,7 @@ export default async function LoginPage({
       initialMode="signin"
       nextRedirect={sp.next || null}
       authError={revokedMessage || sp.auth_error || null}
+      googleClientId={getGoogleClientId() || null}
     />
   );
 }
