@@ -13,6 +13,9 @@ export const OVERNIGHT_MIN_NGN = 50_000;
 export const OVERNIGHT_MAX_NGN = 300_000;
 export const OVERNIGHT_DEFAULT_NGN = 80_000;
 
+export const MIN_BOOKING_DAYS = 1;
+export const MAX_BOOKING_DAYS = 30;
+
 export function clampShortTimePrice(raw: unknown): number {
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return SHORT_TIME_DEFAULT_NGN;
@@ -25,8 +28,22 @@ export function clampOvernightPrice(raw: unknown): number {
   return Math.min(OVERNIGHT_MAX_NGN, Math.max(OVERNIGHT_MIN_NGN, Math.round(n)));
 }
 
-export function formatBookingDurationType(type?: BookingDurationType | string | null): string {
-  return type === 'overnight' ? 'Overnight' : 'Short Time';
+export function clampBookingDays(raw: unknown): number {
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n < MIN_BOOKING_DAYS) return MIN_BOOKING_DAYS;
+  return Math.min(MAX_BOOKING_DAYS, n);
+}
+
+export function formatBookingDurationType(
+  type?: BookingDurationType | string | null,
+  bookingDays?: number | null
+): string {
+  const baseLabel = type === 'overnight' ? 'Overnight' : 'Short Time';
+  if (bookingDays === undefined || bookingDays === null) {
+    return baseLabel;
+  }
+  const days = clampBookingDays(bookingDays);
+  return `${baseLabel} • ${days} ${days === 1 ? 'Day' : 'Days'}`;
 }
 
 export interface LiveRoseAvailabilityInfo {

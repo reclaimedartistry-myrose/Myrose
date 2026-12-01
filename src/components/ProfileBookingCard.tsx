@@ -1,8 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CalendarHeart, Clock, CreditCard } from '@/components/PremiumIcons';
 import {
+  CalendarHeart,
+  Clock,
+  CreditCard,
+  Minus,
+  Plus,
+} from '@/components/PremiumIcons';
+import {
+  MAX_BOOKING_DAYS,
+  MIN_BOOKING_DAYS,
+  clampBookingDays,
+  formatBookingDurationType,
   getAllBookingOptionBreakdowns,
   getLiveRoseAvailability,
 } from '@/lib/booking-pricing';
@@ -15,9 +25,12 @@ interface ProfileBookingCardProps {
   viewerEmail?: string;
 }
 
+const DAY_PRESETS = [1, 2, 3, 5, 7];
+
 export function ProfileBookingCard({ profile, viewerEmail = '' }: ProfileBookingCardProps) {
   const [open, setOpen] = useState(false);
   const [bookingType, setBookingType] = useState<BookingDurationType>('short_time');
+  const [bookingDays, setBookingDays] = useState<number>(1);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -27,8 +40,9 @@ export function ProfileBookingCard({ profile, viewerEmail = '' }: ProfileBooking
   }, [profile.availabilityStatus, profile.bookedUntil]);
 
   const liveAvail = getLiveRoseAvailability(profile, nowMs);
-  const activeBasePrice =
+  const unitPriceNgn =
     bookingType === 'overnight' ? profile.overnightPriceNgn : profile.shortTimePriceNgn;
+  const activeBasePrice = unitPriceNgn * bookingDays;
   const options = getAllBookingOptionBreakdowns(activeBasePrice);
 
   return (
@@ -83,6 +97,7 @@ export function ProfileBookingCard({ profile, viewerEmail = '' }: ProfileBooking
               <span className="mt-0.5 block truncate text-base font-bold tabular-nums text-white sm:text-xl">
                 ₦{profile.shortTimePriceNgn.toLocaleString()}
               </span>
+              <span className="block truncate text-[10px] text-[#FFD4E0]/75">per day</span>
             </button>
 
             <button
@@ -100,7 +115,66 @@ export function ProfileBookingCard({ profile, viewerEmail = '' }: ProfileBooking
               <span className="mt-0.5 block truncate text-base font-bold tabular-nums text-white sm:text-xl">
                 ₦{profile.overnightPriceNgn.toLocaleString()}
               </span>
+              <span className="block truncate text-[10px] text-[#FFD4E0]/75">per night / day</span>
             </button>
+          </div>
+        </div>
+
+        {/* Number of Days Selector */}
+        <div className="mt-3 rounded-2xl border border-white/15 bg-black/30 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#FDA4BA]">
+                Number of Days
+              </p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-white">
+                {formatBookingDurationType(bookingType, bookingDays)} —{' '}
+                <span className="tabular-nums text-[#FFD4E0]">
+                  ₦{activeBasePrice.toLocaleString()}
+                </span>
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Decrease number of days"
+                disabled={bookingDays <= MIN_BOOKING_DAYS}
+                onClick={() => setBookingDays((d) => clampBookingDays(d - 1))}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-40"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-[3.75rem] text-center text-xs font-bold tabular-nums text-white">
+                {bookingDays} {bookingDays === 1 ? 'Day' : 'Days'}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase number of days"
+                disabled={bookingDays >= MAX_BOOKING_DAYS}
+                onClick={() => setBookingDays((d) => clampBookingDays(d + 1))}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {DAY_PRESETS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setBookingDays(d)}
+                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold tabular-nums transition ${
+                  bookingDays === d
+                    ? 'border-white/70 bg-[#E11D48] text-white'
+                    : 'border-white/15 bg-white/[0.05] text-[#FFD4E0] hover:border-white/35'
+                }`}
+              >
+                {d} {d === 1 ? 'Day' : 'Days'}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -131,6 +205,7 @@ export function ProfileBookingCard({ profile, viewerEmail = '' }: ProfileBooking
       <BookRoseModal
         profile={open ? profile : null}
         initialBookingType={bookingType}
+        initialBookingDays={bookingDays}
         defaultEmail={viewerEmail}
         onClose={() => setOpen(false)}
       />

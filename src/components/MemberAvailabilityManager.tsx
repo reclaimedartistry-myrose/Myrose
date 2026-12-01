@@ -13,7 +13,7 @@ interface MemberAvailabilityManagerProps {
   initialBookedUntil: string | null;
 }
 
-const HOUR_PRESETS = [1, 2, 3, 4, 6, 8, 12, 24];
+const HOUR_PRESETS = [1, 2, 3, 4, 6, 12, 24, 48, 72];
 
 export function MemberAvailabilityManager({
   initialStatus,
@@ -56,7 +56,7 @@ export function MemberAvailabilityManager({
     setFeedback(null);
 
     const targetHours =
-      customHours ?? Math.min(72, Math.max(1, Math.round(Number(hoursInput) || 2)));
+      customHours ?? Math.min(720, Math.max(1, Math.round(Number(hoursInput) || 2)));
 
     try {
       const res = await fetch('/api/member/availability', {
@@ -229,7 +229,7 @@ export function MemberAvailabilityManager({
             <input
               type="number"
               min={1}
-              max={72}
+              max={720}
               value={hoursInput}
               onChange={(e) => setHoursInput(e.target.value)}
               className="input-rose w-24 py-2 text-xs font-semibold tabular-nums"

@@ -31,14 +31,15 @@ export async function GET(req: NextRequest) {
 
   if (!booking && decodedToken?.snap) {
     const s = decodedToken.snap;
+    const snapDays = Math.min(30, Math.max(1, Math.round(Number(s.bookingDays) || 1)));
     db.prepare(
       `INSERT OR IGNORE INTO rose_bookings (
          id, booking_code, customer_user_id, customer_name, customer_email, customer_phone,
-         profile_id, member_user_id, rose_nickname, booking_type, meeting_city, meeting_location_details,
+         profile_id, member_user_id, rose_nickname, booking_type, booking_days, meeting_city, meeting_location_details,
          preferred_date_time, special_notes, payment_option, base_price_ngn, surcharge_percent,
          surcharge_ngn, total_amount_ngn, company_commission_ngn, rose_earnings_ngn,
          payment_reference, payment_status, booking_status, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       String(s.id),
       String(s.bookingCode),
@@ -50,6 +51,7 @@ export async function GET(req: NextRequest) {
       String(s.memberUserId),
       String(s.roseNickname),
       s.bookingType === 'overnight' ? 'overnight' : 'short_time',
+      snapDays,
       String(s.meetingCity),
       String(s.meetingLocationDetails),
       s.preferredDateTime ? String(s.preferredDateTime) : null,

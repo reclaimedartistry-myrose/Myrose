@@ -11,6 +11,9 @@ import {
   markBookingMeetupCompleted,
 } from '@/lib/db';
 import {
+  MAX_BOOKING_DAYS,
+  MIN_BOOKING_DAYS,
+  clampBookingDays,
   clampOvernightPrice,
   clampShortTimePrice,
   computeBookingPricing,
@@ -24,6 +27,13 @@ import { sendPlatformNotification } from '@/lib/email';
 const createBookingSchema = z.object({
   profileId: z.string().min(3),
   bookingType: z.enum(['short_time', 'overnight']).optional().default('short_time'),
+  bookingDays: z.coerce
+    .number()
+    .int('Number of days must be a whole number.')
+    .min(MIN_BOOKING_DAYS, `Minimum booking duration is ${MIN_BOOKING_DAYS} day.`)
+    .max(MAX_BOOKING_DAYS, `Maximum booking duration is ${MAX_BOOKING_DAYS} days.`)
+    .optional()
+    .default(1),
   meetingCity: z.string().min(2).max(120),
   meetingLocationDetails: z
     .string()
@@ -102,10 +112,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const selectedBasePriceNgn =
+  const bookingDays = clampBookingDays(data.bookingDays);
+  const unitPriceNgn =
     data.bookingType === 'overnight'
       ? clampOvernightPrice(profile.overnightPriceNgn)
       : clampShortTimePrice(profile.shortTimePriceNgn);
+  const selectedBasePriceNgn = unitPriceNgn * bookingDays;
 
   const pricing = computeBookingPricing(selectedBasePriceNgn, data.paymentOption);
   const bookingId = crypto.randomUUID();
@@ -121,7 +133,7 @@ export async function POST(req: NextRequest) {
   const specialNotes = sanitizeText(data.specialNotes, 500) || null;
   const customerEmail = data.customerEmail.toLowerCase().trim();
   const customerPhone = sanitizeText(data.customerPhone, 30);
-  const durationLabel = formatBookingDurationType(data.bookingType);
+  const durationLabel = formatBookingDurationType(data.bookingType, bookingDays);
 
   const initialPaymentStatus =
     data.paymentOption === 'pay_now'
@@ -137,11 +149,11 @@ export async function POST(req: NextRequest) {
   db.prepare(
     `INSERT INTO rose_bookings (
        id, booking_code, customer_user_id, customer_name, customer_email, customer_phone,
-       profile_id, member_user_id, rose_nickname, booking_type, meeting_city, meeting_location_details,
+       profile_id, member_user_id, rose_nickname, booking_type, booking_days, meeting_city, meeting_location_details,
        preferred_date_time, special_notes, payment_option, base_price_ngn, surcharge_percent,
        surcharge_ngn, total_amount_ngn, company_commission_ngn, rose_earnings_ngn,
        payment_reference, payment_status, booking_status, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`
   ).run(
     bookingId,
     bookingCode,
@@ -153,6 +165,7 @@ export async function POST(req: NextRequest) {
     profile.userId,
     profile.nickname,
     data.bookingType,
+    bookingDays,
     meetingCity,
     meetingLocationDetails,
     preferredDateTime,
@@ -182,6 +195,7 @@ export async function POST(req: NextRequest) {
     roseNickname: profile.nickname,
     rosePhotoUrl: profile.primaryPhotoUrl,
     bookingType: data.bookingType,
+    bookingDays,
     meetingCity,
     meetingLocationDetails,
     preferredDateTime,
@@ -220,6 +234,7 @@ export async function POST(req: NextRequest) {
       bookingCode,
       authorizationUrl: checkout.authorizationUrl,
       pricing,
+      bookingDays,
     });
   }
 
@@ -258,6 +273,7 @@ export async function POST(req: NextRequest) {
       bookingCode
     )}&token=${encodeURIComponent(signedReceiptToken)}`,
     pricing,
+    bookingDays,
   });
 }
 

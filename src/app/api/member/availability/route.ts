@@ -58,9 +58,9 @@ export async function POST(req: NextRequest) {
   let parsedHours = 2;
   if (body.status === 'booked') {
     parsedHours = Math.round(Number(String(body.hours ?? '').replace(/[^0-9.]/g, '')));
-    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 72) {
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 720) {
       return NextResponse.json(
-        { error: 'Please choose how many hours you have been booked for (between 1 and 72 hours).' },
+        { error: 'Please choose how many hours you have been booked for (between 1 and 720 hours).' },
         { status: 400 }
       );
     }

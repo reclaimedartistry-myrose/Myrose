@@ -51,11 +51,13 @@ import {
   MailPlus as LucideMailPlus,
   MapPin as LucideMapPin,
   Menu as LucideMenu,
+  Minus as LucideMinus,
   MoreHorizontal as LucideMoreHorizontal,
   PauseCircle as LucidePauseCircle,
   Percent as LucidePercent,
   Phone as LucidePhone,
   PlayCircle as LucidePlayCircle,
+  Plus as LucidePlus,
   Radio as LucideRadio,
   RefreshCw as LucideRefreshCw,
   RotateCcw as LucideRotateCcw,
@@ -178,3 +180,5 @@ export const FileCheck = createCleanIcon(LucideFileCheck);
 export const FileCheck2 = createCleanIcon(LucideFileCheck2);
 export const FileWarning = createCleanIcon(LucideFileWarning);
 export const WifiOff = createCleanIcon(LucideWifiOff);
+export const Minus = createCleanIcon(LucideMinus);
+export const Plus = createCleanIcon(LucidePlus);

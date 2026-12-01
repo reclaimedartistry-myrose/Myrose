@@ -107,6 +107,7 @@ export interface RoseBookingRecord {
   roseNickname: string;
   rosePhotoUrl?: string;
   bookingType: BookingDurationType;
+  bookingDays: number;
   meetingCity: string;
   meetingLocationDetails: string;
   preferredDateTime: string | null;

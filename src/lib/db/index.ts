@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from '@/lib/security';
 import {
+  clampBookingDays,
   clampOvernightPrice,
   clampShortTimePrice,
   getLiveRoseAvailability,
@@ -421,6 +422,8 @@ function initializeSchema(db: DatabaseSync) {
       rose_nickname TEXT NOT NULL,
       booking_type TEXT NOT NULL DEFAULT 'short_time'
         CHECK (booking_type IN ('short_time', 'overnight')),
+      booking_days INTEGER NOT NULL DEFAULT 1
+        CHECK (booking_days >= 1 AND booking_days <= 30),
       meeting_city TEXT NOT NULL,
       meeting_location_details TEXT NOT NULL,
       preferred_date_time TEXT,
@@ -493,6 +496,9 @@ function initializeSchema(db: DatabaseSync) {
   const bookingCols = db.prepare(`PRAGMA table_info(rose_bookings)`).all() as Array<{ name: string }>;
   if (!bookingCols.some((c) => c.name === 'booking_type')) {
     db.exec(`ALTER TABLE rose_bookings ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'short_time';`);
+  }
+  if (!bookingCols.some((c) => c.name === 'booking_days')) {
+    db.exec(`ALTER TABLE rose_bookings ADD COLUMN booking_days INTEGER NOT NULL DEFAULT 1;`);
   }
 
   const photoCols = db.prepare(`PRAGMA table_info(member_photos)`).all() as Array<{ name: string }>;
@@ -1576,7 +1582,7 @@ export function updateMemberAvailability(
   const nowIso = now.toISOString();
 
   if (opts.status === 'booked') {
-    const cleanHours = Math.min(72, Math.max(1, Math.round(Number(opts.hours) || 2)));
+    const cleanHours = Math.min(720, Math.max(1, Math.round(Number(opts.hours) || 2)));
     const bookedUntilIso = new Date(now.getTime() + cleanHours * 3_600_000).toISOString();
 
     db.prepare(
@@ -1641,6 +1647,7 @@ export function mapBookingRow(row: Record<string, unknown> | undefined): RoseBoo
     roseNickname: String(row.rose_nickname),
     rosePhotoUrl: row.primary_photo_url ? String(row.primary_photo_url) : undefined,
     bookingType: row.booking_type === 'overnight' ? 'overnight' : 'short_time',
+    bookingDays: clampBookingDays(row.booking_days ?? 1),
     meetingCity: String(row.meeting_city),
     meetingLocationDetails: String(row.meeting_location_details),
     preferredDateTime: row.preferred_date_time ? String(row.preferred_date_time) : null,

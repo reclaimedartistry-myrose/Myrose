@@ -693,7 +693,7 @@ export function RoseMemberDashboardClient({
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="rounded-full border border-[#FF85A2]/45 bg-[#E11D48]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFD4E0]">
-                          {formatBookingDurationType(b.bookingType)}
+                          {formatBookingDurationType(b.bookingType, b.bookingDays)}
                         </span>
                         <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                           Your 90%: ₦{b.roseEarningsNgn.toLocaleString()}

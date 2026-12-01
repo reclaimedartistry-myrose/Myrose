@@ -11,11 +11,16 @@ import {
   Lock,
   Mail,
   MapPin,
+  Minus,
   Phone,
+  Plus,
   Sparkles,
   X,
 } from '@/components/PremiumIcons';
 import {
+  MAX_BOOKING_DAYS,
+  MIN_BOOKING_DAYS,
+  clampBookingDays,
   formatBookingDurationType,
   getAllBookingOptionBreakdowns,
   getLiveRoseAvailability,
@@ -30,6 +35,7 @@ import type {
 interface BookRoseModalProps {
   profile: PublicMemberProfile | null;
   initialBookingType?: BookingDurationType;
+  initialBookingDays?: number;
   defaultEmail?: string;
   onClose: () => void;
 }
@@ -45,13 +51,19 @@ const CITY_SUGGESTIONS = [
   'Lagos / Abuja',
 ];
 
+const DAY_PRESETS = [1, 2, 3, 4, 5, 7];
+
 export function BookRoseModal({
   profile,
   initialBookingType = 'short_time',
+  initialBookingDays = 1,
   defaultEmail = '',
   onClose,
 }: BookRoseModalProps) {
   const [bookingType, setBookingType] = useState<BookingDurationType>(initialBookingType);
+  const [bookingDays, setBookingDays] = useState<number>(() =>
+    clampBookingDays(initialBookingDays)
+  );
   const [meetingCity, setMeetingCity] = useState('Uyo, Akwa Ibom');
   const [meetingLocationDetails, setMeetingLocationDetails] = useState('');
   const [preferredDateTime, setPreferredDateTime] = useState('');
@@ -73,6 +85,10 @@ export function BookRoseModal({
   }, [initialBookingType]);
 
   useEffect(() => {
+    setBookingDays(clampBookingDays(initialBookingDays));
+  }, [initialBookingDays]);
+
+  useEffect(() => {
     if (profile) {
       setMeetingCity(profile.generalLocation || 'Uyo, Akwa Ibom');
       if (defaultEmail) setCustomerEmail(defaultEmail);
@@ -84,8 +100,10 @@ export function BookRoseModal({
   if (!profile || !mounted) return null;
 
   const liveAvail = getLiveRoseAvailability(profile, nowMs);
-  const activeBasePrice =
+  const unitPriceNgn =
     bookingType === 'overnight' ? profile.overnightPriceNgn : profile.shortTimePriceNgn;
+  const activeBasePrice = unitPriceNgn * bookingDays;
+  const durationSummary = formatBookingDurationType(bookingType, bookingDays);
   const options = getAllBookingOptionBreakdowns(activeBasePrice);
   const selectedPricing =
     options.find((o) => o.paymentOption === paymentOption) || options[0];
@@ -107,6 +125,7 @@ export function BookRoseModal({
         body: JSON.stringify({
           profileId: profile.id,
           bookingType,
+          bookingDays,
           meetingCity,
           meetingLocationDetails,
           preferredDateTime,
@@ -224,11 +243,11 @@ export function BookRoseModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {/* Step 1: Choose Short Time vs Overnight */}
+            {/* Step 1: Choose Short Time vs Overnight + Number of Days */}
             <div className="rounded-2xl border border-white/12 bg-black/25 p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-[#F43F6E]" />
-                <span>1. Choose Duration (Short Time or Overnight)</span>
+                <span>1. Choose Duration &amp; Number of Days</span>
               </p>
 
               <div className="mt-2.5 grid grid-cols-2 gap-2.5">
@@ -256,6 +275,7 @@ export function BookRoseModal({
                   <p className="mt-1 text-base font-bold tabular-nums text-white sm:text-lg">
                     ₦{profile.shortTimePriceNgn.toLocaleString()}
                   </p>
+                  <p className="text-[10px] text-[#FFD4E0]/75">per day</p>
                 </button>
 
                 <button
@@ -282,7 +302,76 @@ export function BookRoseModal({
                   <p className="mt-1 text-base font-bold tabular-nums text-white sm:text-lg">
                     ₦{profile.overnightPriceNgn.toLocaleString()}
                   </p>
+                  <p className="text-[10px] text-[#FFD4E0]/75">per night / day</p>
                 </button>
+              </div>
+
+              {/* Number of Days Control */}
+              <div className="mt-3 rounded-2xl border border-white/12 bg-black/35 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="booking-days-input"
+                      className="block text-[11px] font-semibold text-[#FFD4E0]"
+                    >
+                      Number of Days ({MIN_BOOKING_DAYS}–{MAX_BOOKING_DAYS} days)
+                    </label>
+                    <p className="mt-0.5 text-[11px] tabular-nums text-[#FDA4BA]">
+                      ₦{unitPriceNgn.toLocaleString()} × {bookingDays}{' '}
+                      {bookingDays === 1 ? 'day' : 'days'} ={' '}
+                      <strong className="text-white">
+                        ₦{activeBasePrice.toLocaleString()}
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Decrease days"
+                      disabled={bookingDays <= MIN_BOOKING_DAYS}
+                      onClick={() => setBookingDays((d) => clampBookingDays(d - 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-40"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <input
+                      id="booking-days-input"
+                      type="number"
+                      min={MIN_BOOKING_DAYS}
+                      max={MAX_BOOKING_DAYS}
+                      value={bookingDays}
+                      onChange={(e) => setBookingDays(clampBookingDays(e.target.value))}
+                      className="h-9 w-14 rounded-xl border border-white/20 bg-black/50 text-center text-sm font-bold tabular-nums text-white focus:border-[#FF85A2] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase days"
+                      disabled={bookingDays >= MAX_BOOKING_DAYS}
+                      onClick={() => setBookingDays((d) => clampBookingDays(d + 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {DAY_PRESETS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setBookingDays(d)}
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold tabular-nums transition ${
+                        bookingDays === d
+                          ? 'border-white/70 bg-[#E11D48] text-white'
+                          : 'border-white/15 bg-white/[0.04] text-[#FFD4E0] hover:border-white/35'
+                      }`}
+                    >
+                      {d} {d === 1 ? 'Day' : 'Days'}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -408,7 +497,7 @@ export function BookRoseModal({
             <div className="rounded-2xl border border-white/12 bg-black/25 p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
                 <CreditCard className="h-3.5 w-3.5 text-[#F43F6E]" />
-                4. Choose How You Want to Pay ({formatBookingDurationType(bookingType)})
+                <span>4. Choose How You Want to Pay ({durationSummary})</span>
               </p>
 
               <div className="mt-2.5 space-y-2">
@@ -491,8 +580,8 @@ export function BookRoseModal({
                   {submitting
                     ? 'Processing Booking...'
                     : paymentOption === 'pay_now'
-                      ? `Pay ₦${selectedPricing.totalAmountNgn.toLocaleString()} (${formatBookingDurationType(bookingType)}) & Book`
-                      : `Confirm ${formatBookingDurationType(bookingType)} (₦${selectedPricing.totalAmountNgn.toLocaleString()})`}
+                      ? `Pay ₦${selectedPricing.totalAmountNgn.toLocaleString()} (${durationSummary}) & Book`
+                      : `Confirm ${durationSummary} (₦${selectedPricing.totalAmountNgn.toLocaleString()})`}
                 </span>
               </button>
               <p className="mt-2 text-center text-[11px] text-[#FFD4E0]/70">
