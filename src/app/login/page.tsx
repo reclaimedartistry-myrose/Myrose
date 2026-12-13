@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
+import { isConfiguredAdminEmail } from '@/lib/db';
 import { getGoogleClientId } from '@/lib/google-auth-utils';
+import { verifySignedPayload } from '@/lib/security';
 import { RomanticAuth3DWall } from '@/components/RomanticAuth3DWall';
 
 export const dynamic = 'force-dynamic';
@@ -8,14 +10,40 @@ export const dynamic = 'force-dynamic';
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; auth_error?: string; violation?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    auth_error?: string;
+    violation?: string;
+    invite?: string;
+  }>;
 }) {
   const sp = await searchParams;
+  const inviteToken = sp.invite?.trim() || null;
+  const verifiedInvite = inviteToken
+    ? verifySignedPayload<{ email?: string; purpose?: string }>(inviteToken)
+    : null;
+  const inviteEmail =
+    verifiedInvite?.purpose === 'member_invite' && verifiedInvite.email
+      ? verifiedInvite.email.toLowerCase().trim()
+      : null;
+
   const ctx = await getAuthContext();
 
   if (ctx.user) {
+    if (
+      inviteEmail &&
+      inviteToken &&
+      ctx.user.email.toLowerCase().trim() === inviteEmail &&
+      !isConfiguredAdminEmail(inviteEmail)
+    ) {
+      redirect(`/api/auth/claim-invite?invite=${encodeURIComponent(inviteToken)}`);
+    }
+
     if (ctx.user.role === 'member') redirect('/member/dashboard');
-    redirect(sp.next?.startsWith('/') ? sp.next : '/');
+    if (ctx.isAdmin) redirect('/admin');
+    if (!inviteEmail) {
+      redirect(sp.next?.startsWith('/') ? sp.next : '/');
+    }
   }
 
   const revokedMessage =
@@ -29,6 +57,8 @@ export default async function LoginPage({
       nextRedirect={sp.next || null}
       authError={revokedMessage || sp.auth_error || null}
       googleClientId={getGoogleClientId() || null}
+      inviteToken={inviteEmail ? inviteToken : null}
+      invitedEmail={inviteEmail}
     />
   );
 }

@@ -53,14 +53,36 @@ export default function ApprovedEmailManagementPage() {
     }
 
     setEmails(data.approvedEmails || []);
-    setSuccess(`Invitation and registration authorisation sent to ${newEmail}.`);
+    setSuccess(
+      data.upgradedExistingUser
+        ? `${newEmail} has been upgraded directly to a Rose Member account and will open her profile on sign-in.`
+        : `Authorisation active for ${newEmail}. She will be taken directly to her Rose Profile when she signs in.`
+    );
     showActionToast({
       tone: 'success',
       title: 'Candidate email authorised successfully',
-      detail: `${newEmail} can now register a Rose Member account.`,
+      detail: `${newEmail} will go straight to her Rose Profile on sign-in.`,
     });
     setNewEmail('');
     setNotes('');
+  };
+
+  const handleCopyInviteLink = async (inviteUrl?: string, email?: string) => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      showActionToast({
+        tone: 'success',
+        title: 'Direct Profile Sign-In link copied',
+        detail: email ? `Share this link with ${email} for instant sign-in.` : 'Copied to clipboard.',
+      });
+    } catch {
+      showActionToast({
+        tone: 'info',
+        title: 'Sign-In Link Ready',
+        detail: inviteUrl,
+      });
+    }
   };
 
   const handleRevoke = async (id: string) => {
@@ -194,16 +216,27 @@ export default function ApprovedEmailManagementPage() {
                         {new Date(item.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-3.5 text-right">
-                        {item.status === 'awaiting_registration' && (
-                          <button
-                            type="button"
-                            onClick={() => handleRevoke(item.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-300 hover:underline"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remove Authorisation
-                          </button>
-                        )}
+                        <div className="inline-flex flex-wrap items-center justify-end gap-3">
+                          {item.inviteUrl && item.status !== 'revoked' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyInviteLink(item.inviteUrl, item.email)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#FF85A2]/30 bg-[#260711] px-3 py-1 text-xs font-semibold text-[#FFD4E0] transition hover:border-[#F43F6E] hover:text-white"
+                            >
+                              Copy Sign-In Link
+                            </button>
+                          )}
+                          {item.status === 'awaiting_registration' && (
+                            <button
+                              type="button"
+                              onClick={() => handleRevoke(item.id)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-300 hover:underline"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove Authorisation
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

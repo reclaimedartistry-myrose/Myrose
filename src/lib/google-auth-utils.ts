@@ -1,9 +1,20 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createSessionCookie, PASS_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/lib/auth';
-import { getActiveMembershipForUser, getDb } from '@/lib/db';
-import { hashPassword, sanitizeText, signPayload } from '@/lib/security';
+import {
+  createSessionCookie,
+  MEMBER_INVITE_COOKIE_NAME,
+  PASS_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@/lib/auth';
+import {
+  ensureAuthorisedMemberAccount,
+  getActiveMembershipForUser,
+  getDb,
+  isConfiguredAdminEmail,
+  isEmailAuthorisedForMember,
+} from '@/lib/db';
+import { hashPassword, sanitizeText, signPayload, verifySignedPayload } from '@/lib/security';
 
 const SESSION_MAX_AGE_SEC = 14 * 24 * 3600;
 
@@ -89,7 +100,7 @@ export function resolvePostAuthDestination(opts: {
   }
 
   if (opts.role === 'member') {
-    return '/member/dashboard';
+    return safeNext?.startsWith('/member') ? safeNext : '/member/dashboard';
   }
 
   if (safeNext && safeNext !== '/' && safeNext !== '/login' && safeNext !== '/register') {
@@ -117,6 +128,7 @@ export async function attachSessionAndPassCookies(
 
   res.cookies.delete('myrose_google_oauth_state');
   res.cookies.delete('myrose_google_oauth_nonce');
+  res.cookies.delete(MEMBER_INVITE_COOKIE_NAME);
 
   let hasActivePass = false;
   if (role === 'customer') {
@@ -142,6 +154,8 @@ export async function attachSessionAndPassCookies(
         maxAge: maxAgeSec,
       });
     }
+  } else {
+    res.cookies.delete(PASS_COOKIE_NAME);
   }
 
   return { hasActivePass };
@@ -150,33 +164,56 @@ export async function attachSessionAndPassCookies(
 export function upsertVerifiedGoogleUser(opts: {
   email: string;
   rawName?: string;
+  inviteToken?: string | null;
 }): { userId: string; userRole: string; hasActivePass: boolean } {
   const normalizedEmail = opts.email.toLowerCase().trim();
   const fullName = deriveDisplayNameFromEmail(opts.rawName, normalizedEmail);
   const db = getDb();
   const nowIso = new Date().toISOString();
 
-  const adminEmails = (process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  const isConfiguredAdmin = adminEmails.includes(normalizedEmail);
+  const isConfiguredAdmin = isConfiguredAdminEmail(normalizedEmail);
+
+  const verifiedInvite = opts.inviteToken
+    ? verifySignedPayload<{ email?: string; purpose?: string }>(opts.inviteToken)
+    : null;
+  const hasValidInvite = Boolean(
+    verifiedInvite &&
+      verifiedInvite.purpose === 'member_invite' &&
+      verifiedInvite.email?.toLowerCase().trim() === normalizedEmail
+  );
 
   const existing = db
-    .prepare(`SELECT id, role, is_active FROM users WHERE email = ? LIMIT 1`)
+    .prepare(`SELECT id, role, is_active FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
     .get(normalizedEmail) as { id: string; role: string; is_active: number } | undefined;
+
+  if (existing && Number(existing.is_active) !== 1) {
+    throw new Error('ACCOUNT_SUSPENDED');
+  }
+
+  const shouldBeMember =
+    !isConfiguredAdmin &&
+    (hasValidInvite ||
+      existing?.role === 'member' ||
+      isEmailAuthorisedForMember(normalizedEmail, db));
+
+  if (shouldBeMember) {
+    const provisioned = ensureAuthorisedMemberAccount({
+      email: normalizedEmail,
+      fullName,
+      existingUserId: existing?.id,
+      forceAuthorise: hasValidInvite || existing?.role === 'member',
+    });
+    return {
+      userId: provisioned.userId,
+      userRole: 'member',
+      hasActivePass: false,
+    };
+  }
 
   let userId: string;
   let userRole = isConfiguredAdmin ? 'admin' : 'customer';
 
   if (existing) {
-    if (Number(existing.is_active) !== 1) {
-      throw new Error('ACCOUNT_SUSPENDED');
-    }
-    if (existing.role === 'member' && !isConfiguredAdmin) {
-      throw new Error('ROSE_MEMBER_ISOLATED');
-    }
-
     userId = existing.id;
     userRole = isConfiguredAdmin ? 'admin' : existing.role;
     db.prepare(

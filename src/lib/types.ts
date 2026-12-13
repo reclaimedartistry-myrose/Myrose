@@ -169,6 +169,7 @@ export interface ApprovedEmailRecord {
   usedByUserId: string | null;
   usedAt: string | null;
   createdAt: string;
+  inviteUrl?: string;
 }
 
 export interface PlatformSettings {

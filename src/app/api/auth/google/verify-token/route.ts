@@ -21,6 +21,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const idToken = typeof body?.idToken === 'string' ? body.idToken.trim() : '';
     const stateFromClient = typeof body?.state === 'string' ? body.state.trim() : '';
+    let inviteToken =
+      typeof body?.inviteToken === 'string' && body.inviteToken.trim()
+        ? body.inviteToken.trim()
+        : req.cookies.get('myrose_member_invite')?.value || null;
     const requestedNext = sanitizeNextRedirect(
       typeof body?.next === 'string' ? body.next : '/'
     );
@@ -38,9 +42,14 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const parsedState = verifySignedPayload<{ next?: string }>(stateFromClient);
+      const parsedState = verifySignedPayload<{ next?: string; invite?: string | null }>(
+        stateFromClient
+      );
       if (parsedState?.next) {
         nextPath = sanitizeNextRedirect(parsedState.next);
+      }
+      if (!inviteToken && parsedState?.invite) {
+        inviteToken = parsedState.invite;
       }
     }
 
@@ -110,6 +119,7 @@ export async function POST(req: NextRequest) {
     const { userId, userRole, hasActivePass } = upsertVerifiedGoogleUser({
       email: tokenInfo.email,
       rawName: tokenInfo.name || tokenInfo.given_name,
+      inviteToken,
     });
 
     const redirectPath = resolvePostAuthDestination({
@@ -118,7 +128,7 @@ export async function POST(req: NextRequest) {
       requestedNext: nextPath,
     });
 
-    const res = NextResponse.json({ ok: true, redirectTo: redirectPath });
+    const res = NextResponse.json({ ok: true, role: userRole, redirectTo: redirectPath });
     await attachSessionAndPassCookies(res, userId, userRole);
     return res;
   } catch (err) {
@@ -126,12 +136,6 @@ export async function POST(req: NextRequest) {
     if (message === 'ACCOUNT_SUSPENDED') {
       return NextResponse.json(
         { error: 'This account is currently suspended. Contact support.' },
-        { status: 403 }
-      );
-    }
-    if (message === 'ROSE_MEMBER_ISOLATED') {
-      return NextResponse.json(
-        { error: 'Rose Companion accounts must sign in via the Rose Portal.' },
         { status: 403 }
       );
     }

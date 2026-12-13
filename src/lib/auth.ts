@@ -1,7 +1,14 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
-import { getActiveMembershipForUser, getDb, mapUserRow } from '@/lib/db';
+import {
+  ensureAuthorisedMemberAccount,
+  getActiveMembershipForUser,
+  getDb,
+  isConfiguredAdminEmail,
+  isEmailAuthorisedForMember,
+  mapUserRow,
+} from '@/lib/db';
 import { hashPassword, signPayload, verifySignedPayload } from '@/lib/security';
 import type { ActiveMembershipInfo, SessionUser, UserRole } from '@/lib/types';
 
@@ -9,6 +16,7 @@ export const SESSION_COOKIE_NAME = 'myrose_session';
 export const PASS_COOKIE_NAME = 'myrose_pass';
 export const SETTLEMENT_COOKIE_NAME = 'myrose_settlement';
 export const OTP_COOKIE_NAME = 'myrose_otp_challenge';
+export const MEMBER_INVITE_COOKIE_NAME = 'myrose_member_invite';
 export const CAPTURE_PENALTY_COOKIE_NAME = 'myrose_capture_penalty_v2';
 
 export interface SignedCapturePenalty {
@@ -154,15 +162,42 @@ export async function getAuthContext(): Promise<AuthContext> {
 
   const db = getDb();
   const nowIso = new Date().toISOString();
+  const normalizedCookieEmail = parsed.email.toLowerCase().trim();
+
+  const rawInviteCookie = cookieStore.get(MEMBER_INVITE_COOKIE_NAME)?.value;
+  const verifiedInvite = rawInviteCookie
+    ? verifySignedPayload<{ email?: string; purpose?: string }>(rawInviteCookie)
+    : null;
+  const hasValidMemberInvite = Boolean(
+    verifiedInvite &&
+      verifiedInvite.purpose === 'member_invite' &&
+      verifiedInvite.email?.toLowerCase().trim() === normalizedCookieEmail
+  );
 
   // Check local instance DB; if running across multi-instance serverless, hydrate verified HMAC user
   let userRow = db
     .prepare(
-      `SELECT * FROM users WHERE id = ? OR email = ? LIMIT 1`
+      `SELECT * FROM users WHERE id = ? OR lower(trim(email)) = ? LIMIT 1`
     )
-    .get(parsed.uid, parsed.email) as Record<string, unknown> | undefined;
+    .get(parsed.uid, normalizedCookieEmail) as Record<string, unknown> | undefined;
 
-  if (!userRow && parsed.role === 'customer') {
+  const shouldHydrateOrPromoteMember =
+    !isConfiguredAdminEmail(normalizedCookieEmail) &&
+    (parsed.role === 'member' ||
+      hasValidMemberInvite ||
+      isEmailAuthorisedForMember(normalizedCookieEmail, db));
+
+  if (shouldHydrateOrPromoteMember) {
+    const provisioned = ensureAuthorisedMemberAccount({
+      email: normalizedCookieEmail,
+      fullName: userRow ? String(userRow.full_name || parsed.fullName) : parsed.fullName,
+      existingUserId: userRow ? String(userRow.id) : parsed.uid,
+      forceAuthorise: parsed.role === 'member' || hasValidMemberInvite,
+    });
+    userRow = db
+      .prepare(`SELECT * FROM users WHERE id = ? LIMIT 1`)
+      .get(provisioned.userId) as Record<string, unknown> | undefined;
+  } else if (!userRow && parsed.role === 'customer') {
     const fallbackPass = hashPassword(crypto.randomBytes(24).toString('hex'));
     db.prepare(
       `INSERT OR IGNORE INTO users (
@@ -172,7 +207,7 @@ export async function getAuthContext(): Promise<AuthContext> {
        ) VALUES (?, ?, ?, ?, 'customer', ?, ?, ?, ?, ?, ?, 1, ?, ?)`
     ).run(
       parsed.uid,
-      parsed.email,
+      normalizedCookieEmail,
       fallbackPass,
       parsed.fullName,
       parsed.gender,

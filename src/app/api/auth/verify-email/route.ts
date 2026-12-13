@@ -1,8 +1,18 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
-import { createSessionCookie, getAuthContext, OTP_COOKIE_NAME } from '@/lib/auth';
+import {
+  ensureAuthorisedMemberAccount,
+  getDb,
+  isConfiguredAdminEmail,
+  isEmailAuthorisedForMember,
+} from '@/lib/db';
+import {
+  createSessionCookie,
+  getAuthContext,
+  MEMBER_INVITE_COOKIE_NAME,
+  OTP_COOKIE_NAME,
+} from '@/lib/auth';
 import {
   checkRateLimit,
   generateOtpCode,
@@ -167,19 +177,49 @@ export async function POST(req: NextRequest) {
 
   cookieStore.delete(OTP_COOKIE_NAME);
 
-  db.prepare(`UPDATE users SET email_verified = 1, updated_at = ? WHERE email = ?`).run(
+  db.prepare(`UPDATE users SET email_verified = 1, updated_at = ? WHERE lower(trim(email)) = ?`).run(
     nowIso,
     verifiedEmail
   );
 
-  const userRow = db
-    .prepare(`SELECT id, role FROM users WHERE email = ? LIMIT 1`)
-    .get(verifiedEmail) as { id: string; role: string } | undefined;
+  const rawInvite = cookieStore.get(MEMBER_INVITE_COOKIE_NAME)?.value;
+  const verifiedInvite = rawInvite
+    ? verifySignedPayload<{ email?: string; purpose?: string }>(rawInvite)
+    : null;
+  const hasValidInvite = Boolean(
+    verifiedInvite &&
+      verifiedInvite.purpose === 'member_invite' &&
+      verifiedInvite.email?.toLowerCase().trim() === verifiedEmail
+  );
+
+  let userRow = db
+    .prepare(`SELECT id, role, full_name FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(verifiedEmail) as { id: string; role: string; full_name?: string } | undefined;
+
+  if (
+    !isConfiguredAdminEmail(verifiedEmail) &&
+    (hasValidInvite || userRow?.role === 'member' || isEmailAuthorisedForMember(verifiedEmail, db))
+  ) {
+    const provisioned = ensureAuthorisedMemberAccount({
+      email: verifiedEmail,
+      fullName: userRow?.full_name || null,
+      existingUserId: userRow?.id || null,
+      forceAuthorise: hasValidInvite || userRow?.role === 'member',
+    });
+    cookieStore.delete(MEMBER_INVITE_COOKIE_NAME);
+    await createSessionCookie(provisioned.userId);
+    return NextResponse.json({
+      ok: true,
+      role: 'member',
+      redirectTo: '/member/dashboard',
+    });
+  }
 
   if (userRow) {
     await createSessionCookie(userRow.id);
     return NextResponse.json({
       ok: true,
+      role: userRow.role,
       redirectTo: userRow.role === 'member' ? '/member/dashboard' : '/',
     });
   }

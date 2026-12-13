@@ -2,8 +2,18 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getDb } from '@/lib/db';
-import { createSessionCookie, OTP_COOKIE_NAME } from '@/lib/auth';
+import {
+  ensureAuthorisedMemberAccount,
+  getDb,
+  isConfiguredAdminEmail,
+  isEmailAuthorisedForMember,
+} from '@/lib/db';
+import {
+  createSessionCookie,
+  MEMBER_INVITE_COOKIE_NAME,
+  OTP_COOKIE_NAME,
+} from '@/lib/auth';
+import { attachSessionAndPassCookies } from '@/lib/google-auth-utils';
 import {
   calculateAgeFromDob,
   checkRateLimit,
@@ -12,6 +22,8 @@ import {
   hashPassword,
   sanitizeText,
   signPayload,
+  verifyPassword,
+  verifySignedPayload,
 } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 
@@ -28,6 +40,7 @@ const registerSchema = z.object({
   confirmAdult: z.boolean().refine((v) => v === true, {
     message: 'You must confirm that you are at least 18 years old.',
   }),
+  inviteToken: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -60,9 +73,61 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getDb();
+    const rawInvite =
+      parsed.data.inviteToken?.trim() ||
+      req.cookies.get(MEMBER_INVITE_COOKIE_NAME)?.value ||
+      null;
+    const verifiedInvite = rawInvite
+      ? verifySignedPayload<{ email?: string; purpose?: string }>(rawInvite)
+      : null;
+    const hasValidInvite = Boolean(
+      verifiedInvite &&
+        verifiedInvite.purpose === 'member_invite' &&
+        verifiedInvite.email?.toLowerCase().trim() === normalizedEmail
+    );
+
+    const isAuthorisedMember =
+      !isConfiguredAdminEmail(normalizedEmail) &&
+      (hasValidInvite || isEmailAuthorisedForMember(normalizedEmail, db));
+
     const existing = db
-      .prepare(`SELECT id FROM users WHERE email = ? LIMIT 1`)
-      .get(normalizedEmail);
+      .prepare(`SELECT id, role, password_hash FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+      .get(normalizedEmail) as
+      | { id: string; role: string; password_hash: string }
+      | undefined;
+
+    if (isAuthorisedMember) {
+      if (existing && !verifyPassword(password, String(existing.password_hash))) {
+        return NextResponse.json(
+          {
+            error:
+              'Your Rose Member email is already registered. Please tap Sign In or Continue with Google to open your profile.',
+          },
+          { status: 409 }
+        );
+      }
+
+      const passwordHash = existing ? undefined : hashPassword(password);
+      const provisioned = ensureAuthorisedMemberAccount({
+        email: normalizedEmail,
+        fullName: sanitizeText(fullName, 120),
+        passwordHash,
+        existingUserId: existing?.id || null,
+        forceAuthorise: true,
+      });
+
+      const res = NextResponse.json({
+        ok: true,
+        userId: provisioned.userId,
+        email: normalizedEmail,
+        role: 'member',
+        requiresEmailVerification: false,
+        redirectTo: '/member/dashboard',
+      });
+      await attachSessionAndPassCookies(res, provisioned.userId, 'member');
+      return res;
+    }
+
     if (existing) {
       return NextResponse.json(
         { error: 'An account with this email address already exists. Please sign in.' },

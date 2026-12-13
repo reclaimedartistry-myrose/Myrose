@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     return redirectWithAuthError(origin, 'Google sign-in session changed. Please try again.');
   }
 
-  const parsedState = verifySignedPayload<{ next?: string }>(state);
+  const parsedState = verifySignedPayload<{ next?: string; invite?: string | null }>(state);
   if (!parsedState) {
     return redirectWithAuthError(origin, 'Google sign-in session expired. Please try again.');
   }
@@ -99,6 +99,7 @@ export async function GET(req: NextRequest) {
     const { userId, userRole, hasActivePass } = upsertVerifiedGoogleUser({
       email: profile.email,
       rawName: profile.name,
+      inviteToken: parsedState.invite || cookieStore.get('myrose_member_invite')?.value || null,
     });
 
     const targetPath = resolvePostAuthDestination({
@@ -118,12 +119,6 @@ export async function GET(req: NextRequest) {
       return redirectWithAuthError(
         origin,
         'This account is currently suspended. Contact support.'
-      );
-    }
-    if (message === 'ROSE_MEMBER_ISOLATED') {
-      return redirectWithAuthError(
-        origin,
-        'Rose Companion accounts must sign in via the Rose Portal.'
       );
     }
     return redirectWithAuthError(origin, 'Network error talking to Google. Please try again.');

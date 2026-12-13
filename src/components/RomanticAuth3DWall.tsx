@@ -47,6 +47,8 @@ interface RomanticAuth3DWallProps {
   nextRedirect?: string | null;
   authError?: string | null;
   googleClientId?: string | null;
+  inviteToken?: string | null;
+  invitedEmail?: string | null;
 }
 
 function appendToastParam(rawPath: string, toastCode: string): string {
@@ -54,11 +56,31 @@ function appendToastParam(rawPath: string, toastCode: string): string {
   return `${rawPath}${sep}toast=${encodeURIComponent(toastCode)}`;
 }
 
+function resolveClientAuthTarget(
+  data: { role?: string; redirectTo?: string },
+  effectiveNext: string
+): string {
+  if (
+    data.role === 'member' ||
+    data.redirectTo?.startsWith('/member') ||
+    data.role === 'admin' ||
+    data.redirectTo?.startsWith('/admin')
+  ) {
+    return data.redirectTo || (data.role === 'admin' ? '/admin' : '/member/dashboard');
+  }
+  if (effectiveNext !== '/') {
+    return effectiveNext;
+  }
+  return data.redirectTo || '/membership/paywall';
+}
+
 export function RomanticAuth3DWall({
   initialMode = 'signin',
   nextRedirect = null,
   authError = null,
   googleClientId = null,
+  inviteToken = null,
+  invitedEmail = null,
 }: RomanticAuth3DWallProps) {
   const router = useRouter();
   const [face, setFace] = useState<AuthFace>(initialMode);
@@ -69,14 +91,14 @@ export function RomanticAuth3DWall({
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [isFlipping, setIsFlipping] = useState(false);
 
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState(invitedEmail || '');
   const [loginPassword, setLoginPassword] = useState('');
 
   const [fullName, setFullName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
+  const [regEmail, setRegEmail] = useState(invitedEmail || '');
   const [regPassword, setRegPassword] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-  const [gender, setGender] = useState('Male');
+  const [gender, setGender] = useState(invitedEmail ? 'Female' : 'Male');
   const [preferredLocation, setPreferredLocation] = useState('Uyo, Akwa Ibom');
   const [confirmAdult, setConfirmAdult] = useState(false);
 
@@ -92,6 +114,9 @@ export function RomanticAuth3DWall({
   const akwaIbomLocs = NIGERIAN_LOCATIONS.filter((l) => l.isAkwaIbom);
   const otherLocs = NIGERIAN_LOCATIONS.filter((l) => !l.isAkwaIbom);
   const effectiveNext = nextRedirect && nextRedirect.startsWith('/') ? nextRedirect : '/';
+  const googleAuthHref = `/api/auth/google?next=${encodeURIComponent(effectiveNext)}${
+    inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : ''
+  }`;
 
   useEffect(() => {
     if (!googleClientId || typeof window === 'undefined') return;
@@ -108,17 +133,22 @@ export function RomanticAuth3DWall({
           body: JSON.stringify({
             idToken: response.credential,
             next: effectiveNext,
+            inviteToken: inviteToken || undefined,
           }),
         });
-        const data = (await res.json()) as { ok?: boolean; redirectTo?: string; error?: string };
+        const data = (await res.json()) as {
+          ok?: boolean;
+          role?: string;
+          redirectTo?: string;
+          error?: string;
+        };
         if (!res.ok || !data.ok) {
           setError(data.error || 'Could not sign in with the selected Google account.');
           setGoogleLoading(false);
           return;
         }
-        window.location.assign(
-          appendToastParam(data.redirectTo || '/membership/paywall', 'google_logged_in')
-        );
+        const target = resolveClientAuthTarget(data, effectiveNext);
+        window.location.assign(appendToastParam(target, 'google_logged_in'));
       } catch {
         setError('Connection interrupted during Google sign-in. Please try again.');
         setGoogleLoading(false);
@@ -158,7 +188,7 @@ export function RomanticAuth3DWall({
     script.defer = true;
     script.onload = initGoogleDevicePicker;
     document.head.appendChild(script);
-  }, [googleClientId, effectiveNext, face]);
+  }, [googleClientId, effectiveNext, face, inviteToken]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
@@ -204,10 +234,12 @@ export function RomanticAuth3DWall({
         body: JSON.stringify({
           email: loginEmail,
           password: loginPassword,
+          inviteToken: inviteToken || undefined,
         }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        role?: string;
         error?: string;
         redirectTo?: string;
         emailVerified?: boolean;
@@ -219,7 +251,7 @@ export function RomanticAuth3DWall({
         return;
       }
 
-      if (data.emailVerified === false) {
+      if (data.emailVerified === false && data.role !== 'member') {
         setPendingEmail(loginEmail.toLowerCase().trim());
         await fetch('/api/auth/verify-email', {
           method: 'POST',
@@ -232,8 +264,7 @@ export function RomanticAuth3DWall({
         return;
       }
 
-      const target =
-        effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/membership/paywall';
+      const target = resolveClientAuthTarget(data, effectiveNext);
       window.location.assign(appendToastParam(target, 'logged_in'));
     } catch {
       setError('Connection error while signing in. Please try again.');
@@ -259,17 +290,27 @@ export function RomanticAuth3DWall({
           gender,
           preferredLocation,
           confirmAdult,
+          inviteToken: inviteToken || undefined,
         }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
         email?: string;
+        role?: string;
+        requiresEmailVerification?: boolean;
+        redirectTo?: string;
       };
 
       if (!res.ok || !data.ok) {
         setError(data.error || 'Unable to create account.');
         setLoading(false);
+        return;
+      }
+
+      if (data.requiresEmailVerification === false && data.redirectTo) {
+        const target = resolveClientAuthTarget(data, effectiveNext);
+        window.location.assign(appendToastParam(target, 'logged_in'));
         return;
       }
 
@@ -306,6 +347,7 @@ export function RomanticAuth3DWall({
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        role?: string;
         error?: string;
         redirectTo?: string;
       };
@@ -321,7 +363,8 @@ export function RomanticAuth3DWall({
         title: 'Email verified & logged in successfully',
         detail: 'Welcome to MY ROSE.',
       });
-      router.push(effectiveNext !== '/' ? effectiveNext : data.redirectTo || '/');
+      const target = resolveClientAuthTarget(data, effectiveNext);
+      router.push(target);
       router.refresh();
     } catch {
       setError('Could not verify code. Please try again.');
@@ -565,7 +608,7 @@ export function RomanticAuth3DWall({
                       <>
                         {/* Google Sign-In */}
                         <a
-                          href={`/api/auth/google?next=${encodeURIComponent(effectiveNext)}`}
+                          href={googleAuthHref}
                           onClick={() => setGoogleLoading(true)}
                           className={`mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-3 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98] ${
                             googleLoading ? 'pointer-events-none opacity-80' : ''
@@ -807,7 +850,7 @@ export function RomanticAuth3DWall({
                     )}
 
                     <a
-                      href={`/api/auth/google?next=${encodeURIComponent(effectiveNext)}`}
+                      href={googleAuthHref}
                       onClick={() => setGoogleLoading(true)}
                       className={`mt-4 flex w-full items-center justify-center gap-2.5 rounded-full border border-white/25 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#18040A] shadow-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98] ${
                         googleLoading ? 'pointer-events-none opacity-80' : ''

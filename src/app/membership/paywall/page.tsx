@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import {
   Building2,
   CheckCircle2,
@@ -23,6 +24,9 @@ export default async function MembershipPaywallPage({
 }) {
   const sp = await searchParams;
   const ctx = await getAuthContext();
+  if (ctx.user?.role === 'member') {
+    redirect('/member/dashboard');
+  }
   const settings = getPlatformSettings();
   const targetLocation = sp.location || ctx.user?.preferredLocation || 'Uyo, Akwa Ibom';
   const targetVibe = sp.vibe || null;

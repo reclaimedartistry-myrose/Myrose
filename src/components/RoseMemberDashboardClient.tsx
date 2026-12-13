@@ -480,6 +480,28 @@ export function RoseMemberDashboardClient({
             <span className="truncate">Profile (Customer View)</span>
           </button>
         </div>
+
+        {(profile.status === 'draft' || profile.status === 'corrections_requested') && (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#F43F6E]/40 bg-[#260711]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#FDA4BA]">
+                {profile.status === 'corrections_requested'
+                  ? 'Action Required — Update Your Profile'
+                  : 'Complete Your Rose Profile'}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#FFE4EC]/85">
+                Fill in your bio, verification details, and photos so the Administrator can approve your profile.
+              </p>
+            </div>
+            <Link
+              href="/member/application"
+              className="btn-burgundy shrink-0 px-4 py-2.5 text-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>Complete Profile Details</span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* ========================================================================

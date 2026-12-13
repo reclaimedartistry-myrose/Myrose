@@ -1583,4 +1583,190 @@ export function createAgentSupportMessage(params: {
   };
 }
 
+export function isEmailAuthorisedForMember(email: string, dbOverride?: DatabaseSync): boolean {
+  const normalized = (email || '').toLowerCase().trim();
+  if (!normalized || !normalized.includes('@')) return false;
+  if (isConfiguredAdminEmail(normalized)) return false;
+
+  const envApproved = (process.env.APPROVED_MEMBER_EMAILS || '')
+    .split(',')
+    .map((e) => e.toLowerCase().trim())
+    .filter(Boolean);
+  if (envApproved.includes(normalized)) {
+    return true;
+  }
+
+  const db = dbOverride || getDb();
+  const approvedRow = db
+    .prepare(
+      `SELECT status FROM approved_emails WHERE lower(trim(email)) = ? ORDER BY created_at DESC LIMIT 1`
+    )
+    .get(normalized) as { status?: string } | undefined;
+
+  if (approvedRow && String(approvedRow.status) !== 'revoked') {
+    return true;
+  }
+
+  const memberUser = db
+    .prepare(
+      `SELECT id FROM users WHERE lower(trim(email)) = ? AND role = 'member' AND is_active = 1 LIMIT 1`
+    )
+    .get(normalized) as { id?: string } | undefined;
+
+  return Boolean(memberUser?.id);
+}
+
+export function ensureAuthorisedMemberAccount(opts: {
+  email: string;
+  fullName?: string | null;
+  passwordHash?: string | null;
+  existingUserId?: string | null;
+  forceAuthorise?: boolean;
+}): { userId: string; profileId: string; appStatus: string } {
+  const db = getDb();
+  const normalizedEmail = opts.email.toLowerCase().trim();
+  const nowIso = new Date().toISOString();
+
+  const fallbackName = (() => {
+    const raw = (opts.fullName || '').trim();
+    if (raw.length >= 2) return raw.slice(0, 120);
+    const local = normalizedEmail.split('@')[0] || 'Rose';
+    const cleaned = local
+      .replace(/[._-]+/g, ' ')
+      .replace(/\d+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+    return cleaned || 'Rose Member';
+  })();
+
+  const defaultNickname = (fallbackName.split(/\s+/)[0] || 'Rose').slice(0, 60);
+
+  let userRow = db
+    .prepare(`SELECT * FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(normalizedEmail) as Record<string, unknown> | undefined;
+
+  if (!userRow && opts.existingUserId) {
+    userRow = db
+      .prepare(`SELECT * FROM users WHERE id = ? LIMIT 1`)
+      .get(opts.existingUserId) as Record<string, unknown> | undefined;
+  }
+
+  let userId = userRow ? String(userRow.id) : opts.existingUserId || crypto.randomUUID();
+
+  if (!userRow) {
+    const passHash =
+      opts.passwordHash || hashPassword(crypto.randomBytes(24).toString('hex'));
+    db.prepare(
+      `INSERT INTO users (
+         id, email, password_hash, full_name, role, gender, date_of_birth,
+         preferred_location, email_verified, age_verified, age_verified_at,
+         is_active, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, 'member', 'Female', '1999-01-01', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+    ).run(userId, normalizedEmail, passHash, fallbackName, nowIso, nowIso, nowIso);
+  } else if (String(userRow.role) !== 'admin') {
+    const nextName =
+      opts.fullName && opts.fullName.trim().length >= 2
+        ? opts.fullName.trim().slice(0, 120)
+        : String(userRow.full_name || fallbackName);
+    const nextGender =
+      !userRow.gender || String(userRow.gender) === 'Prefer not to say'
+        ? 'Female'
+        : String(userRow.gender);
+
+    if (opts.passwordHash) {
+      db.prepare(
+        `UPDATE users
+         SET email = ?,
+             password_hash = ?,
+             full_name = ?,
+             role = 'member',
+             gender = ?,
+             email_verified = 1,
+             age_verified = 1,
+             age_verified_at = COALESCE(age_verified_at, ?),
+             is_active = 1,
+             updated_at = ?
+         WHERE id = ?`
+      ).run(normalizedEmail, opts.passwordHash, nextName, nextGender, nowIso, nowIso, userId);
+    } else {
+      db.prepare(
+        `UPDATE users
+         SET email = ?,
+             full_name = ?,
+             role = 'member',
+             gender = ?,
+             email_verified = 1,
+             age_verified = 1,
+             age_verified_at = COALESCE(age_verified_at, ?),
+             is_active = 1,
+             updated_at = ?
+         WHERE id = ?`
+      ).run(normalizedEmail, nextName, nextGender, nowIso, nowIso, userId);
+    }
+  }
+
+  const approvedRow = db
+    .prepare(`SELECT id, status FROM approved_emails WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(normalizedEmail) as { id: string; status: string } | undefined;
+
+  if (approvedRow && approvedRow.status !== 'revoked') {
+    db.prepare(
+      `UPDATE approved_emails
+       SET status = 'registered',
+           used_by_user_id = ?,
+           used_at = COALESCE(used_at, ?)
+       WHERE id = ?`
+    ).run(userId, nowIso, approvedRow.id);
+  } else if (!approvedRow && opts.forceAuthorise) {
+    db.prepare(
+      `INSERT INTO approved_emails (id, email, notes, status, used_by_user_id, used_at, created_at)
+       VALUES (?, ?, 'Verified member session', 'registered', ?, ?, ?)`
+    ).run(crypto.randomUUID(), normalizedEmail, userId, nowIso, nowIso);
+  }
+
+  let profileRow = db
+    .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(userId) as { id: string; status: string } | undefined;
+
+  let profileId = profileRow ? String(profileRow.id) : crypto.randomUUID();
+  if (!profileRow) {
+    db.prepare(
+      `INSERT INTO member_profiles (
+         id, user_id, nickname, age, general_location, state, lga,
+         price_tag_ngn, short_time_price_ngn, overnight_price_ngn,
+         availability_status, status, created_at, updated_at
+       ) VALUES (?, ?, ?, 21, 'Uyo, Akwa Ibom', 'Akwa Ibom', 'Uyo', 30000, 30000, 80000, 'available', 'draft', ?, ?)`
+    ).run(profileId, userId, defaultNickname, nowIso, nowIso);
+  }
+
+  const privateRow = db
+    .prepare(`SELECT id FROM private_member_details WHERE user_id = ? LIMIT 1`)
+    .get(userId) as { id: string } | undefined;
+
+  if (!privateRow) {
+    db.prepare(
+      `INSERT INTO private_member_details (id, user_id, updated_at) VALUES (?, ?, ?)`
+    ).run(crypto.randomUUID(), userId, nowIso);
+  }
+
+  const appRow = db
+    .prepare(`SELECT id, status FROM profile_applications WHERE user_id = ? LIMIT 1`)
+    .get(userId) as { id: string; status: string } | undefined;
+
+  let appStatus = appRow ? String(appRow.status) : profileRow ? String(profileRow.status) : 'draft';
+  if (!appRow) {
+    db.prepare(
+      `INSERT INTO profile_applications (
+         id, user_id, profile_id, status, draft_json, last_saved_at, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`
+    ).run(crypto.randomUUID(), userId, profileId, appStatus, nowIso, nowIso, nowIso);
+  }
+
+  return { userId, profileId, appStatus };
+}
+
+
 

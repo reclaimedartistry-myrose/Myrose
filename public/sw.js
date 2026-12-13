@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-rose-pwa-v20';
+const CACHE_NAME = 'my-rose-pwa-v21';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [

@@ -1,17 +1,43 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { getDb, listApprovedEmails, recordAuditLog } from '@/lib/db';
-import { sanitizeText } from '@/lib/security';
+import {
+  ensureAuthorisedMemberAccount,
+  getDb,
+  isConfiguredAdminEmail,
+  listApprovedEmails,
+  recordAuditLog,
+} from '@/lib/db';
+import { getRequestOrigin } from '@/lib/google-auth-utils';
+import { sanitizeText, signPayload } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 
-export async function GET() {
+function buildSignedMemberInviteUrl(origin: string, email: string): string {
+  const normalized = email.toLowerCase().trim();
+  const token = signPayload({
+    email: normalized,
+    purpose: 'member_invite',
+    exp: Date.now() + 30 * 24 * 3_600_000, // 30 days
+  });
+  return `${origin}/login?invite=${encodeURIComponent(token)}`;
+}
+
+function attachInviteUrls(origin: string) {
+  return listApprovedEmails().map((item) => ({
+    ...item,
+    inviteUrl:
+      item.status === 'revoked' ? undefined : buildSignedMemberInviteUrl(origin, item.email),
+  }));
+}
+
+export async function GET(req: NextRequest) {
   const ctx = await getAuthContext();
   if (!ctx.user || !ctx.isAdmin) {
     return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   }
 
-  return NextResponse.json({ approvedEmails: listApprovedEmails() });
+  const origin = getRequestOrigin(req);
+  return NextResponse.json({ approvedEmails: attachInviteUrls(origin) });
 }
 
 export async function POST(req: NextRequest) {
@@ -31,25 +57,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const db = getDb();
-  const nowIso = new Date().toISOString();
-
-  const existing = db
-    .prepare(`SELECT * FROM approved_emails WHERE email = ? LIMIT 1`)
-    .get(email) as Record<string, unknown> | undefined;
-
-  if (existing && String(existing.status) === 'registered') {
+  if (isConfiguredAdminEmail(email)) {
     return NextResponse.json(
-      { error: 'This email has already registered a member account.' },
-      { status: 409 }
+      { error: 'Administrator email addresses cannot be converted into Rose Member profiles.' },
+      { status: 400 }
     );
   }
 
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  const origin = getRequestOrigin(req);
+
+  const existing = db
+    .prepare(`SELECT * FROM approved_emails WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(email) as Record<string, unknown> | undefined;
+
   let recordId = existing ? String(existing.id) : crypto.randomUUID();
   if (existing) {
+    const nextStatus =
+      String(existing.status) === 'registered' ? 'registered' : 'awaiting_registration';
     db.prepare(
-      `UPDATE approved_emails SET status = 'awaiting_registration', notes = ?, added_by = ? WHERE id = ?`
-    ).run(notes || null, ctx.user.id, recordId);
+      `UPDATE approved_emails SET email = ?, status = ?, notes = COALESCE(?, notes), added_by = ? WHERE id = ?`
+    ).run(email, nextStatus, notes || null, ctx.user.id, recordId);
   } else {
     db.prepare(
       `INSERT INTO approved_emails (id, email, notes, status, added_by, created_at)
@@ -57,22 +86,42 @@ export async function POST(req: NextRequest) {
     ).run(recordId, email, notes || null, ctx.user.id, nowIso);
   }
 
+  // If this person already signed in earlier (e.g. created as a customer), immediately upgrade
+  // their account to a Rose Member and provision their profile & application right now!
+  const existingUser = db
+    .prepare(`SELECT id, full_name, role FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(email) as { id: string; full_name?: string; role: string } | undefined;
+
+  if (existingUser && existingUser.role !== 'admin') {
+    ensureAuthorisedMemberAccount({
+      email,
+      fullName: existingUser.full_name || null,
+      existingUserId: existingUser.id,
+      forceAuthorise: true,
+    });
+  }
+
+  const inviteUrl = buildSignedMemberInviteUrl(origin, email);
+
   recordAuditLog(ctx.user.id, 'authorise_member_email', 'approved_emails', recordId, {
     email,
     notes,
+    upgradedExistingUser: Boolean(existingUser),
   });
 
   await sendPlatformNotification({
     recipientEmail: email,
     eventType: 'member_authorised',
     subject: 'You Have Been Authorised to Join My Rose',
-    bodyText: `Your email address (${email}) has been pre-approved by the My Rose Administrator.\n\nVisit the Member Registration page to verify your email, create your account, and complete your profile application.`,
-    actionUrl: `${req.nextUrl.origin}/member/register?email=${encodeURIComponent(email)}`,
+    bodyText: `Your email address (${email}) has been authorised by the My Rose Administrator.\n\nClick the button below to sign in directly to your Rose Member Profile.`,
+    actionUrl: inviteUrl,
   });
 
   return NextResponse.json({
     ok: true,
-    approvedEmails: listApprovedEmails(),
+    inviteUrl,
+    upgradedExistingUser: Boolean(existingUser),
+    approvedEmails: attachInviteUrls(origin),
   });
 }
 
@@ -108,5 +157,6 @@ export async function DELETE(req: NextRequest) {
     email: row.email,
   });
 
-  return NextResponse.json({ ok: true, approvedEmails: listApprovedEmails() });
+  const origin = getRequestOrigin(req);
+  return NextResponse.json({ ok: true, approvedEmails: attachInviteUrls(origin) });
 }

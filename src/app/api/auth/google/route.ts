@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { MEMBER_INVITE_COOKIE_NAME } from '@/lib/auth';
 import {
   getGoogleClientId,
   getRequestOrigin,
@@ -11,6 +12,10 @@ import { signPayload } from '@/lib/security';
 export async function GET(req: NextRequest) {
   const origin = getRequestOrigin(req);
   const safeNext = sanitizeNextRedirect(req.nextUrl.searchParams.get('next'));
+  const inviteParam =
+    req.nextUrl.searchParams.get('invite')?.trim() ||
+    req.cookies.get(MEMBER_INVITE_COOKIE_NAME)?.value ||
+    null;
   const clientId = getGoogleClientId();
 
   if (!clientId) {
@@ -29,6 +34,7 @@ export async function GET(req: NextRequest) {
   const stateToken = signPayload({
     nonce,
     next: safeNext,
+    invite: inviteParam,
     exp: Date.now() + 10 * 60_000,
   });
 

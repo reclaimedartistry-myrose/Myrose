@@ -54,6 +54,10 @@ export default function CustomerAccountPage() {
       activeMembership: ActiveMembershipInfo | null;
       blocks: BlockedItem[];
     };
+    if (data.user?.role === 'member') {
+      router.replace('/member/dashboard');
+      return;
+    }
     setUser(data.user);
     setActiveMembership(data.activeMembership);
     setBlocks(data.blocks || []);
