@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { listApprovedPublicProfiles } from '@/lib/db';
+import { isApprovedRoseMember, listApprovedPublicProfiles } from '@/lib/db';
 
 export async function GET(req: NextRequest) {
   const ctx = await getAuthContext();
+
   if (!ctx.user) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
 
+  const isApprovedRose =
+    ctx.user.role === 'member' ? isApprovedRoseMember(ctx.user.id) : false;
+
   const hasAccess =
     ctx.isAdmin ||
+    isApprovedRose ||
     (ctx.user.role === 'customer' &&
       ctx.user.emailVerified &&
       ctx.user.ageVerified &&
@@ -18,8 +23,9 @@ export async function GET(req: NextRequest) {
   if (!hasAccess) {
     return NextResponse.json(
       {
-        error: 'An active 24-hour My Rose membership is required to browse member profiles.',
-        paywallRedirect: '/membership/paywall',
+        error: 'Active daily membership required.',
+        paywallRedirect:
+          ctx.user.role === 'member' ? '/member/dashboard' : '/membership/paywall',
       },
       { status: 402 }
     );
@@ -31,21 +37,26 @@ export async function GET(req: NextRequest) {
   const minAge = sp.get('minAge') ? Number(sp.get('minAge')) : undefined;
   const maxAge = sp.get('maxAge') ? Number(sp.get('maxAge')) : undefined;
   const interest = sp.get('interest') || undefined;
-  const sortBy = (sp.get('sortBy') as 'recent' | 'age_asc' | 'age_desc' | 'location') || 'recent';
+  const sortBy = (sp.get('sortBy') as
+    | 'recent'
+    | 'age_asc'
+    | 'age_desc'
+    | 'location'
+    | null) || 'recent';
 
   const profiles = listApprovedPublicProfiles({
-    viewerUserId: ctx.user.id,
+    viewerUserId: ctx.user.role === 'member' ? undefined : ctx.user.id,
     search,
     location,
     minAge,
     maxAge,
     interest,
     sortBy,
-    preferredLocation: ctx.user.preferredLocation,
   });
 
   return NextResponse.json({
     profiles,
+    isRosePeerView: isApprovedRose,
     activeMembership: ctx.activeMembership,
   });
 }

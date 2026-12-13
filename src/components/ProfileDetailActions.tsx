@@ -14,6 +14,7 @@ interface ProfileDetailClientProps {
   primaryPhotoUrl: string;
   galleryPhotos: PublicPhoto[];
   initiallyBlocked: boolean;
+  isRosePeerView?: boolean;
 }
 
 export function ProfileGalleryAndSafety({
@@ -22,6 +23,7 @@ export function ProfileGalleryAndSafety({
   primaryPhotoUrl,
   galleryPhotos,
   initiallyBlocked,
+  isRosePeerView = false,
 }: ProfileDetailClientProps) {
   const router = useRouter();
   const [reportOpen, setReportOpen] = useState(false);
@@ -94,26 +96,28 @@ export function ProfileGalleryAndSafety({
         mediaItems={galleryPhotos}
       />
 
-      {/* Discreet Moderation Row */}
-      <div className="mx-auto mt-2.5 flex max-w-[300px] items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2 text-xs sm:max-w-[340px] lg:max-w-[360px]">
-        <button
-          type="button"
-          onClick={() => setReportOpen(true)}
-          className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-white"
-        >
-          <Flag className="h-3.5 w-3.5 text-[#F43F6E]" />
-          Report Profile
-        </button>
+      {/* Discreet Moderation Row (Customers & Admin only — Roses do not contact or hide peers) */}
+      {!isRosePeerView && (
+        <div className="mx-auto mt-2.5 flex max-w-[300px] items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/25 px-3.5 py-2 text-xs sm:max-w-[340px] lg:max-w-[360px]">
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-white"
+          >
+            <Flag className="h-3.5 w-3.5 text-[#F43F6E]" />
+            Report Profile
+          </button>
 
-        <button
-          type="button"
-          onClick={handleBlockToggle}
-          className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-rose-300"
-        >
-          <Ban className="h-3.5 w-3.5" />
-          {blocked ? 'Unblock' : 'Hide / Block'}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={handleBlockToggle}
+            className="inline-flex items-center gap-1.5 font-medium text-[#FFD4E0]/80 hover:text-rose-300"
+          >
+            <Ban className="h-3.5 w-3.5" />
+            {blocked ? 'Unblock' : 'Hide / Block'}
+          </button>
+        </div>
+      )}
 
       {/* Velvet Report Modal */}
       {mounted &&

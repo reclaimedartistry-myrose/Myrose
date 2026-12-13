@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { updateMemberPricing } from '@/lib/db';
 import {
+  getDb,
+  getPlatformSettings,
+  updateMemberPricing,
+  upsertPendingProfileChangeRequest,
+} from '@/lib/db';
+import {
+  clampOvernightPrice,
+  clampShortTimePrice,
   computeBookingPricing,
   OVERNIGHT_MAX_NGN,
   OVERNIGHT_MIN_NGN,
   SHORT_TIME_MAX_NGN,
   SHORT_TIME_MIN_NGN,
 } from '@/lib/booking-pricing';
+import { sendPlatformNotification } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -57,6 +65,66 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const db = getDb();
+  const profileRow = db
+    .prepare(
+      `SELECT id, nickname, status, short_time_price_ngn, price_tag_ngn, overnight_price_ngn
+       FROM member_profiles WHERE user_id = ? LIMIT 1`
+    )
+    .get(ctx.user.id) as
+    | {
+        id: string;
+        nickname: string;
+        status: string;
+        short_time_price_ngn: number | null;
+        price_tag_ngn: number | null;
+        overnight_price_ngn: number | null;
+      }
+    | undefined;
+
+  if (profileRow && profileRow.status === 'approved') {
+    const currentShort = clampShortTimePrice(
+      profileRow.short_time_price_ngn ?? profileRow.price_tag_ngn
+    );
+    const currentOvernight = clampOvernightPrice(profileRow.overnight_price_ngn);
+
+    const changeReq = upsertPendingProfileChangeRequest({
+      userId: ctx.user.id,
+      profileId: profileRow.id,
+      partialChanges: {
+        shortTimePriceNgn: parsedShort,
+        overnightPriceNgn: parsedOvernight,
+      },
+    });
+
+    const settings = getPlatformSettings();
+    await sendPlatformNotification({
+      recipientEmail: settings.adminEmail,
+      eventType: 'application_submitted',
+      subject: `Rate Change Request Awaiting Approval: ${profileRow.nickname}`,
+      bodyText: `Approved Rose ${profileRow.nickname} (${ctx.user.email}) requested new rates: Short Time ₦${parsedShort.toLocaleString()}, Overnight ₦${parsedOvernight.toLocaleString()}.`,
+      actionUrl: `${req.nextUrl.origin}/admin/profiles`,
+    });
+
+    const shortBreakdown = computeBookingPricing(parsedShort, 'pay_now');
+    const overnightBreakdown = computeBookingPricing(parsedOvernight, 'pay_now');
+
+    return NextResponse.json({
+      ok: true,
+      pendingAdminApproval: true,
+      pendingChangeRequest: changeReq,
+      priceTagNgn: currentShort,
+      shortTimePriceNgn: currentShort,
+      overnightPriceNgn: currentOvernight,
+      requestedShortTimePriceNgn: parsedShort,
+      requestedOvernightPriceNgn: parsedOvernight,
+      companyCommissionPercent: 10,
+      shortTimeRoseEarningsNgn: shortBreakdown.roseEarningsNgn,
+      overnightRoseEarningsNgn: overnightBreakdown.roseEarningsNgn,
+      notice: `Submitted for Administrator approval! Requested Short Time: ₦${parsedShort.toLocaleString()} • Overnight: ₦${parsedOvernight.toLocaleString()}. Your current approved rates stay live until approved.`,
+    });
+  }
+
   const saved = updateMemberPricing(ctx.user.id, {
     shortTimePriceNgn: parsedShort,
     overnightPriceNgn: parsedOvernight,
@@ -67,6 +135,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    pendingAdminApproval: false,
     priceTagNgn: saved.shortTimePriceNgn,
     shortTimePriceNgn: saved.shortTimePriceNgn,
     overnightPriceNgn: saved.overnightPriceNgn,

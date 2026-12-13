@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import {
   getDb,
+  getPendingProfileChangeRequest,
   getPlatformSettings,
   getPrivateMemberDetailsForAdminOrSelf,
+  upsertPendingProfileChangeRequest,
 } from '@/lib/db';
 import { calculateAgeFromDob, sanitizeText } from '@/lib/security';
 import { clampOvernightPrice, clampShortTimePrice } from '@/lib/booking-pricing';
@@ -44,8 +46,11 @@ export async function GET() {
     )
     .all(ctx.user.id, ctx.user.email);
 
+  const pendingChangeRequest = getPendingProfileChangeRequest(ctx.user.id, db);
+
   return NextResponse.json({
     user: ctx.user,
+    pendingChangeRequest,
     profile: profileRow
       ? {
           id: String(profileRow.id),
@@ -132,74 +137,104 @@ export async function PUT(req: NextRequest) {
   const db = getDb();
   const nowIso = new Date().toISOString();
 
+  const currentApp = db
+    .prepare(`SELECT status FROM profile_applications WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as { status: string } | undefined;
+
+  const currentProfile = db
+    .prepare(`SELECT id, status, age FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as { id: string; status: string; age?: number } | undefined;
+
+  const isAlreadyApproved =
+    currentApp?.status === 'approved' || currentProfile?.status === 'approved';
+  const isCurrentlySuspended = currentProfile?.status === 'suspended';
+
   const dob = sanitizeText(body.dateOfBirth, 20);
-  const calculatedAge = dob ? calculateAgeFromDob(dob) : 18;
+  const calculatedAge = dob
+    ? calculateAgeFromDob(dob)
+    : Math.max(18, Number(currentProfile?.age || 21));
 
   if (body.action === 'submit') {
-    if (!dob || calculatedAge < 18 || calculatedAge > 99) {
+    if (dob && (calculatedAge < 18 || calculatedAge > 99)) {
       return NextResponse.json(
         { error: 'Valid date of birth confirming you are at least 18 years old is required.' },
         { status: 400 }
       );
     }
-    if (
-      !sanitizeText(body.nickname, 60) ||
-      !sanitizeText(body.legalFirstName, 80) ||
-      !sanitizeText(body.legalLastName, 80) ||
-      !sanitizeText(body.generalLocation, 120) ||
-      !sanitizeText(body.state, 60) ||
-      !sanitizeText(body.lga, 80)
-    ) {
-      return NextResponse.json(
-        { error: 'Please complete all Section A Personal Information fields.' },
-        { status: 400 }
-      );
-    }
-    if (
-      !sanitizeText(body.residentialAddress, 300) ||
-      !sanitizeText(body.phoneNumber, 40) ||
-      !sanitizeText(body.emergencyContactName, 120) ||
-      !sanitizeText(body.emergencyContactPhone, 40)
-    ) {
-      return NextResponse.json(
-        { error: 'Please complete all Section B Private Residential & Emergency Contact fields.' },
-        { status: 400 }
-      );
-    }
-    if (
-      !sanitizeText(body.shortBio, 300) ||
-      !sanitizeText(body.aboutMe, 2000) ||
-      !sanitizeText(body.personality, 500) ||
-      !sanitizeText(body.connectionPreference, 200)
-    ) {
-      return NextResponse.json(
-        { error: 'Please complete all Section C Public Profile fields.' },
-        { status: 400 }
-      );
-    }
 
-    const photoCount = db
-      .prepare(`SELECT COUNT(*) AS cnt FROM member_photos WHERE user_id = ?`)
-      .get(ctx.user.id) as { cnt: number };
-    if (photoCount.cnt < 1) {
-      return NextResponse.json(
-        { error: 'Please upload at least one genuine profile photograph in Section C before submitting.' },
-        { status: 400 }
-      );
-    }
+    if (isAlreadyApproved) {
+      if (!sanitizeText(body.nickname, 60)) {
+        return NextResponse.json(
+          { error: 'Display nickname cannot be empty.' },
+          { status: 400 }
+        );
+      }
+    } else {
+      if (!dob || calculatedAge < 18 || calculatedAge > 99) {
+        return NextResponse.json(
+          { error: 'Valid date of birth confirming you are at least 18 years old is required.' },
+          { status: 400 }
+        );
+      }
+      if (
+        !sanitizeText(body.nickname, 60) ||
+        !sanitizeText(body.legalFirstName, 80) ||
+        !sanitizeText(body.legalLastName, 80) ||
+        !sanitizeText(body.generalLocation, 120) ||
+        !sanitizeText(body.state, 60) ||
+        !sanitizeText(body.lga, 80)
+      ) {
+        return NextResponse.json(
+          { error: 'Please complete all Section A Personal Information fields.' },
+          { status: 400 }
+        );
+      }
+      if (
+        !sanitizeText(body.residentialAddress, 300) ||
+        !sanitizeText(body.phoneNumber, 40) ||
+        !sanitizeText(body.emergencyContactName, 120) ||
+        !sanitizeText(body.emergencyContactPhone, 40)
+      ) {
+        return NextResponse.json(
+          { error: 'Please complete all Section B Private Residential & Emergency Contact fields.' },
+          { status: 400 }
+        );
+      }
+      if (
+        !sanitizeText(body.shortBio, 300) ||
+        !sanitizeText(body.aboutMe, 2000) ||
+        !sanitizeText(body.personality, 500) ||
+        !sanitizeText(body.connectionPreference, 200)
+      ) {
+        return NextResponse.json(
+          { error: 'Please complete all Section C Public Profile fields.' },
+          { status: 400 }
+        );
+      }
 
-    if (
-      !body.consentAccurateInfo ||
-      !body.consentAge18 ||
-      !body.consentProfileReview ||
-      !body.consentDisplayPhotos ||
-      !body.consentDisplayPublicInfo ||
-      !body.consentTermsPrivacy
-    ) {
-      return NextResponse.json(
-        { error: 'You must confirm all six Verification and Consent declarations in Section D.' },
-        { status: 400 }
-      );
+      const photoCount = db
+        .prepare(`SELECT COUNT(*) AS cnt FROM member_photos WHERE user_id = ?`)
+        .get(ctx.user.id) as { cnt: number };
+      if (photoCount.cnt < 1) {
+        return NextResponse.json(
+          { error: 'Please upload at least one genuine profile photograph in Section C before submitting.' },
+          { status: 400 }
+        );
+      }
+
+      if (
+        !body.consentAccurateInfo ||
+        !body.consentAge18 ||
+        !body.consentProfileReview ||
+        !body.consentDisplayPhotos ||
+        !body.consentDisplayPublicInfo ||
+        !body.consentTermsPrivacy
+      ) {
+        return NextResponse.json(
+          { error: 'You must confirm all six Verification and Consent declarations in Section D.' },
+          { status: 400 }
+        );
+      }
     }
   }
 
@@ -220,17 +255,91 @@ export async function PUT(req: NextRequest) {
     )
     .get(ctx.user.id) as { photo_url: string } | undefined;
 
-  const currentApp = db
-    .prepare(`SELECT status FROM profile_applications WHERE user_id = ? LIMIT 1`)
-    .get(ctx.user.id) as { status: string } | undefined;
+  const stateVal = sanitizeText(body.state, 60) || 'Akwa Ibom';
+  const lgaVal = sanitizeText(body.lga, 80) || 'Uyo';
+  const generalLocationVal =
+    sanitizeText(body.generalLocation, 120) || `${lgaVal}, ${stateVal}`;
+  const cleanShortTime =
+    body.shortTimePriceNgn || body.priceTagNgn
+      ? clampShortTimePrice(body.shortTimePriceNgn ?? body.priceTagNgn)
+      : undefined;
+  const cleanOvernight = body.overnightPriceNgn
+    ? clampOvernightPrice(body.overnightPriceNgn)
+    : undefined;
 
-  const currentProfile = db
-    .prepare(`SELECT status FROM member_profiles WHERE user_id = ? LIMIT 1`)
-    .get(ctx.user.id) as { status: string } | undefined;
+  // For already-approved Roses: ANY profile edit MUST be approved by the Administrator first,
+  // while keeping her currently approved profile 100% live & visible in the meantime!
+  if (isAlreadyApproved && !isCurrentlySuspended && currentProfile) {
+    db.prepare(
+      `UPDATE profile_applications
+       SET status = 'approved',
+           draft_json = ?,
+           last_saved_at = ?,
+           updated_at = ?
+       WHERE user_id = ?`
+    ).run(JSON.stringify(body), nowIso, nowIso, ctx.user.id);
 
-  const isAlreadyApproved =
-    currentApp?.status === 'approved' || currentProfile?.status === 'approved';
-  const isCurrentlySuspended = currentProfile?.status === 'suspended';
+    if (body.action !== 'submit') {
+      return NextResponse.json({
+        ok: true,
+        status: 'approved',
+        pendingAdminApproval: Boolean(getPendingProfileChangeRequest(ctx.user.id, db)),
+        lastSavedAt: nowIso,
+        message:
+          'Draft edits saved privately. Click "Submit Changes for Admin Approval" when ready to publish.',
+      });
+    }
+
+    const changeReq = upsertPendingProfileChangeRequest({
+      userId: ctx.user.id,
+      profileId: currentProfile.id,
+      partialChanges: {
+        nickname: sanitizeText(body.nickname, 60) || undefined,
+        age: safeAge,
+        dateOfBirth: dob || undefined,
+        generalLocation: generalLocationVal,
+        state: stateVal,
+        lga: lgaVal,
+        shortTimePriceNgn: cleanShortTime,
+        overnightPriceNgn: cleanOvernight,
+        shortBio: sanitizeText(body.shortBio, 300),
+        aboutMe: sanitizeText(body.aboutMe, 2500),
+        interests,
+        hobbies,
+        personality: sanitizeText(body.personality, 600),
+        connectionPreference: sanitizeText(body.connectionPreference, 200),
+        languages,
+        legalFirstName: sanitizeText(body.legalFirstName, 80) || undefined,
+        legalLastName: sanitizeText(body.legalLastName, 80) || undefined,
+        residentialAddress: sanitizeText(body.residentialAddress, 300) || undefined,
+        phoneNumber: sanitizeText(body.phoneNumber, 40) || undefined,
+        emergencyContactName: sanitizeText(body.emergencyContactName, 120) || undefined,
+        emergencyContactPhone: sanitizeText(body.emergencyContactPhone, 40) || undefined,
+        emergencyContactRelationship:
+          sanitizeText(body.emergencyContactRelationship, 60) || undefined,
+        idDocumentType: sanitizeText(body.idDocumentType, 80) || undefined,
+      },
+    });
+
+    const settings = getPlatformSettings();
+    await sendPlatformNotification({
+      recipientEmail: settings.adminEmail,
+      eventType: 'application_submitted',
+      subject: `Profile Update Request Awaiting Approval: ${sanitizeText(body.nickname, 60) || ctx.user.fullName}`,
+      bodyText: `Approved Rose ${ctx.user.email} has requested profile changes (${changeReq.summaryText}). Review and approve or decline in Profile Management.`,
+      actionUrl: `${req.nextUrl.origin}/admin/profiles`,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      status: 'approved',
+      pendingAdminApproval: true,
+      pendingChangeRequest: changeReq,
+      lastSavedAt: nowIso,
+      message:
+        'Your requested profile changes have been sent to the Administrator for approval. Your previously approved profile remains live while under review.',
+    });
+  }
 
   let nextProfileStatus = 'draft';
   let nextAppStatus = currentApp?.status || 'draft';
@@ -239,10 +348,6 @@ export async function PUT(req: NextRequest) {
     // Suspended accounts cannot re-queue themselves for approval
     nextProfileStatus = 'suspended';
     nextAppStatus = currentApp?.status === 'approved' ? 'approved' : currentApp?.status || 'draft';
-  } else if (isAlreadyApproved) {
-    // Once an account is approved, profile updates keep it approved and NEVER re-enter approval queue
-    nextProfileStatus = 'approved';
-    nextAppStatus = 'approved';
   } else if (body.action === 'submit') {
     nextProfileStatus = 'pending_review';
     nextAppStatus = 'pending_review';
@@ -250,18 +355,6 @@ export async function PUT(req: NextRequest) {
     nextProfileStatus = 'draft';
     nextAppStatus = 'corrections_requested';
   }
-
-  const stateVal = sanitizeText(body.state, 60) || 'Akwa Ibom';
-  const lgaVal = sanitizeText(body.lga, 80) || 'Uyo';
-  const generalLocationVal =
-    sanitizeText(body.generalLocation, 120) || `${lgaVal}, ${stateVal}`;
-  const cleanShortTime =
-    body.shortTimePriceNgn || body.priceTagNgn
-      ? clampShortTimePrice(body.shortTimePriceNgn ?? body.priceTagNgn)
-      : null;
-  const cleanOvernight = body.overnightPriceNgn
-    ? clampOvernightPrice(body.overnightPriceNgn)
-    : null;
 
   db.prepare(
     `UPDATE member_profiles
@@ -290,9 +383,9 @@ export async function PUT(req: NextRequest) {
     generalLocationVal,
     stateVal,
     lgaVal,
-    cleanShortTime,
-    cleanShortTime,
-    cleanOvernight,
+    cleanShortTime ?? null,
+    cleanShortTime ?? null,
+    cleanOvernight ?? null,
     sanitizeText(body.shortBio, 300),
     sanitizeText(body.aboutMe, 2500),
     JSON.stringify(interests),

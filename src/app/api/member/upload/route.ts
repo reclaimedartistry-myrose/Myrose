@@ -1,7 +1,12 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import {
+  getDb,
+  getPlatformSettings,
+  upsertPendingProfileChangeRequest,
+} from '@/lib/db';
+import { sendPlatformNotification } from '@/lib/email';
 import {
   appendAndFinalizeChunkedMedia,
   saveMemberPhotoUpload,
@@ -40,14 +45,26 @@ export async function POST(req: NextRequest) {
     }
 
     const profileRow = db
-      .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
-      .get(ctx.user.id) as { id: string; status: string } | undefined;
+      .prepare(`SELECT id, nickname, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
+      .get(ctx.user.id) as { id: string; nickname: string; status: string } | undefined;
 
     if (!profileRow) {
       return NextResponse.json({ error: 'Profile draft not initialized.' }, { status: 400 });
     }
 
     const isPrimaryReq = String(formData.get('isPrimary') || 'false') === 'true';
+
+    // Optional extracted poster thumbnail for video clips
+    let savedPosterUrl: string | null = null;
+    const posterFile = formData.get('poster');
+    if (posterFile instanceof File && posterFile.size > 0) {
+      try {
+        const posterSaved = await saveMemberPhotoUpload(posterFile);
+        savedPosterUrl = posterSaved.publicServeUrl;
+      } catch {
+        savedPosterUrl = null;
+      }
+    }
 
     // Support chunked uploads (up to 50MB across 3MB chunks) for large photos & videos
     const uploadId = formData.get('uploadId');
@@ -97,8 +114,9 @@ export async function POST(req: NextRequest) {
       )
       .get(ctx.user.id) as { cnt: number; img_cnt: number | null };
 
-    // Only images should be set as circular avatar primary cover
+    const isApprovedProfile = profileRow.status === 'approved';
     const makePrimary =
+      !isApprovedProfile &&
       savedMedia.mediaType === 'image' &&
       (isPrimaryReq || Number(existingPhotos.img_cnt || 0) === 0);
 
@@ -109,21 +127,21 @@ export async function POST(req: NextRequest) {
       ).run(savedMedia.publicServeUrl, nowIso, profileRow.id);
     }
 
-    // Approved Roses get immediate live media display in their customer profile slider;
-    // unapproved applicants stay pending until admin approval.
-    const approvalStatus = profileRow.status === 'approved' ? 'approved' : 'pending';
+    // ALL newly uploaded photos & videos stay 'pending' until the Administrator approves them!
+    const approvalStatus = 'pending';
     const photoId = crypto.randomUUID();
 
     db.prepare(
       `INSERT INTO member_photos (
-         id, user_id, profile_id, photo_url, media_type, file_size_bytes,
+         id, user_id, profile_id, photo_url, poster_url, media_type, file_size_bytes,
          is_primary, approval_status, display_order, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       photoId,
       ctx.user.id,
       profileRow.id,
       savedMedia.publicServeUrl,
+      savedPosterUrl,
       savedMedia.mediaType,
       savedMedia.fileSizeBytes,
       makePrimary ? 1 : 0,
@@ -132,12 +150,38 @@ export async function POST(req: NextRequest) {
       nowIso
     );
 
+    if (isApprovedProfile) {
+      const changeReq = upsertPendingProfileChangeRequest({
+        userId: ctx.user.id,
+        profileId: profileRow.id,
+        partialChanges:
+          isPrimaryReq && savedMedia.mediaType === 'image'
+            ? {
+                requestedPrimaryPhotoId: photoId,
+                requestedPrimaryPhotoUrl: savedMedia.publicServeUrl,
+              }
+            : {},
+        summaryNote: `New ${savedMedia.mediaType} uploaded for approval`,
+      });
+
+      const settings = getPlatformSettings();
+      await sendPlatformNotification({
+        recipientEmail: settings.adminEmail,
+        eventType: 'application_submitted',
+        subject: `New ${savedMedia.mediaType === 'video' ? 'Video' : 'Photo'} Awaiting Approval: ${profileRow.nickname}`,
+        bodyText: `Approved Rose ${profileRow.nickname} (${ctx.user.email}) uploaded a new ${savedMedia.mediaType} (${changeReq.summaryText}). Approve or decline in Profile Management.`,
+        actionUrl: `${req.nextUrl.origin}/admin/profiles`,
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       completed: true,
+      pendingAdminApproval: isApprovedProfile,
       photo: {
         id: photoId,
         photoUrl: savedMedia.publicServeUrl,
+        posterUrl: savedPosterUrl,
         mediaType: savedMedia.mediaType,
         fileSizeBytes: savedMedia.fileSizeBytes,
         isPrimary: makePrimary,
@@ -177,6 +221,28 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const profileRow = db
+    .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as { id: string; status: string } | undefined;
+
+  if (profileRow?.status === 'approved') {
+    upsertPendingProfileChangeRequest({
+      userId: ctx.user.id,
+      profileId: profileRow.id,
+      partialChanges: {
+        requestedPrimaryPhotoId: target.id,
+        requestedPrimaryPhotoUrl: target.photo_url,
+      },
+      summaryNote: 'Requested primary cover portrait change',
+    });
+
+    return NextResponse.json({
+      ok: true,
+      pendingAdminApproval: true,
+      message: 'Primary cover photo change submitted for Administrator approval.',
+    });
+  }
+
   db.prepare(`UPDATE member_photos SET is_primary = 0 WHERE user_id = ?`).run(ctx.user.id);
   db.prepare(`UPDATE member_photos SET is_primary = 1 WHERE id = ?`).run(target.id);
   db.prepare(`UPDATE member_profiles SET primary_photo_url = ?, updated_at = ? WHERE id = ?`).run(
@@ -185,7 +251,7 @@ export async function PATCH(req: NextRequest) {
     target.profile_id
   );
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, pendingAdminApproval: false });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -200,12 +266,45 @@ export async function DELETE(req: NextRequest) {
   }
 
   const db = getDb();
+  const target = db
+    .prepare(
+      `SELECT id, approval_status, profile_id FROM member_photos WHERE id = ? AND user_id = ? LIMIT 1`
+    )
+    .get(photoId, ctx.user.id) as
+    | { id: string; approval_status: string; profile_id: string }
+    | undefined;
+
+  if (!target) {
+    return NextResponse.json({ ok: true });
+  }
+
+  const profileRow = db
+    .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
+    .get(ctx.user.id) as { id: string; status: string } | undefined;
+
+  // If the profile is approved and the photo is already live/approved, queue removal for Admin approval
+  if (profileRow?.status === 'approved' && target.approval_status === 'approved') {
+    upsertPendingProfileChangeRequest({
+      userId: ctx.user.id,
+      profileId: profileRow.id,
+      partialChanges: {
+        removePhotoIds: [target.id],
+      },
+      summaryNote: 'Requested removal of an approved photo/video',
+    });
+
+    return NextResponse.json({
+      ok: true,
+      pendingAdminApproval: true,
+      message: 'Media removal request submitted for Administrator approval.',
+    });
+  }
+
   db.prepare(`DELETE FROM member_photos WHERE id = ? AND user_id = ?`).run(
     photoId,
     ctx.user.id
   );
 
-  // Reassign primary photo to remaining image if needed
   const remaining = db
     .prepare(
       `SELECT id, photo_url FROM member_photos
@@ -214,7 +313,7 @@ export async function DELETE(req: NextRequest) {
     )
     .get(ctx.user.id) as { id: string; photo_url: string } | undefined;
 
-  if (remaining) {
+  if (remaining && profileRow?.status !== 'approved') {
     db.prepare(`UPDATE member_photos SET is_primary = 1 WHERE id = ?`).run(remaining.id);
     db.prepare(`UPDATE member_profiles SET primary_photo_url = ? WHERE user_id = ?`).run(
       remaining.photo_url,
@@ -222,5 +321,5 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, pendingAdminApproval: false });
 }

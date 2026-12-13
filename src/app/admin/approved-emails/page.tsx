@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { snapshotSignedVault } from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
 import type { ApprovedEmailRecord } from '@/lib/types';
 
@@ -53,6 +54,7 @@ export default function ApprovedEmailManagementPage() {
     }
 
     setEmails(data.approvedEmails || []);
+    void snapshotSignedVault('admin_master');
     setSuccess(
       data.upgradedExistingUser
         ? `${newEmail} has been upgraded directly to a Rose Member account and will open her profile on sign-in.`

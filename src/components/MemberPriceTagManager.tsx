@@ -79,9 +79,12 @@ export function MemberPriceTagManager({
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        pendingAdminApproval?: boolean;
         error?: string;
         shortTimePriceNgn?: number;
         overnightPriceNgn?: number;
+        requestedShortTimePriceNgn?: number;
+        requestedOvernightPriceNgn?: number;
         notice?: string;
       };
       setSaving(false);
@@ -91,14 +94,18 @@ export function MemberPriceTagManager({
         return;
       }
 
-      if (data.shortTimePriceNgn) setShortInput(String(data.shortTimePriceNgn));
-      if (data.overnightPriceNgn) setOvernightInput(String(data.overnightPriceNgn));
+      if (!data.pendingAdminApproval) {
+        if (data.shortTimePriceNgn) setShortInput(String(data.shortTimePriceNgn));
+        if (data.overnightPriceNgn) setOvernightInput(String(data.overnightPriceNgn));
+      }
       const noticeText =
         data.notice || 'Your Short Time & Overnight companionship rates have been saved.';
       setFeedback(noticeText);
       showActionToast({
         tone: 'success',
-        title: 'Companionship rates saved',
+        title: data.pendingAdminApproval
+          ? 'Rate update sent for Admin approval'
+          : 'Companionship rates saved',
         detail: noticeText,
       });
       router.refresh();

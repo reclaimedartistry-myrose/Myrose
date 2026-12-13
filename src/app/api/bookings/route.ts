@@ -87,6 +87,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Approved Roses can browse available Roses read-only, but CANNOT contact or book each other
+  if (ctx.user.role === 'member') {
+    return NextResponse.json(
+      {
+        error:
+          'Approved Roses can view available Roses in read-only mode, but Roses cannot contact or book each other.',
+      },
+      { status: 403 }
+    );
+  }
+
   // Require active ₦3,000 24-hour membership pass (or admin preview)
   if (!ctx.activeMembership && !ctx.isAdmin) {
     return NextResponse.json(

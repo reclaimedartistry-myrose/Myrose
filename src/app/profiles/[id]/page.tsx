@@ -12,8 +12,10 @@ import { getAuthContext } from '@/lib/auth';
 import {
   getApprovedPublicProfileById,
   incrementProfileViews,
+  isApprovedRoseMember,
   listApprovedPublicProfiles,
 } from '@/lib/db';
+import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
 import { ProfileBookingCard } from '@/components/ProfileBookingCard';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
@@ -31,11 +33,14 @@ export default async function MemberProfileDetailPage({
     redirect(`/login?next=${encodeURIComponent(`/profiles/${id}`)}`);
   }
 
-  if (ctx.user.role === 'member') {
-    redirect('/member/dashboard?tab=profile');
-  }
+  let isRosePeerView = false;
 
-  if (!ctx.isAdmin) {
+  if (ctx.user.role === 'member') {
+    if (!isApprovedRoseMember(ctx.user.id)) {
+      redirect('/member/dashboard?tab=profile');
+    }
+    isRosePeerView = true;
+  } else if (!ctx.isAdmin) {
     if (!ctx.user.emailVerified) {
       redirect('/verify-email');
     }
@@ -47,7 +52,10 @@ export default async function MemberProfileDetailPage({
     }
   }
 
-  const profile = getApprovedPublicProfileById(id, ctx.user.id);
+  const profile = getApprovedPublicProfileById(
+    id,
+    isRosePeerView ? undefined : ctx.user.id
+  );
   if (!profile) {
     notFound();
   }
@@ -58,7 +66,7 @@ export default async function MemberProfileDetailPage({
   }
 
   const allProfiles = listApprovedPublicProfiles({
-    viewerUserId: ctx.user.id,
+    viewerUserId: isRosePeerView ? undefined : ctx.user.id,
     preferredLocation: ctx.user.preferredLocation,
   });
   const currentIdx = allProfiles.findIndex((p) => p.id === profile.id);
@@ -129,6 +137,7 @@ export default async function MemberProfileDetailPage({
               primaryPhotoUrl={profile.primaryPhotoUrl}
               galleryPhotos={profile.galleryPhotos}
               initiallyBlocked={profile.isBlockedByViewer}
+              isRosePeerView={isRosePeerView}
             />
           </div>
 
@@ -144,7 +153,42 @@ export default async function MemberProfileDetailPage({
               </p>
             </div>
 
-            <ProfileBookingCard profile={profile} viewerEmail={ctx.user.email} />
+            {isRosePeerView ? (
+              <div className="mt-4 rounded-2xl border border-[#FF85A2]/35 bg-black/30 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-[#FF85A2]/50 bg-[#E11D48]/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#FFE4EC]">
+                      Rose Peer View Only
+                    </span>
+                    <RoseAvailabilityBadge
+                      availabilityStatus={profile.availabilityStatus}
+                      bookedHours={profile.bookedHours}
+                      bookedAt={profile.bookedAt}
+                      bookedUntil={profile.bookedUntil}
+                    />
+                  </div>
+                  <Link
+                    href="/member/dashboard"
+                    className="btn-outline-rose px-3 py-1 text-[11px] font-semibold"
+                  >
+                    My Profile
+                  </Link>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-[#FFE4EC]">
+                  <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1 font-semibold">
+                    Short Time: ₦{profile.shortTimePriceNgn.toLocaleString()}
+                  </span>
+                  <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1 font-semibold">
+                    Overnight: ₦{profile.overnightPriceNgn.toLocaleString()}
+                  </span>
+                </div>
+                <p className="mt-2 text-[11px] text-[#FFD4E0]/80">
+                  Approved Roses can view all available Roses on MY ROSE, while direct contact and booking between Roses are disabled.
+                </p>
+              </div>
+            ) : (
+              <ProfileBookingCard profile={profile} viewerEmail={ctx.user.email} />
+            )}
 
             <div className="mt-5 space-y-4 border-t hairline-rose pt-5">
               <div>

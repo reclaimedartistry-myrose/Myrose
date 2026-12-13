@@ -68,6 +68,7 @@ export function getDb(): DatabaseSync {
   seedDatabaseIfNeeded(db);
   ensureConfiguredAdmins(db);
   purgeDemoRecords(db);
+  repairApprovedProfilesIntegrity(db);
 
   global.__myrose_db__ = db;
   return db;
@@ -532,11 +533,39 @@ function initializeSchema(db: DatabaseSync) {
   if (!photoCols.some((c) => c.name === 'file_size_bytes')) {
     db.exec(`ALTER TABLE member_photos ADD COLUMN file_size_bytes INTEGER NOT NULL DEFAULT 0;`);
   }
+  if (!photoCols.some((c) => c.name === 'poster_url')) {
+    db.exec(`ALTER TABLE member_photos ADD COLUMN poster_url TEXT;`);
+  }
 
   const memCols = db.prepare(`PRAGMA table_info(memberships)`).all() as Array<{ name: string }>;
   if (!memCols.some((c) => c.name === 'capture_strikes')) {
     db.exec(`ALTER TABLE memberships ADD COLUMN capture_strikes INTEGER NOT NULL DEFAULT 0;`);
   }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS media_blobs (
+      filename TEXT PRIMARY KEY,
+      content_type TEXT NOT NULL,
+      media_type TEXT NOT NULL CHECK (media_type IN ('image', 'video', 'document')),
+      size_bytes INTEGER NOT NULL,
+      data BLOB NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS profile_change_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      profile_id TEXT NOT NULL REFERENCES member_profiles(id) ON DELETE CASCADE,
+      changes_json TEXT NOT NULL DEFAULT '{}',
+      summary_text TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+      admin_notes TEXT,
+      submitted_at TEXT NOT NULL,
+      reviewed_at TEXT,
+      reviewed_by TEXT
+    );
+  `);
 }
 
 const LEGACY_DEMO_EMAILS = [
@@ -888,6 +917,7 @@ export function listApprovedPublicProfiles(options?: {
   preferredLocation?: string;
 }): PublicMemberProfile[] {
   const db = getDb();
+  repairApprovedProfilesIntegrity(db);
   expireElapsedMemberBookings(db);
   const conditions: string[] = [`mp.status = 'approved'`, `u.is_active = 1`];
   const params: Array<string | number> = [];
@@ -957,7 +987,7 @@ export function listApprovedPublicProfiles(options?: {
 
   const rows = db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
   const photoStmt = db.prepare(
-    `SELECT id, photo_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+    `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
      FROM member_photos
      WHERE profile_id = ? AND approval_status = 'approved'
      ORDER BY is_primary DESC, display_order ASC`
@@ -968,6 +998,7 @@ export function listApprovedPublicProfiles(options?: {
     const photos = (photoStmt.all(profileId) as Array<Record<string, unknown>>).map((p) => ({
       id: String(p.id),
       photoUrl: String(p.photo_url),
+      posterUrl: p.poster_url ? String(p.poster_url) : null,
       mediaType: (p.media_type === 'video' ? 'video' : 'image') as 'image' | 'video',
       fileSizeBytes: Number(p.file_size_bytes || 0),
       isPrimary: Number(p.is_primary) === 1,
@@ -1021,6 +1052,7 @@ export function getApprovedPublicProfileById(
   viewerUserId?: string
 ): (PublicMemberProfile & { isBlockedByViewer: boolean }) | null {
   const db = getDb();
+  repairApprovedProfilesIntegrity(db);
   expireElapsedMemberBookings(db);
   const row = db
     .prepare(
@@ -1043,7 +1075,7 @@ export function getApprovedPublicProfileById(
   const photos = (
     db
       .prepare(
-        `SELECT id, photo_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+        `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
          FROM member_photos
          WHERE profile_id = ? AND approval_status = 'approved'
          ORDER BY is_primary DESC, display_order ASC`
@@ -1052,6 +1084,7 @@ export function getApprovedPublicProfileById(
   ).map((p) => ({
     id: String(p.id),
     photoUrl: String(p.photo_url),
+    posterUrl: p.poster_url ? String(p.poster_url) : null,
     mediaType: (p.media_type === 'video' ? 'video' : 'image') as 'image' | 'video',
     fileSizeBytes: Number(p.file_size_bytes || 0),
     isPrimary: Number(p.is_primary) === 1,
@@ -1766,6 +1799,272 @@ export function ensureAuthorisedMemberAccount(opts: {
   }
 
   return { userId, profileId, appStatus };
+}
+
+export function repairApprovedProfilesIntegrity(dbOverride?: DatabaseSync): void {
+  const db = dbOverride || getDb();
+  const nowIso = new Date().toISOString();
+
+  // Never allow an approved profile (either approved_at set or application approved)
+  // to fall back into 'draft' or 'pending_review' unless explicitly suspended or rejected.
+  db.prepare(
+    `UPDATE member_profiles
+     SET status = 'approved',
+         is_verified = 1,
+         approved_at = COALESCE(approved_at, ?)
+     WHERE status NOT IN ('approved', 'suspended', 'rejected')
+       AND (
+         approved_at IS NOT NULL
+         OR id IN (SELECT profile_id FROM profile_applications WHERE status = 'approved' AND profile_id IS NOT NULL)
+         OR user_id IN (SELECT user_id FROM profile_applications WHERE status = 'approved')
+       )`
+  ).run(nowIso);
+
+  db.prepare(
+    `UPDATE profile_applications
+     SET status = 'approved'
+     WHERE status NOT IN ('approved', 'suspended', 'rejected')
+       AND user_id IN (SELECT user_id FROM member_profiles WHERE status = 'approved')`
+  ).run();
+
+  // Ensure every approved profile keeps an active user flag unless suspended
+  db.prepare(
+    `UPDATE users
+     SET is_active = 1
+     WHERE is_active = 0
+       AND id IN (SELECT user_id FROM member_profiles WHERE status = 'approved')`
+  ).run();
+
+  // Ensure every approved profile has a valid primary_photo_url from its approved images
+  const approvedProfiles = db
+    .prepare(`SELECT id, user_id, primary_photo_url FROM member_profiles WHERE status = 'approved'`)
+    .all() as Array<{ id: string; user_id: string; primary_photo_url: string }>;
+
+  for (const prof of approvedProfiles) {
+    const approvedImage = db
+      .prepare(
+        `SELECT id, photo_url FROM member_photos
+         WHERE user_id = ? AND media_type = 'image' AND approval_status = 'approved'
+         ORDER BY is_primary DESC, display_order ASC, created_at ASC LIMIT 1`
+      )
+      .get(prof.user_id) as { id: string; photo_url: string } | undefined;
+
+    if (approvedImage) {
+      const currentValid = db
+        .prepare(
+          `SELECT 1 FROM member_photos
+           WHERE user_id = ? AND photo_url = ? AND media_type = 'image' AND approval_status = 'approved' LIMIT 1`
+        )
+        .get(prof.user_id, prof.primary_photo_url || '');
+      if (!currentValid) {
+        db.prepare(`UPDATE member_profiles SET primary_photo_url = ? WHERE id = ?`).run(
+          approvedImage.photo_url,
+          prof.id
+        );
+      }
+    }
+  }
+}
+
+export function isApprovedRoseMember(userId: string, dbOverride?: DatabaseSync): boolean {
+  if (!userId) return false;
+  const db = dbOverride || getDb();
+  const row = db
+    .prepare(
+      `SELECT 1
+       FROM users u
+       JOIN member_profiles mp ON mp.user_id = u.id
+       WHERE u.id = ? AND u.role = 'member' AND u.is_active = 1 AND mp.status = 'approved'
+       LIMIT 1`
+    )
+    .get(userId);
+  return Boolean(row);
+}
+
+export interface PendingProfileChangePayload {
+  nickname?: string;
+  age?: number;
+  dateOfBirth?: string;
+  generalLocation?: string;
+  state?: string;
+  lga?: string;
+  shortTimePriceNgn?: number;
+  overnightPriceNgn?: number;
+  shortBio?: string;
+  aboutMe?: string;
+  interests?: string[];
+  hobbies?: string[];
+  personality?: string;
+  connectionPreference?: string;
+  languages?: string[];
+  requestedPrimaryPhotoId?: string;
+  requestedPrimaryPhotoUrl?: string;
+  removePhotoIds?: string[];
+  legalFirstName?: string;
+  legalLastName?: string;
+  residentialAddress?: string;
+  phoneNumber?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactRelationship?: string;
+  idDocumentType?: string;
+}
+
+export interface PendingProfileChangeRecord {
+  id: string;
+  userId: string;
+  profileId: string;
+  changes: PendingProfileChangePayload;
+  summaryText: string;
+  status: 'pending' | 'approved' | 'rejected';
+  adminNotes: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+}
+
+export function getPendingProfileChangeRequest(
+  userId: string,
+  dbOverride?: DatabaseSync
+): PendingProfileChangeRecord | null {
+  const db = dbOverride || getDb();
+  const row = db
+    .prepare(
+      `SELECT * FROM profile_change_requests
+       WHERE user_id = ? AND status = 'pending'
+       LIMIT 1`
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+
+  if (!row) return null;
+  let changes: PendingProfileChangePayload = {};
+  try {
+    changes = JSON.parse(String(row.changes_json || '{}')) as PendingProfileChangePayload;
+  } catch {
+    changes = {};
+  }
+
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    profileId: String(row.profile_id),
+    changes,
+    summaryText: String(row.summary_text || 'Profile update awaiting Administrator approval'),
+    status: String(row.status) as 'pending' | 'approved' | 'rejected',
+    adminNotes: row.admin_notes ? String(row.admin_notes) : null,
+    submittedAt: String(row.submitted_at),
+    reviewedAt: row.reviewed_at ? String(row.reviewed_at) : null,
+  };
+}
+
+export function upsertPendingProfileChangeRequest(params: {
+  userId: string;
+  profileId: string;
+  partialChanges: PendingProfileChangePayload;
+  summaryNote?: string;
+}): PendingProfileChangeRecord {
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+
+  const existing = db
+    .prepare(`SELECT * FROM profile_change_requests WHERE user_id = ? LIMIT 1`)
+    .get(params.userId) as Record<string, unknown> | undefined;
+
+  let merged: PendingProfileChangePayload = {};
+  if (existing && String(existing.status) === 'pending') {
+    try {
+      merged = JSON.parse(String(existing.changes_json || '{}')) as PendingProfileChangePayload;
+    } catch {
+      merged = {};
+    }
+  }
+
+  const nextChanges: PendingProfileChangePayload = {
+    ...merged,
+    ...params.partialChanges,
+  };
+  if (merged.removePhotoIds || params.partialChanges.removePhotoIds) {
+    nextChanges.removePhotoIds = Array.from(
+      new Set([...(merged.removePhotoIds || []), ...(params.partialChanges.removePhotoIds || [])])
+    );
+  }
+
+  const labels: string[] = [];
+  if (nextChanges.nickname !== undefined) labels.push(`Nickname (${nextChanges.nickname})`);
+  if (nextChanges.age !== undefined) labels.push(`Age (${nextChanges.age})`);
+  if (nextChanges.generalLocation !== undefined) labels.push(`Location (${nextChanges.generalLocation})`);
+  if (
+    nextChanges.shortTimePriceNgn !== undefined ||
+    nextChanges.overnightPriceNgn !== undefined
+  ) {
+    labels.push(
+      `Rates (${
+        nextChanges.shortTimePriceNgn
+          ? `₦${nextChanges.shortTimePriceNgn.toLocaleString()}`
+          : 'same'
+      } / ${
+        nextChanges.overnightPriceNgn
+          ? `₦${nextChanges.overnightPriceNgn.toLocaleString()}`
+          : 'same'
+      })`
+    );
+  }
+  if (nextChanges.shortBio !== undefined || nextChanges.aboutMe !== undefined) {
+    labels.push('Bio & About Me');
+  }
+  if (nextChanges.personality !== undefined || nextChanges.connectionPreference !== undefined) {
+    labels.push('Personality & Style');
+  }
+  if (nextChanges.interests !== undefined || nextChanges.hobbies !== undefined) {
+    labels.push('Interests & Hobbies');
+  }
+  if (nextChanges.requestedPrimaryPhotoUrl) {
+    labels.push('Primary Cover Photo');
+  }
+  if (nextChanges.removePhotoIds && nextChanges.removePhotoIds.length > 0) {
+    labels.push(`Remove ${nextChanges.removePhotoIds.length} media item(s)`);
+  }
+
+  const pendingPhotosCnt = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM member_photos WHERE user_id = ? AND approval_status = 'pending'`
+      )
+      .get(params.userId) as { cnt: number }
+  ).cnt;
+
+  if (pendingPhotosCnt > 0) {
+    labels.push(`${pendingPhotosCnt} new photo/video upload(s)`);
+  }
+  if (params.summaryNote && labels.length === 0) {
+    labels.push(params.summaryNote);
+  }
+
+  const summaryText =
+    labels.join(' • ') || 'Profile adjustments awaiting Administrator approval';
+
+  const id = existing ? String(existing.id) : crypto.randomUUID();
+  if (existing) {
+    db.prepare(
+      `UPDATE profile_change_requests
+       SET profile_id = ?,
+           changes_json = ?,
+           summary_text = ?,
+           status = 'pending',
+           admin_notes = NULL,
+           submitted_at = ?,
+           reviewed_at = NULL,
+           reviewed_by = NULL
+       WHERE id = ?`
+    ).run(params.profileId, JSON.stringify(nextChanges), summaryText, nowIso, id);
+  } else {
+    db.prepare(
+      `INSERT INTO profile_change_requests (
+         id, user_id, profile_id, changes_json, summary_text, status, submitted_at
+       ) VALUES (?, ?, ?, ?, ?, 'pending', ?)`
+    ).run(id, params.userId, params.profileId, JSON.stringify(nextChanges), summaryText, nowIso);
+  }
+
+  return getPendingProfileChangeRequest(params.userId, db)!;
 }
 
 

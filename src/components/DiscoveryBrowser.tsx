@@ -34,7 +34,17 @@ interface DiscoveryBrowserProps {
   initialSavedOnly?: boolean;
   activeMembership: ActiveMembershipInfo | null;
   isAdminPreview: boolean;
+  isRosePeerView?: boolean;
   viewerEmail?: string;
+}
+
+const FALLBACK_ROSE_AVATAR = '/images/center-rose.webp?v=3';
+
+function handleAvatarImgError(e: React.SyntheticEvent<HTMLImageElement>) {
+  const el = e.currentTarget;
+  if (el.dataset.fallbackApplied === 'true') return;
+  el.dataset.fallbackApplied = 'true';
+  el.src = FALLBACK_ROSE_AVATAR;
 }
 
 export function DiscoveryBrowser({
@@ -44,6 +54,7 @@ export function DiscoveryBrowser({
   initialSavedOnly = false,
   activeMembership,
   isAdminPreview,
+  isRosePeerView = false,
   viewerEmail = '',
 }: DiscoveryBrowserProps) {
   const router = useRouter();
@@ -52,7 +63,7 @@ export function DiscoveryBrowser({
   const [locationFilter, setLocationFilter] = useState(initialLocationFilter || 'all');
   const [savedOnly, setSavedOnly] = useState(initialSavedOnly);
   const [minAge, setMinAge] = useState<number>(18);
-  const [maxAge, setMaxAge] = useState<number>(55);
+  const [maxAge, setMaxAge] = useState<number>(80);
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'location' | 'age_asc' | 'age_desc'>('recent');
 
@@ -122,7 +133,7 @@ export function DiscoveryBrowser({
           if (!match) return false;
         }
       }
-      if (p.age < minAge || p.age > maxAge) return false;
+      if (p.age < minAge || (maxAge < 80 && p.age > maxAge)) return false;
       if (
         interestFilter !== 'all' &&
         !p.interests.some((i) => i.toLowerCase() === interestFilter.toLowerCase())
@@ -168,7 +179,7 @@ export function DiscoveryBrowser({
     setLocationFilter('all');
     setSavedOnly(false);
     setMinAge(18);
-    setMaxAge(55);
+    setMaxAge(80);
     setInterestFilter('all');
     setDismissedIds([]);
     setActiveCardIndex(0);
@@ -253,7 +264,14 @@ export function DiscoveryBrowser({
           </button>
 
           <div className="flex shrink-0 items-center gap-2">
-            {activeMembership ? (
+            {isRosePeerView ? (
+              <Link
+                href="/member/dashboard"
+                className="whitespace-nowrap rounded-full border border-[#FF85A2]/45 bg-[#E11D48]/30 px-3 py-1 text-[11px] font-semibold text-[#FFE4EC] transition hover:bg-[#E11D48]"
+              >
+                ← My Profile
+              </Link>
+            ) : activeMembership ? (
               <MembershipCountdown
                 expiresAt={activeMembership.expiresAt}
                 compact
@@ -268,6 +286,12 @@ export function DiscoveryBrowser({
             )}
           </div>
         </div>
+
+        {isRosePeerView && (
+          <div className="mt-2.5 rounded-2xl border border-[#FF85A2]/30 bg-black/25 px-3 py-2 text-center text-[11px] text-[#FFE4EC]/90">
+            <strong className="text-white">Rose Peer Directory (View Only):</strong> Browse all available Roses on MY ROSE. Direct contact &amp; booking between Roses are disabled.
+          </div>
+        )}
 
         {/* Mobile-Clean Control Bar: Never overflows or wraps text inside pills */}
         <div className="mt-3 grid grid-cols-4 gap-1.5 sm:mx-auto sm:mt-5 sm:max-w-xl sm:gap-2.5">
@@ -403,7 +427,7 @@ export function DiscoveryBrowser({
               <div className="min-w-0 sm:col-span-8">
                 <ModernRangeSlider
                   min={18}
-                  max={65}
+                  max={80}
                   minValue={minAge}
                   maxValue={maxAge}
                   onChange={(nextMin, nextMax) => {
@@ -489,6 +513,8 @@ export function DiscoveryBrowser({
                             src={prevP.primaryPhotoUrl}
                             alt=""
                             draggable={false}
+                            decoding="async"
+                            onError={handleAvatarImgError}
                             className="rose-media-armor mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
                           />
                           <p className="mt-2 truncate text-center text-xs font-semibold text-white">
@@ -513,6 +539,8 @@ export function DiscoveryBrowser({
                             src={nextP.primaryPhotoUrl}
                             alt=""
                             draggable={false}
+                            decoding="async"
+                            onError={handleAvatarImgError}
                             className="rose-media-armor mx-auto h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
                           />
                           <p className="mt-2 truncate text-center text-xs font-semibold text-white">
@@ -579,6 +607,8 @@ export function DiscoveryBrowser({
                           src={spotlightProfile.primaryPhotoUrl}
                           alt={spotlightProfile.nickname}
                           draggable={false}
+                          decoding="async"
+                          onError={handleAvatarImgError}
                           className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                       </div>
@@ -629,28 +659,33 @@ export function DiscoveryBrowser({
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                      {getLiveRoseAvailability(spotlightProfile).isAvailable ? (
-                        <button
-                          type="button"
-                          onClick={() => setBookingProfile(spotlightProfile)}
-                          className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
-                        >
-                          Book {spotlightProfile.nickname}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setBookingProfile(spotlightProfile)}
-                          className="rounded-full border border-amber-400/45 bg-amber-950/65 px-4 py-2 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-950/85"
-                        >
-                          {getLiveRoseAvailability(spotlightProfile).compactLabel}
-                        </button>
-                      )}
+                      {!isRosePeerView &&
+                        (getLiveRoseAvailability(spotlightProfile).isAvailable ? (
+                          <button
+                            type="button"
+                            onClick={() => setBookingProfile(spotlightProfile)}
+                            className="btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                          >
+                            Book {spotlightProfile.nickname}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setBookingProfile(spotlightProfile)}
+                            className="rounded-full border border-amber-400/45 bg-amber-950/65 px-4 py-2 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-950/85"
+                          >
+                            {getLiveRoseAvailability(spotlightProfile).compactLabel}
+                          </button>
+                        ))}
                       <Link
                         href={`/profiles/${spotlightProfile.id}`}
-                        className="btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                        className={
+                          isRosePeerView
+                            ? 'btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]'
+                            : 'btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]'
+                        }
                       >
-                        Profile
+                        {isRosePeerView ? `View ${spotlightProfile.nickname}` : 'Profile'}
                       </Link>
                     </div>
 
@@ -843,6 +878,8 @@ export function DiscoveryBrowser({
                             src={p.primaryPhotoUrl}
                             alt={p.nickname}
                             draggable={false}
+                            decoding="async"
+                            onError={handleAvatarImgError}
                             className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                           />
                         </div>
@@ -872,20 +909,22 @@ export function DiscoveryBrowser({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setBookingProfile(p);
-                            }}
-                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
-                              getLiveRoseAvailability(p).isAvailable
-                                ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
-                                : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
-                            }`}
-                          >
-                            {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
-                          </button>
+                          {!isRosePeerView && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setBookingProfile(p);
+                              }}
+                              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition active:scale-95 ${
+                                getLiveRoseAvailability(p).isAvailable
+                                  ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
+                                  : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
+                              }`}
+                            >
+                              {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
+                            </button>
+                          )}
 
                           <Link
                             href={`/profiles/${p.id}`}
@@ -923,6 +962,8 @@ export function DiscoveryBrowser({
                         src={p.primaryPhotoUrl}
                         alt={p.nickname}
                         draggable={false}
+                        decoding="async"
+                        onError={handleAvatarImgError}
                         className="rose-media-armor h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>
@@ -949,17 +990,19 @@ export function DiscoveryBrowser({
                   </Link>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setBookingProfile(p)}
-                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3 ${
-                        getLiveRoseAvailability(p).isAvailable
-                          ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
-                          : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
-                      }`}
-                    >
-                      {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
-                    </button>
+                    {!isRosePeerView && (
+                      <button
+                        type="button"
+                        onClick={() => setBookingProfile(p)}
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition sm:px-3 ${
+                          getLiveRoseAvailability(p).isAvailable
+                            ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
+                            : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
+                        }`}
+                      >
+                        {getLiveRoseAvailability(p).isAvailable ? 'Book' : 'Booked'}
+                      </button>
+                    )}
                     <Link
                       href={`/profiles/${p.id}`}
                       aria-label={`Open ${p.nickname}`}
@@ -975,12 +1018,14 @@ export function DiscoveryBrowser({
         )}
       </div>
 
-      {/* Customer Rose Booking Modal */}
-      <BookRoseModal
-        profile={bookingProfile}
-        defaultEmail={viewerEmail}
-        onClose={() => setBookingProfile(null)}
-      />
+      {/* Customer Rose Booking Modal (Disabled in Rose Peer View) */}
+      {!isRosePeerView && (
+        <BookRoseModal
+          profile={bookingProfile}
+          defaultEmail={viewerEmail}
+          onClose={() => setBookingProfile(null)}
+        />
+      )}
     </section>
   );
 }

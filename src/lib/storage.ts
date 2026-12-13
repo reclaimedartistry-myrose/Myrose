@@ -2,6 +2,7 @@ import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { getDb } from '@/lib/db';
 
 export const MAX_MEMBER_MEDIA_BYTES = 50 * 1024 * 1024; // 50 MB
 
@@ -44,6 +45,42 @@ function getStorageBaseDir(): string {
   }
 }
 
+export function inferContentTypeFromExt(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.mp4') return 'video/mp4';
+  if (ext === '.webm') return 'video/webm';
+  if (ext === '.mov') return 'video/mp4'; // Serve H.264 .mov with mp4 MIME for cross-browser Chrome/Android + Safari playback
+  if (ext === '.ogv') return 'video/ogg';
+  if (ext === '.pdf') return 'application/pdf';
+  return 'image/jpeg';
+}
+
+function persistMediaBlobToDb(params: {
+  filename: string;
+  contentType: string;
+  mediaType: 'image' | 'video' | 'document';
+  buffer: Buffer;
+}): void {
+  try {
+    const db = getDb();
+    db.prepare(
+      `INSERT OR REPLACE INTO media_blobs (filename, content_type, media_type, size_bytes, data, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(
+      params.filename,
+      params.contentType,
+      params.mediaType,
+      params.buffer.byteLength,
+      params.buffer,
+      new Date().toISOString()
+    );
+  } catch {
+    // Non-fatal if DB write encounters constraint
+  }
+}
+
 export function resolveMediaInfo(
   mimeType: string,
   originalName = ''
@@ -83,14 +120,21 @@ export async function saveMemberPhotoUpload(file: File): Promise<{
 
   const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${info.ext}`;
   const fullPath = path.join(photosDir, filename);
-  const arrayBuffer = await file.arrayBuffer();
-  fs.writeFileSync(fullPath, Buffer.from(arrayBuffer));
+  const buffer = Buffer.from(await file.arrayBuffer());
+  fs.writeFileSync(fullPath, buffer);
+
+  persistMediaBlobToDb({
+    filename,
+    contentType: inferContentTypeFromExt(filename),
+    mediaType: info.mediaType,
+    buffer,
+  });
 
   return {
     filename,
     publicServeUrl: `/api/media/photo/${filename}`,
     mediaType: info.mediaType,
-    fileSizeBytes: file.size,
+    fileSizeBytes: buffer.byteLength,
   };
 }
 
@@ -155,6 +199,14 @@ export async function appendAndFinalizeChunkedMedia(params: {
   const finalPath = path.join(photosDir, filename);
   fs.renameSync(partPath, finalPath);
 
+  const fullBuffer = fs.readFileSync(finalPath);
+  persistMediaBlobToDb({
+    filename,
+    contentType: inferContentTypeFromExt(filename),
+    mediaType: info.mediaType,
+    buffer: fullBuffer,
+  });
+
   return {
     completed: true,
     filename,
@@ -171,31 +223,38 @@ export function getStoredMediaPathAndMime(filename: string): {
   isVideo: boolean;
 } | null {
   const safeName = path.basename(filename);
-  const fullPath = path.join(getStorageBaseDir(), 'uploads', 'photos', safeName);
+  const photosDir = path.join(getStorageBaseDir(), 'uploads', 'photos');
+  fs.mkdirSync(photosDir, { recursive: true });
+  const fullPath = path.join(photosDir, safeName);
+
+  if (!fs.existsSync(fullPath)) {
+    // Hydrate from SQLite media_blobs if /tmp cache was evicted
+    try {
+      const db = getDb();
+      const blobRow = db
+        .prepare(`SELECT content_type, data FROM media_blobs WHERE filename = ? LIMIT 1`)
+        .get(safeName) as { content_type: string; data: Uint8Array | Buffer } | undefined;
+
+      if (blobRow && blobRow.data) {
+        fs.writeFileSync(fullPath, Buffer.from(blobRow.data));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   if (!fs.existsSync(fullPath)) return null;
 
   const stat = fs.statSync(fullPath);
-  const ext = path.extname(safeName).toLowerCase();
-  const contentType =
-    ext === '.png'
-      ? 'image/png'
-      : ext === '.webp'
-        ? 'image/webp'
-        : ext === '.mp4'
-          ? 'video/mp4'
-          : ext === '.webm'
-            ? 'video/webm'
-            : ext === '.mov'
-              ? 'video/quicktime'
-              : ext === '.ogv'
-                ? 'video/ogg'
-                : 'image/jpeg';
+  const contentType = inferContentTypeFromExt(safeName);
 
   return {
     fullPath,
     size: stat.size,
     contentType,
-    isVideo: contentType.startsWith('video/'),
+    isVideo:
+      contentType.startsWith('video/') ||
+      /\.(mp4|webm|mov|ogv)$/i.test(safeName),
   };
 }
 
@@ -206,18 +265,14 @@ export function readStoredPhotoFile(filename: string): {
   const meta = getStoredMediaPathAndMime(filename);
   if (!meta) return null;
   return {
-    buffer: fs.readFileSync(meta.fullPath),
+    buffer: fs.readFileSync(/*turbopackIgnore: true*/ meta.fullPath),
     contentType: meta.contentType,
   };
 }
 
-/**
- * Stores identity verification documents in a strictly isolated directory
- * outside `/public` so they can NEVER be accessed via static URLs.
- */
 export async function savePrivateIdentityDocument(file: File, userId: string): Promise<string> {
-  const ext = ALLOWED_DOC_MIMES[file.type];
-  if (!ext) {
+  const ext = ALLOWED_DOC_MIMES[file.type] || path.extname(file.name).toLowerCase() || '.jpg';
+  if (!['.jpg', '.jpeg', '.png', '.webp', '.pdf'].includes(ext)) {
     throw new Error('Unsupported identity document format. Upload JPG, PNG, WebP, or PDF.');
   }
   if (file.size > 15 * 1024 * 1024) {
@@ -227,10 +282,19 @@ export async function savePrivateIdentityDocument(file: File, userId: string): P
   const docsDir = path.join(getStorageBaseDir(), 'private-docs');
   fs.mkdirSync(docsDir, { recursive: true });
 
-  const filename = `id-${userId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+  const filename = `id-${userId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${
+    ext === '.jpeg' ? '.jpg' : ext
+  }`;
   const fullPath = path.join(docsDir, filename);
-  const arrayBuffer = await file.arrayBuffer();
-  fs.writeFileSync(fullPath, Buffer.from(arrayBuffer), { mode: 0o600 });
+  const buffer = Buffer.from(await file.arrayBuffer());
+  fs.writeFileSync(fullPath, buffer, { mode: 0o600 });
+
+  persistMediaBlobToDb({
+    filename,
+    contentType: inferContentTypeFromExt(filename),
+    mediaType: 'document',
+    buffer,
+  });
 
   return filename;
 }
@@ -240,21 +304,28 @@ export function readPrivateIdentityDocument(storagePath: string): {
   contentType: string;
 } | null {
   const safeName = path.basename(storagePath);
-  const fullPath = path.join(getStorageBaseDir(), 'private-docs', safeName);
-  if (!fs.existsSync(fullPath)) return null;
+  const docsDir = path.join(getStorageBaseDir(), 'private-docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  const fullPath = path.join(docsDir, safeName);
 
-  const ext = path.extname(safeName).toLowerCase();
-  const contentType =
-    ext === '.pdf'
-      ? 'application/pdf'
-      : ext === '.png'
-        ? 'image/png'
-        : ext === '.webp'
-          ? 'image/webp'
-          : 'image/jpeg';
+  if (!fs.existsSync(fullPath)) {
+    try {
+      const db = getDb();
+      const blobRow = db
+        .prepare(`SELECT content_type, data FROM media_blobs WHERE filename = ? LIMIT 1`)
+        .get(safeName) as { content_type: string; data: Uint8Array | Buffer } | undefined;
+      if (blobRow && blobRow.data) {
+        fs.writeFileSync(fullPath, Buffer.from(blobRow.data), { mode: 0o600 });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!fs.existsSync(fullPath)) return null;
 
   return {
     buffer: fs.readFileSync(fullPath),
-    contentType,
+    contentType: inferContentTypeFromExt(safeName),
   };
 }

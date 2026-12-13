@@ -12,7 +12,16 @@ import {
   X,
 } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { snapshotSignedVault } from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
+
+interface PendingPhotoItem {
+  id: string;
+  photo_url: string;
+  poster_url?: string | null;
+  media_type: 'image' | 'video' | string;
+  approval_status: string;
+}
 
 interface ProfileRow {
   application_id: string;
@@ -20,10 +29,17 @@ interface ProfileRow {
   nickname: string;
   age: number;
   general_location: string;
+  short_time_price_ngn?: number;
+  overnight_price_ngn?: number;
   short_bio: string;
   primary_photo_url: string;
   profile_status: string;
   email: string;
+  change_request_status?: string | null;
+  change_request_summary?: string | null;
+  change_request_json?: string | null;
+  pending_photo_count?: number;
+  pending_photos?: PendingPhotoItem[];
 }
 
 interface ReportRow {
@@ -74,6 +90,39 @@ export default function AdminProfileManagementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleReviewProfileChanges = async (
+    row: ProfileRow,
+    decision: 'approve_changes' | 'reject_changes'
+  ) => {
+    const res = await fetch(
+      `/api/admin/applications/${encodeURIComponent(row.application_id)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: decision }),
+      }
+    );
+    const data = await res.json();
+    if (res.ok) {
+      void snapshotSignedVault('admin_master');
+      showActionToast({
+        tone: decision === 'approve_changes' ? 'success' : 'warning',
+        title:
+          decision === 'approve_changes'
+            ? `Approved ${row.nickname}'s profile changes`
+            : `Declined ${row.nickname}'s requested changes`,
+        detail: data.message,
+      });
+    } else {
+      showActionToast({
+        tone: 'danger',
+        title: 'Unable to review profile changes',
+        detail: data.error,
+      });
+    }
+    loadAll();
+  };
+
   const toggleSuspend = async (row: ProfileRow) => {
     const action = row.profile_status === 'approved' ? 'suspend' : 'reactivate';
     const res = await fetch(`/api/admin/applications/${encodeURIComponent(row.application_id)}`, {
@@ -82,6 +131,7 @@ export default function AdminProfileManagementPage() {
       body: JSON.stringify({ action }),
     });
     if (res.ok) {
+      void snapshotSignedVault('admin_master');
       showActionToast({
         tone: action === 'suspend' ? 'danger' : 'success',
         title: action === 'suspend' ? 'Account suspended' : 'Account reactivated',
@@ -118,6 +168,7 @@ export default function AdminProfileManagementPage() {
     setSaving(false);
     setEditing(null);
     if (res.ok) {
+      void snapshotSignedVault('admin_master');
       showActionToast({
         tone: 'success',
         title: 'Member profile updated successfully',
@@ -170,76 +221,186 @@ export default function AdminProfileManagementPage() {
               </p>
             </div>
           ) : (
-            profiles.map((p) => (
-              <div key={p.profile_id} className="card-rose overflow-hidden">
-                <div className="relative aspect-[4/3] bg-warmwhite-subtle">
-                  {p.primary_photo_url && (
-                    <img
-                      src={p.primary_photo_url}
-                      alt={p.nickname}
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                  <span
-                    className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-semibold capitalize ${
-                      p.profile_status === 'approved'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-red-600 text-white'
-                    }`}
-                  >
-                    {p.profile_status}
-                  </span>
-                </div>
-                <div className="p-5">
-                  <h2 className="text-2xl font-bold text-charcoal">
-                    {p.nickname}, {p.age}
-                  </h2>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-burgundy-700">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {p.general_location}
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-xs text-charcoal-secondary">{p.short_bio}</p>
+            profiles.map((p) => {
+              const hasPendingChanges =
+                p.change_request_status === 'pending' ||
+                Number(p.pending_photo_count || 0) > 0;
+              let parsedChanges: Record<string, unknown> = {};
+              if (p.change_request_json) {
+                try {
+                  parsedChanges = JSON.parse(p.change_request_json);
+                } catch {}
+              }
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditing(p);
-                        setEditNickname(p.nickname);
-                        setEditLocation(p.general_location);
-                        setEditBio(p.short_bio);
-                      }}
-                      className="btn-outline-rose flex-1 py-2 text-xs"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleSuspend(p)}
-                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
+              return (
+                <div
+                  key={p.profile_id}
+                  className={`card-rose overflow-hidden ${
+                    hasPendingChanges ? 'ring-2 ring-amber-400/70' : ''
+                  }`}
+                >
+                  <div className="relative aspect-[4/3] bg-warmwhite-subtle">
+                    {p.primary_photo_url && (
+                      <img
+                        src={p.primary_photo_url}
+                        alt={p.nickname}
+                        decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.src = '/images/center-rose.webp?v=3';
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                    {hasPendingChanges && (
+                      <span className="absolute left-3 top-3 rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-black shadow">
+                        Changes Pending Approval
+                      </span>
+                    )}
+                    <span
+                      className={`absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-semibold capitalize ${
                         p.profile_status === 'approved'
-                          ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/65'
-                          : 'bg-emerald-950/55 text-emerald-300 hover:bg-emerald-900/60'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-red-600 text-white'
                       }`}
                     >
-                      {p.profile_status === 'approved' ? (
-                        <>
-                          <PauseCircle className="h-3.5 w-3.5" />
-                          Suspend
-                        </>
-                      ) : (
-                        <>
-                          <PlayCircle className="h-3.5 w-3.5" />
-                          Reactivate
-                        </>
-                      )}
-                    </button>
+                      {p.profile_status}
+                    </span>
+                  </div>
+                  <div className="p-5">
+                    <h2 className="text-2xl font-bold text-charcoal">
+                      {p.nickname}, {p.age}
+                    </h2>
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-burgundy-700">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {p.general_location}
+                    </p>
+                    <p className="mt-2 line-clamp-2 text-xs text-charcoal-secondary">
+                      {p.short_bio}
+                    </p>
+
+                    {hasPendingChanges && (
+                      <div className="mt-3.5 rounded-2xl border border-amber-400/45 bg-amber-950/60 p-3 text-xs text-amber-100">
+                        <p className="font-bold text-amber-200">
+                          Requested Profile Update:
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed">
+                          {p.change_request_summary ||
+                            `${p.pending_photo_count || 1} new media item(s) awaiting approval`}
+                        </p>
+                        {Boolean(parsedChanges.nickname || parsedChanges.shortTimePriceNgn || parsedChanges.shortBio) && (
+                          <div className="mt-2 space-y-0.5 rounded-xl bg-black/35 p-2 text-[11px] text-white/90">
+                            {Boolean(parsedChanges.nickname) && (
+                              <p>
+                                <strong>Nickname:</strong> {String(parsedChanges.nickname)}
+                              </p>
+                            )}
+                            {Boolean(parsedChanges.shortTimePriceNgn || parsedChanges.overnightPriceNgn) && (
+                              <p>
+                                <strong>Rates:</strong>{' '}
+                                {parsedChanges.shortTimePriceNgn
+                                  ? `Short ₦${Number(parsedChanges.shortTimePriceNgn).toLocaleString()}`
+                                  : ''}{' '}
+                                {parsedChanges.overnightPriceNgn
+                                  ? `• Overnight ₦${Number(parsedChanges.overnightPriceNgn).toLocaleString()}`
+                                  : ''}
+                              </p>
+                            )}
+                            {Boolean(parsedChanges.shortBio) && (
+                              <p className="line-clamp-2">
+                                <strong>Bio:</strong> {String(parsedChanges.shortBio)}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {p.pending_photos && p.pending_photos.length > 0 && (
+                          <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                            {p.pending_photos.map((ph) => (
+                              <div
+                                key={ph.id}
+                                className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-amber-300/50 bg-black"
+                              >
+                                {ph.media_type === 'video' ? (
+                                  <video
+                                    src={ph.photo_url}
+                                    poster={ph.poster_url || undefined}
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <img
+                                    src={ph.photo_url}
+                                    alt="Pending"
+                                    className="h-full w-full object-cover"
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-2.5 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleReviewProfileChanges(p, 'approve_changes')}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-500"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Approve Changes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReviewProfileChanges(p, 'reject_changes')}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-rose-400/50 bg-rose-950/75 px-3 py-1.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-900"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(p);
+                          setEditNickname(p.nickname);
+                          setEditLocation(p.general_location);
+                          setEditBio(p.short_bio);
+                        }}
+                        className="btn-outline-rose flex-1 py-2 text-xs"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleSuspend(p)}
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
+                          p.profile_status === 'approved'
+                            ? 'bg-rose-950/60 text-rose-300 hover:bg-rose-900/65'
+                            : 'bg-emerald-950/55 text-emerald-300 hover:bg-emerald-900/60'
+                        }`}
+                      >
+                        {p.profile_status === 'approved' ? (
+                          <>
+                            <PauseCircle className="h-3.5 w-3.5" />
+                            Suspend
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle className="h-3.5 w-3.5" />
+                            Reactivate
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 

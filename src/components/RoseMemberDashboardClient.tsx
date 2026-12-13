@@ -35,7 +35,15 @@ import { MemberPriceTagManager } from '@/components/MemberPriceTagManager';
 import { ModernMediaSlider } from '@/components/ModernMediaSlider';
 import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';
+import {
+  VaultPersistenceSync,
+  snapshotSignedVault,
+} from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
+import {
+  extractVideoPosterFile,
+  optimizeImageFileForUpload,
+} from '@/lib/media-optimizer';
 import {
   formatBookingDurationType,
   getAllBookingOptionBreakdowns,
@@ -50,6 +58,7 @@ import type {
 interface MemberMediaRow {
   id: string;
   photoUrl: string;
+  posterUrl?: string | null;
   mediaType: 'image' | 'video';
   fileSizeBytes: number;
   isPrimary: boolean;
@@ -84,8 +93,10 @@ interface RoseProfilePreviewData {
 }
 
 interface RoseMemberDashboardClientProps {
+  userId?: string;
   initialTab: 'overview' | 'profile';
   profile: RoseProfilePreviewData;
+  pendingChangeSummary?: string | null;
   initialMedia: MemberMediaRow[];
   initialBookings: RoseBookingRecord[];
   initialAgentMessages: AgentSupportMessage[];
@@ -101,8 +112,10 @@ function formatMegabytes(bytes: number): string {
 }
 
 export function RoseMemberDashboardClient({
+  userId = '',
   initialTab,
   profile,
+  pendingChangeSummary = null,
   initialMedia,
   initialBookings,
   initialAgentMessages,
@@ -148,24 +161,24 @@ export function RoseMemberDashboardClient({
   };
 
   const handleMediaFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const rawFile = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!rawFile) return;
 
     setUploadError(null);
     setUploadSuccess(null);
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (rawFile.size > MAX_UPLOAD_BYTES) {
       setUploadError(
-        `Selected file is ${formatMegabytes(file.size)}. Maximum allowed photo/video size is 50 MB.`
+        `Selected file is ${formatMegabytes(rawFile.size)}. Maximum allowed photo/video size is 50 MB.`
       );
       return;
     }
 
     const isVideo =
-      file.type.startsWith('video/') || /\.(mp4|webm|mov|ogv)$/i.test(file.name);
+      rawFile.type.startsWith('video/') || /\.(mp4|webm|mov|ogv)$/i.test(rawFile.name);
     const isImage =
-      file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(file.name);
+      rawFile.type.startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(rawFile.name);
 
     if (!isVideo && !isImage) {
       setUploadError(
@@ -176,15 +189,23 @@ export function RoseMemberDashboardClient({
 
     setUploading(true);
     setUploadProgress(5);
-    setUploadLabel(`${isVideo ? 'Video' : 'Photo'} (${formatMegabytes(file.size)})`);
+    setUploadLabel(`Optimising ${isVideo ? 'Video' : 'Photo'}...`);
 
     try {
+      // Automatically optimise photos & capture video poster thumbnails on device before upload
+      const file = isImage ? await optimizeImageFileForUpload(rawFile) : rawFile;
+      const posterFile = isVideo ? await extractVideoPosterFile(rawFile) : null;
+
+      setUploadLabel(`${isVideo ? 'Video' : 'Photo'} (${formatMegabytes(file.size)})`);
+
       let createdPhoto: MemberMediaRow | null = null;
+      let pendingApproval = false;
 
       if (file.size <= CHUNK_SIZE_BYTES) {
         const fd = new FormData();
         fd.append('type', 'photo');
         fd.append('file', file);
+        if (posterFile) fd.append('poster', posterFile);
         setUploadProgress(45);
 
         const res = await fetch('/api/member/upload', {
@@ -193,6 +214,7 @@ export function RoseMemberDashboardClient({
         });
         const data = (await res.json()) as {
           ok?: boolean;
+          pendingAdminApproval?: boolean;
           error?: string;
           photo?: MemberMediaRow;
         };
@@ -200,6 +222,7 @@ export function RoseMemberDashboardClient({
           throw new Error(data.error || 'Upload failed.');
         }
         createdPhoto = data.photo;
+        pendingApproval = Boolean(data.pendingAdminApproval);
       } else {
         // Chunked upload for large photos & videos up to 50 MB
         const totalChunks = Math.ceil(file.size / CHUNK_SIZE_BYTES);
@@ -219,6 +242,9 @@ export function RoseMemberDashboardClient({
           fd.append('mimeType', file.type || (isVideo ? 'video/mp4' : 'image/jpeg'));
           fd.append('originalName', file.name);
           fd.append('chunk', slice, file.name);
+          if (chunkIndex === totalChunks - 1 && posterFile) {
+            fd.append('poster', posterFile);
+          }
 
           const res = await fetch('/api/member/upload', {
             method: 'POST',
@@ -227,6 +253,7 @@ export function RoseMemberDashboardClient({
           const data = (await res.json()) as {
             ok?: boolean;
             completed?: boolean;
+            pendingAdminApproval?: boolean;
             error?: string;
             photo?: MemberMediaRow;
           };
@@ -239,6 +266,7 @@ export function RoseMemberDashboardClient({
 
           if (data.completed && data.photo) {
             createdPhoto = data.photo;
+            pendingApproval = Boolean(data.pendingAdminApproval);
           }
         }
       }
@@ -248,15 +276,24 @@ export function RoseMemberDashboardClient({
 
       if (createdPhoto) {
         setMedia((prev) => [...prev, createdPhoto!]);
+        if (userId) void snapshotSignedVault(`member_${userId}`);
         setUploadSuccess(
-          `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photo'} uploaded (${formatMegabytes(
-            createdPhoto.fileSizeBytes || file.size
-          )}) and added to your gallery.`
+          pendingApproval
+            ? `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photo'} uploaded (${formatMegabytes(
+                createdPhoto.fileSizeBytes || file.size
+              )}) and submitted for Administrator approval!`
+            : `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photo'} uploaded (${formatMegabytes(
+                createdPhoto.fileSizeBytes || file.size
+              )}) and added to your gallery.`
         );
         showActionToast({
           tone: 'success',
-          title: `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photograph'} uploaded successfully`,
-          detail: 'Added to your member gallery.',
+          title: pendingApproval
+            ? `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photo'} sent for Admin approval`
+            : `${createdPhoto.mediaType === 'video' ? 'Video' : 'Photograph'} uploaded successfully`,
+          detail: pendingApproval
+            ? 'It will appear on your public profile as soon as the Administrator approves it.'
+            : 'Added to your member gallery.',
         });
         router.refresh();
       }
@@ -273,11 +310,18 @@ export function RoseMemberDashboardClient({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ photoId }),
     });
-    if (res.ok) {
-      setMedia((prev) => prev.map((m) => ({ ...m, isPrimary: m.id === photoId })));
+    const data = (await res.json()) as { ok?: boolean; pendingAdminApproval?: boolean; message?: string };
+    if (res.ok && data.ok) {
+      if (!data.pendingAdminApproval) {
+        setMedia((prev) => prev.map((m) => ({ ...m, isPrimary: m.id === photoId })));
+      }
+      if (userId) void snapshotSignedVault(`member_${userId}`);
       showActionToast({
         tone: 'success',
-        title: 'Primary cover portrait updated',
+        title: data.pendingAdminApproval
+          ? 'Cover photo change sent for Admin approval'
+          : 'Primary cover portrait updated',
+        detail: data.message,
       });
       router.refresh();
     }
@@ -287,11 +331,18 @@ export function RoseMemberDashboardClient({
     const res = await fetch(`/api/member/upload?photoId=${encodeURIComponent(photoId)}`, {
       method: 'DELETE',
     });
-    if (res.ok) {
-      setMedia((prev) => prev.filter((m) => m.id !== photoId));
+    const data = (await res.json()) as { ok?: boolean; pendingAdminApproval?: boolean; message?: string };
+    if (res.ok && data.ok) {
+      if (!data.pendingAdminApproval) {
+        setMedia((prev) => prev.filter((m) => m.id !== photoId));
+      }
+      if (userId) void snapshotSignedVault(`member_${userId}`);
       showActionToast({
         tone: 'info',
-        title: 'Gallery media deleted',
+        title: data.pendingAdminApproval
+          ? 'Removal request sent for Admin approval'
+          : 'Gallery media deleted',
+        detail: data.message,
       });
       router.refresh();
     }
@@ -365,6 +416,7 @@ export function RoseMemberDashboardClient({
       ? media.map((m, idx) => ({
           id: m.id,
           photoUrl: m.photoUrl,
+          posterUrl: m.posterUrl,
           mediaType: m.mediaType,
           fileSizeBytes: m.fileSizeBytes,
           isPrimary: m.isPrimary,
@@ -391,8 +443,14 @@ export function RoseMemberDashboardClient({
 
   const customerPricingOptions = getAllBookingOptionBreakdowns(profile.priceTagNgn);
 
+  const hasPendingAdminChanges =
+    profile.status === 'approved' &&
+    (Boolean(pendingChangeSummary) || media.some((m) => m.approvalStatus === 'pending'));
+
   return (
     <div className="mx-auto max-w-5xl px-3.5 pb-28 pt-5 sm:px-6 sm:pt-8">
+      {userId && <VaultPersistenceSync scopeKey={`member_${userId}`} />}
+
       {/* Top Rose Header + Segmented Navigation + Sign Out */}
       <div className="velvet-stage rounded-3xl p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -402,6 +460,10 @@ export function RoseMemberDashboardClient({
                 <img
                   src={coverPortraitUrl}
                   alt={profile.nickname}
+                  decoding="async"
+                  onError={(e) => {
+                    e.currentTarget.src = '/images/center-rose.webp?v=3';
+                  }}
                   className="h-full w-full rounded-full object-cover"
                 />
               ) : (
@@ -435,6 +497,16 @@ export function RoseMemberDashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {profile.status === 'approved' && (
+              <Link
+                href="/discover"
+                className="btn-burgundy px-4 py-2 text-xs font-semibold"
+              >
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+                <span>Available Roses</span>
+              </Link>
+            )}
+
             <Link href="/member/application" className="btn-outline-rose px-4 py-2 text-xs">
               <Edit3 className="h-3.5 w-3.5 shrink-0" />
               <span>Edit Info</span>
@@ -480,6 +552,15 @@ export function RoseMemberDashboardClient({
             <span className="truncate">Profile (Customer View)</span>
           </button>
         </div>
+
+        {hasPendingAdminChanges && (
+          <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-950/55 px-4 py-3 text-xs text-amber-100">
+            <strong className="font-semibold text-amber-200">
+              Profile Update Awaiting Administrator Approval:
+            </strong>{' '}
+            {pendingChangeSummary || 'New media uploaded for review.'} Your previously approved profile remains live for customers while the Administrator reviews your update.
+          </div>
+        )}
 
         {(profile.status === 'draft' || profile.status === 'corrections_requested') && (
           <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#F43F6E]/40 bg-[#260711]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">

@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import {
   getDb,
+  getPendingProfileChangeRequest,
   getPrivateMemberDetailsForAdminOrSelf,
   recordAuditLog,
+  repairApprovedProfilesIntegrity,
 } from '@/lib/db';
+import { clampOvernightPrice, clampShortTimePrice } from '@/lib/booking-pricing';
 import { sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 
@@ -80,7 +83,9 @@ export async function PATCH(
       | 'reactivate'
       | 'remove_photo'
       | 'approve_photo'
-      | 'edit_profile';
+      | 'edit_profile'
+      | 'approve_changes'
+      | 'reject_changes';
     notes?: string;
     photoId?: string;
     profileUpdates?: {
@@ -351,6 +356,204 @@ export async function PATCH(
 
     recordAuditLog(ctx.user.id, 'admin_edit_profile', 'member_profiles', profileId, u);
     return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === 'approve_changes') {
+    const pendingReq = getPendingProfileChangeRequest(userId, db);
+    const ch = pendingReq?.changes || {};
+
+    if (ch.removePhotoIds && ch.removePhotoIds.length > 0) {
+      for (const remId of ch.removePhotoIds) {
+        const approvedImgCount = (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS cnt FROM member_photos WHERE user_id = ? AND media_type = 'image' AND id != ?`
+            )
+            .get(userId, remId) as { cnt: number }
+        ).cnt;
+        if (approvedImgCount >= 1) {
+          db.prepare(`DELETE FROM member_photos WHERE id = ? AND user_id = ?`).run(remId, userId);
+        }
+      }
+    }
+
+    // Approve all newly uploaded pending photos & videos for this Rose
+    db.prepare(
+      `UPDATE member_photos SET approval_status = 'approved' WHERE user_id = ? AND approval_status = 'pending'`
+    ).run(userId);
+
+    if (ch.requestedPrimaryPhotoId || ch.requestedPrimaryPhotoUrl) {
+      const targetPrimary = db
+        .prepare(
+          `SELECT id, photo_url FROM member_photos
+           WHERE user_id = ? AND media_type = 'image' AND approval_status = 'approved'
+             AND (id = ? OR photo_url = ?)
+           LIMIT 1`
+        )
+        .get(userId, ch.requestedPrimaryPhotoId || '', ch.requestedPrimaryPhotoUrl || '') as
+        | { id: string; photo_url: string }
+        | undefined;
+
+      if (targetPrimary) {
+        db.prepare(`UPDATE member_photos SET is_primary = 0 WHERE user_id = ?`).run(userId);
+        db.prepare(`UPDATE member_photos SET is_primary = 1 WHERE id = ?`).run(targetPrimary.id);
+        db.prepare(`UPDATE member_profiles SET primary_photo_url = ? WHERE id = ?`).run(
+          targetPrimary.photo_url,
+          profileId
+        );
+      }
+    }
+
+    const nextShort =
+      ch.shortTimePriceNgn !== undefined ? clampShortTimePrice(ch.shortTimePriceNgn) : null;
+    const nextOvernight =
+      ch.overnightPriceNgn !== undefined ? clampOvernightPrice(ch.overnightPriceNgn) : null;
+
+    db.prepare(
+      `UPDATE member_profiles
+       SET nickname = COALESCE(?, nickname),
+           age = COALESCE(?, age),
+           general_location = COALESCE(?, general_location),
+           state = COALESCE(?, state),
+           lga = COALESCE(?, lga),
+           price_tag_ngn = COALESCE(?, price_tag_ngn),
+           short_time_price_ngn = COALESCE(?, short_time_price_ngn),
+           overnight_price_ngn = COALESCE(?, overnight_price_ngn),
+           short_bio = COALESCE(?, short_bio),
+           about_me = COALESCE(?, about_me),
+           interests_json = COALESCE(?, interests_json),
+           hobbies_json = COALESCE(?, hobbies_json),
+           personality = COALESCE(?, personality),
+           connection_preference = COALESCE(?, connection_preference),
+           languages_json = COALESCE(?, languages_json),
+           status = 'approved',
+           is_verified = 1,
+           updated_at = ?
+       WHERE id = ?`
+    ).run(
+      ch.nickname ? sanitizeText(ch.nickname, 60) : null,
+      ch.age && ch.age >= 18 ? Number(ch.age) : null,
+      ch.generalLocation ? sanitizeText(ch.generalLocation, 120) : null,
+      ch.state ? sanitizeText(ch.state, 60) : null,
+      ch.lga ? sanitizeText(ch.lga, 80) : null,
+      nextShort,
+      nextShort,
+      nextOvernight,
+      ch.shortBio !== undefined ? sanitizeText(ch.shortBio, 300) : null,
+      ch.aboutMe !== undefined ? sanitizeText(ch.aboutMe, 2500) : null,
+      ch.interests ? JSON.stringify(ch.interests) : null,
+      ch.hobbies ? JSON.stringify(ch.hobbies) : null,
+      ch.personality !== undefined ? sanitizeText(ch.personality, 600) : null,
+      ch.connectionPreference !== undefined ? sanitizeText(ch.connectionPreference, 200) : null,
+      ch.languages ? JSON.stringify(ch.languages) : null,
+      nowIso,
+      profileId
+    );
+
+    if (
+      ch.legalFirstName ||
+      ch.legalLastName ||
+      ch.dateOfBirth ||
+      ch.residentialAddress ||
+      ch.phoneNumber ||
+      ch.emergencyContactName ||
+      ch.emergencyContactPhone
+    ) {
+      db.prepare(
+        `UPDATE private_member_details
+         SET legal_first_name = COALESCE(?, legal_first_name),
+             legal_last_name = COALESCE(?, legal_last_name),
+             date_of_birth = COALESCE(?, date_of_birth),
+             residential_address = COALESCE(?, residential_address),
+             phone_number = COALESCE(?, phone_number),
+             emergency_contact_name = COALESCE(?, emergency_contact_name),
+             emergency_contact_phone = COALESCE(?, emergency_contact_phone),
+             emergency_contact_relationship = COALESCE(?, emergency_contact_relationship),
+             id_document_type = COALESCE(?, id_document_type),
+             updated_at = ?
+         WHERE user_id = ?`
+      ).run(
+        ch.legalFirstName ? sanitizeText(ch.legalFirstName, 80) : null,
+        ch.legalLastName ? sanitizeText(ch.legalLastName, 80) : null,
+        ch.dateOfBirth ? sanitizeText(ch.dateOfBirth, 20) : null,
+        ch.residentialAddress ? sanitizeText(ch.residentialAddress, 300) : null,
+        ch.phoneNumber ? sanitizeText(ch.phoneNumber, 40) : null,
+        ch.emergencyContactName ? sanitizeText(ch.emergencyContactName, 120) : null,
+        ch.emergencyContactPhone ? sanitizeText(ch.emergencyContactPhone, 40) : null,
+        ch.emergencyContactRelationship ? sanitizeText(ch.emergencyContactRelationship, 60) : null,
+        ch.idDocumentType ? sanitizeText(ch.idDocumentType, 80) : null,
+        nowIso,
+        userId
+      );
+    }
+
+    db.prepare(
+      `UPDATE profile_change_requests
+       SET status = 'approved',
+           admin_notes = ?,
+           reviewed_at = ?,
+           reviewed_by = ?
+       WHERE user_id = ? AND status = 'pending'`
+    ).run(notes || 'Profile changes approved.', nowIso, ctx.user.id, userId);
+
+    repairApprovedProfilesIntegrity(db);
+
+    recordAuditLog(ctx.user.id, 'approve_profile_changes', 'member_profiles', profileId, {
+      memberEmail,
+      summary: pendingReq?.summaryText || 'Approved pending media/profile updates',
+    });
+
+    await sendPlatformNotification({
+      userId,
+      recipientEmail: memberEmail,
+      eventType: 'application_approved',
+      subject: 'Your My Rose Profile Changes Have Been Approved',
+      bodyText: `Hello ${memberName},\n\nThe Administrator has reviewed and approved your requested profile updates. Your changes are now live.`,
+      actionUrl: `${req.nextUrl.origin}/member/dashboard`,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      message: 'Requested profile changes approved and published live!',
+    });
+  }
+
+  if (body.action === 'reject_changes') {
+    db.prepare(`DELETE FROM member_photos WHERE user_id = ? AND approval_status = 'pending'`).run(
+      userId
+    );
+
+    db.prepare(
+      `UPDATE profile_change_requests
+       SET status = 'rejected',
+           admin_notes = ?,
+           reviewed_at = ?,
+           reviewed_by = ?
+       WHERE user_id = ? AND status = 'pending'`
+    ).run(notes || 'Requested profile changes declined.', nowIso, ctx.user.id, userId);
+
+    repairApprovedProfilesIntegrity(db);
+
+    recordAuditLog(ctx.user.id, 'reject_profile_changes', 'member_profiles', profileId, {
+      memberEmail,
+      notes,
+    });
+
+    await sendPlatformNotification({
+      userId,
+      recipientEmail: memberEmail,
+      eventType: 'corrections_requested',
+      subject: 'Update Regarding Your Requested My Rose Profile Changes',
+      bodyText: `Hello ${memberName},\n\nYour requested profile changes were not approved at this time.${
+        notes ? `\n\nAdministrator Note: ${notes}` : ''
+      }\n\nYour previously approved profile remains live.`,
+      actionUrl: `${req.nextUrl.origin}/member/dashboard`,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      message: 'Requested profile changes declined; live approved profile kept intact.',
+    });
   }
 
   return NextResponse.json({ error: 'Unsupported administrator action.' }, { status: 400 });

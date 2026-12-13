@@ -15,7 +15,12 @@ import {
 } from '@/components/PremiumIcons';
 import { AKWA_IBOM_LGAS, NIGERIAN_STATES } from '@/lib/locations-data';
 import { TalkToAgentFab } from '@/components/TalkToAgentFab';
+import { snapshotSignedVault } from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
+import {
+  extractVideoPosterFile,
+  optimizeImageFileForUpload,
+} from '@/lib/media-optimizer';
 
 const SUGGESTED_INTERESTS = [
   'Fine Dining',
@@ -65,8 +70,10 @@ function calcAgeClient(dob: string): number | null {
 export default function MemberApplicationFormPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState('');
   const [email, setEmail] = useState('');
   const [appStatus, setAppStatus] = useState('draft');
+  const [pendingChangeSummary, setPendingChangeSummary] = useState<string | null>(null);
   const [correctionNotes, setCorrectionNotes] = useState<string | null>(null);
 
   // Section A
@@ -126,33 +133,40 @@ export default function MemberApplicationFormPage() {
       return;
     }
     const data = await res.json();
+    setUserId(data.user?.id || '');
     setEmail(data.user?.email || '');
+    setPendingChangeSummary(data.pendingChangeRequest?.summaryText || null);
     if (data.application) {
-      setAppStatus(data.application.status);
+      setAppStatus(
+        data.profile?.status === 'approved' ? 'approved' : data.application.status
+      );
       setCorrectionNotes(data.application.correctionNotes || null);
       setLastSavedAt(data.application.lastSavedAt || null);
     }
+    const ch = data.pendingChangeRequest?.changes || {};
     if (data.profile) {
-      setNickname(data.profile.nickname || '');
-      setStateVal(data.profile.state || 'Akwa Ibom');
-      setLga(data.profile.lga || 'Uyo');
-      setGeneralLocation(data.profile.generalLocation || 'Uyo, Akwa Ibom');
-      if (data.profile.shortTimePriceNgn || data.profile.priceTagNgn) {
-        setShortTimePriceNgn(String(data.profile.shortTimePriceNgn || data.profile.priceTagNgn));
+      setNickname(ch.nickname ?? data.profile.nickname ?? '');
+      setStateVal(ch.state ?? data.profile.state ?? 'Akwa Ibom');
+      setLga(ch.lga ?? data.profile.lga ?? 'Uyo');
+      setGeneralLocation(ch.generalLocation ?? data.profile.generalLocation ?? 'Uyo, Akwa Ibom');
+      if (ch.shortTimePriceNgn || data.profile.shortTimePriceNgn || data.profile.priceTagNgn) {
+        setShortTimePriceNgn(
+          String(ch.shortTimePriceNgn || data.profile.shortTimePriceNgn || data.profile.priceTagNgn)
+        );
       }
-      if (data.profile.overnightPriceNgn) {
-        setOvernightPriceNgn(String(data.profile.overnightPriceNgn));
+      if (ch.overnightPriceNgn || data.profile.overnightPriceNgn) {
+        setOvernightPriceNgn(String(ch.overnightPriceNgn || data.profile.overnightPriceNgn));
       }
-      setShortBio(data.profile.shortBio || '');
-      setAboutMe(data.profile.aboutMe || '');
-      setInterests(data.profile.interests || []);
-      setHobbiesText((data.profile.hobbies || []).join(', '));
-      setPersonality(data.profile.personality || '');
-      if (data.profile.connectionPreference) {
-        setConnectionPreference(data.profile.connectionPreference);
+      setShortBio(ch.shortBio ?? data.profile.shortBio ?? '');
+      setAboutMe(ch.aboutMe ?? data.profile.aboutMe ?? '');
+      setInterests(ch.interests ?? data.profile.interests ?? []);
+      setHobbiesText((ch.hobbies ?? data.profile.hobbies ?? []).join(', '));
+      setPersonality(ch.personality ?? data.profile.personality ?? '');
+      if (ch.connectionPreference || data.profile.connectionPreference) {
+        setConnectionPreference(ch.connectionPreference || data.profile.connectionPreference);
       }
-      if (data.profile.languages?.length) {
-        setLanguages(data.profile.languages);
+      if ((ch.languages || data.profile.languages)?.length) {
+        setLanguages(ch.languages || data.profile.languages);
       }
     }
     if (data.privateDetails) {
@@ -297,14 +311,21 @@ export default function MemberApplicationFormPage() {
     e: React.ChangeEvent<HTMLInputElement>,
     isPrimary: boolean
   ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setUploadingPhoto(true);
     setError(null);
+
+    const isVideo =
+      rawFile.type.startsWith('video/') || /\.(mp4|webm|mov|ogv)$/i.test(rawFile.name);
+    const file = !isVideo ? await optimizeImageFileForUpload(rawFile) : rawFile;
+    const posterFile = isVideo ? await extractVideoPosterFile(rawFile) : null;
+
     const fd = new FormData();
     fd.append('type', 'photo');
     fd.append('isPrimary', isPrimary ? 'true' : 'false');
     fd.append('file', file);
+    if (posterFile) fd.append('poster', posterFile);
 
     const res = await fetch('/api/member/upload', { method: 'POST', body: fd });
     const data = await res.json();
@@ -314,9 +335,12 @@ export default function MemberApplicationFormPage() {
       setError(data.error || 'Photo upload failed.');
       return;
     }
+    if (userId) void snapshotSignedVault(`member_${userId}`);
     showActionToast({
       tone: 'success',
-      title: 'Photograph uploaded successfully',
+      title: data.pendingAdminApproval
+        ? 'Media uploaded & sent for Admin approval'
+        : 'Photograph uploaded successfully',
     });
     loadApplication();
   };
@@ -382,15 +406,18 @@ export default function MemberApplicationFormPage() {
 
     const nextStatus = data.status || (appStatus === 'approved' ? 'approved' : 'pending_review');
     setAppStatus(nextStatus);
+    if (userId) void snapshotSignedVault(`member_${userId}`);
 
     if (nextStatus === 'approved') {
       showActionToast({
         tone: 'success',
-        title: 'Approved profile updated successfully',
-        detail: 'Your changes are live immediately.',
+        title: 'Changes submitted for Admin approval',
+        detail:
+          'Your previously approved profile stays live while the Administrator reviews your update.',
       });
       setSubmittedBanner(
-        data.message || 'Your approved profile changes have been saved and published immediately.'
+        data.message ||
+          'Your requested profile changes have been submitted for Administrator approval. Your current approved profile remains live in the meantime.'
       );
     } else {
       showActionToast({
@@ -480,6 +507,17 @@ export default function MemberApplicationFormPage() {
           </button>
         </div>
       </div>
+
+      {pendingChangeSummary && (
+        <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-950/55 p-4 text-xs text-amber-100 sm:text-sm">
+          <p className="font-bold text-amber-200">
+            Pending Administrator Approval: {pendingChangeSummary}
+          </p>
+          <p className="mt-1">
+            Your previously approved profile remains live for customers until the Administrator approves these changes.
+          </p>
+        </div>
+      )}
 
       {correctionNotes && (
         <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-950/55 p-5 text-sm text-amber-100">
@@ -1108,10 +1146,10 @@ export default function MemberApplicationFormPage() {
               <Send className="h-4 w-4" />
               {submitting
                 ? appStatus === 'approved'
-                  ? 'Saving Changes...'
+                  ? 'Submitting Changes...'
                   : 'Submitting for Review...'
                 : appStatus === 'approved'
-                  ? 'Save Approved Profile Changes'
+                  ? 'Submit Changes for Admin Approval'
                   : 'Submit Application for Review'}
             </button>
           </div>

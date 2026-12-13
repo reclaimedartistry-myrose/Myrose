@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-rose-pwa-v21';
+const CACHE_NAME = 'my-rose-pwa-v22';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -39,7 +39,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || request.headers.has('range')) return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;

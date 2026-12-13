@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import { getDb, repairApprovedProfilesIntegrity } from '@/lib/db';
 
 export async function GET(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   const scope = req.nextUrl.searchParams.get('scope') || 'queue';
   const statusFilter = req.nextUrl.searchParams.get('status') || 'queue';
   const db = getDb();
+  repairApprovedProfilesIntegrity(db);
 
   const apps = db
     .prepare(
@@ -33,22 +34,32 @@ export async function GET(req: NextRequest) {
          mp.general_location,
          mp.state,
          mp.lga,
+         mp.short_time_price_ngn,
+         mp.overnight_price_ngn,
          mp.short_bio,
          mp.primary_photo_url,
          mp.status AS profile_status,
          pmd.legal_first_name,
          pmd.legal_last_name,
          pmd.phone_number,
-         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = pa.user_id) AS photo_count
+         pcr.id AS change_request_id,
+         pcr.status AS change_request_status,
+         pcr.summary_text AS change_request_summary,
+         pcr.changes_json AS change_request_json,
+         pcr.submitted_at AS change_request_submitted_at,
+         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = pa.user_id) AS photo_count,
+         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = pa.user_id AND ph.approval_status = 'pending') AS pending_photo_count
        FROM profile_applications pa
        JOIN users u ON u.id = pa.user_id
        LEFT JOIN member_profiles mp ON mp.id = pa.profile_id
        LEFT JOIN private_member_details pmd ON pmd.user_id = pa.user_id
+       LEFT JOIN profile_change_requests pcr ON pcr.user_id = pa.user_id AND pcr.status = 'pending'
        ORDER BY
-         CASE WHEN pa.status = 'pending_review' THEN 0
-              WHEN pa.status = 'corrections_requested' THEN 1
-              WHEN pa.status = 'draft' THEN 2
-              ELSE 3 END ASC,
+         CASE WHEN pcr.status = 'pending' THEN 0
+              WHEN pa.status = 'pending_review' THEN 1
+              WHEN pa.status = 'corrections_requested' THEN 2
+              WHEN pa.status = 'draft' THEN 3
+              ELSE 4 END ASC,
          pa.updated_at DESC`
     )
     .all() as Array<Record<string, unknown>>;
@@ -65,13 +76,26 @@ export async function GET(req: NextRequest) {
   let filtered = apps;
 
   if (scope === 'profiles') {
-    // Published & suspended profiles live exclusively in Profile Management (/admin/profiles)
-    filtered = apps.filter((a) =>
-      ['approved', 'suspended'].includes(String(a.profile_status))
-    );
+    filtered = apps
+      .filter((a) => ['approved', 'suspended'].includes(String(a.profile_status)))
+      .map((a) => {
+        const pendingPhotos =
+          Number(a.pending_photo_count || 0) > 0 || String(a.change_request_status || '') === 'pending'
+            ? db
+                .prepare(
+                  `SELECT id, photo_url, poster_url, media_type, approval_status
+                   FROM member_photos
+                   WHERE user_id = ? AND approval_status = 'pending'
+                   ORDER BY created_at ASC`
+                )
+                .all(String(a.user_id))
+            : [];
+        return {
+          ...a,
+          pending_photos: pendingPhotos,
+        };
+      });
   } else {
-    // Application Approval Queue: once an account is approved (or suspended post-approval),
-    // it MUST NEVER appear for approval again!
     const unapprovedApps = apps.filter(
       (a) =>
         String(a.application_status) !== 'approved' &&
@@ -94,8 +118,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const pendingProfileChangesCount = apps.filter(
+    (a) =>
+      String(a.profile_status) === 'approved' &&
+      (String(a.change_request_status) === 'pending' || Number(a.pending_photo_count || 0) > 0)
+  ).length;
+
   return NextResponse.json({
     applications: filtered,
     awaitingRegistration: awaitingInvites,
+    pendingProfileChangesCount,
   });
 }

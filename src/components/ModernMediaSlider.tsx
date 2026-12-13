@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Expand, Film, X } from '@/components/PremiumIcons';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Expand,
+  Film,
+  PlayCircle,
+  X,
+} from '@/components/PremiumIcons';
 import type { PublicPhoto } from '@/lib/types';
 
 interface ModernMediaSliderProps {
@@ -11,9 +18,145 @@ interface ModernMediaSliderProps {
   mediaItems: PublicPhoto[];
 }
 
+const FALLBACK_ROSE_IMAGE = '/images/center-rose.webp?v=3';
+
 function isVideoItem(item: PublicPhoto): boolean {
   if (item.mediaType === 'video') return true;
   return /\.(mp4|webm|mov|ogv)(\?|$)/i.test(item.photoUrl);
+}
+
+function appendRetryParam(url: string, retryCount: number): string {
+  if (!retryCount || !url) return url || FALLBACK_ROSE_IMAGE;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}r=${retryCount}`;
+}
+
+function ResilientImage({
+  src,
+  alt,
+  className,
+  eager = false,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+  eager?: boolean;
+}) {
+  const [retryCount, setRetryCount] = useState(0);
+  const [useFallback, setUseFallback] = useState(!src);
+
+  useEffect(() => {
+    setRetryCount(0);
+    setUseFallback(!src);
+  }, [src]);
+
+  const effectiveSrc = useFallback
+    ? FALLBACK_ROSE_IMAGE
+    : appendRetryParam(src, retryCount);
+
+  return (
+    <img
+      src={effectiveSrc}
+      alt={alt}
+      draggable={false}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      onError={() => {
+        if (!useFallback && retryCount < 1 && src) {
+          setRetryCount((c) => c + 1);
+        } else if (!useFallback) {
+          setUseFallback(true);
+        }
+      }}
+      className={
+        useFallback
+          ? 'h-full w-full bg-[#1C040C] object-contain p-6 opacity-90'
+          : className
+      }
+    />
+  );
+}
+
+function ResilientVideoPlayer({
+  src,
+  poster,
+  className,
+}: {
+  src: string;
+  poster?: string | null;
+  className: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    setRetryCount(0);
+    setPlaying(false);
+  }, [src]);
+
+  const effectiveSrc = appendRetryParam(src, retryCount);
+
+  const handleTapPlay = async () => {
+    const el = videoRef.current;
+    if (!el) return;
+    try {
+      if (el.paused) {
+        await el.play();
+      } else {
+        el.pause();
+      }
+    } catch {
+      try {
+        el.muted = true;
+        await el.play();
+      } catch {
+        // Native controls remain interactive
+      }
+    }
+  };
+
+  return (
+    <div className="relative h-full w-full bg-black">
+      <video
+        ref={videoRef}
+        key={effectiveSrc}
+        controls
+        playsInline
+        webkit-playsinline="true"
+        preload="metadata"
+        poster={poster || undefined}
+        controlsList="nodownload noplaybackrate noremoteplayback"
+        disablePictureInPicture
+        disableRemotePlayback
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onError={() => {
+          if (retryCount < 1) {
+            setRetryCount((c) => c + 1);
+          }
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        className={className}
+      >
+        <source src={effectiveSrc} type="video/mp4" />
+        <source src={effectiveSrc} type="video/webm" />
+        <source src={effectiveSrc} />
+      </video>
+
+      {!playing && (
+        <button
+          type="button"
+          onClick={handleTapPlay}
+          aria-label="Play video"
+          className="pointer-events-auto absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#E11D48]/85 text-white shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:scale-105 hover:bg-[#F43F6E] active:scale-95"
+        >
+          <PlayCircle className="h-6 w-6" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function ModernMediaSlider({
@@ -27,13 +170,16 @@ export function ModernMediaSlider({
       : [
           {
             id: 'primary',
-            photoUrl: primaryPhotoUrl,
+            photoUrl: primaryPhotoUrl || FALLBACK_ROSE_IMAGE,
             mediaType: 'image',
             isPrimary: true,
             approvalStatus: 'approved',
             displayOrder: 0,
           },
         ];
+
+  const fallbackCoverUrl =
+    items.find((i) => !isVideoItem(i))?.photoUrl || primaryPhotoUrl || undefined;
 
   const [index, setIndex] = useState(0);
   const [dragX, setDragX] = useState(0);
@@ -91,12 +237,12 @@ export function ModernMediaSlider({
   };
 
   const lightboxModal =
-    mounted && lightboxOpen && !currentIsVideo
+    mounted && lightboxOpen
       ? createPortal(
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={`${nickname} photo viewer`}
+            aria-label={`${nickname} media viewer`}
             data-protected-rose-stage="true"
             onContextMenu={(e) => e.preventDefault()}
             onClick={() => setLightboxOpen(false)}
@@ -108,36 +254,44 @@ export function ModernMediaSlider({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              className="relative flex max-h-[84dvh] w-full max-w-[min(92vw,400px)] flex-col overflow-hidden rounded-3xl border border-[#FF85A2]/30 bg-[#140309]/95 p-2.5 shadow-[0_24px_70px_rgba(0,0,0,0.92)] sm:max-w-[460px] sm:p-3"
+              className="relative flex max-h-[84dvh] w-full max-w-[min(92vw,420px)] flex-col overflow-hidden rounded-3xl border border-[#FF85A2]/30 bg-[#140309]/95 p-2.5 shadow-[0_24px_70px_rgba(0,0,0,0.92)] sm:max-w-[480px] sm:p-3"
             >
-              {/* Compact Viewer Top Header — Always Within Screen View */}
               <div className="mb-2 flex shrink-0 items-center justify-between gap-2 px-1.5">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-white">{nickname}</p>
                   <p className="text-[10px] font-medium tabular-nums text-[#FDA4BA]">
-                    Photo {safeIndex + 1} of {items.length}
+                    {currentIsVideo ? 'Video' : 'Photo'} {safeIndex + 1} of {items.length}
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(false)}
-                  aria-label="Close photo"
+                  aria-label="Close viewer"
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-[#E11D48]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Bounded Image Container — Fits 100% Inside Screen View */}
               <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black/70">
-                <img
-                  src={current.photoUrl}
-                  alt={nickname}
-                  draggable={false}
-                  className="rose-media-armor max-h-[64dvh] w-auto max-w-full rounded-xl object-contain sm:max-h-[70dvh]"
-                />
-                <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
+                {currentIsVideo ? (
+                  <ResilientVideoPlayer
+                    src={current.photoUrl}
+                    poster={current.posterUrl || fallbackCoverUrl}
+                    className="max-h-[66dvh] w-full rounded-xl bg-black object-contain sm:max-h-[70dvh]"
+                  />
+                ) : (
+                  <>
+                    <ResilientImage
+                      src={current.photoUrl}
+                      alt={nickname}
+                      eager
+                      className="rose-media-armor max-h-[64dvh] w-auto max-w-full rounded-xl object-contain sm:max-h-[70dvh]"
+                    />
+                    <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
+                  </>
+                )}
 
                 {items.length > 1 && (
                   <>
@@ -145,7 +299,7 @@ export function ModernMediaSlider({
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={goPrev}
-                      aria-label="Previous photo"
+                      aria-label="Previous media"
                       className="absolute left-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/65 text-white backdrop-blur-md transition hover:bg-[#E11D48] active:scale-95"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -154,7 +308,7 @@ export function ModernMediaSlider({
                       type="button"
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={goNext}
-                      aria-label="Next photo"
+                      aria-label="Next media"
                       className="absolute right-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/65 text-white backdrop-blur-md transition hover:bg-[#E11D48] active:scale-95"
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -171,7 +325,6 @@ export function ModernMediaSlider({
   return (
     <div className="mx-auto min-w-0 w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[360px]">
       <div className="velvet-card overflow-hidden rounded-3xl p-2 sm:rounded-[28px] sm:p-2.5">
-        {/* Main Slide Stage — Capped to fit comfortably within mobile & desktop screen view */}
         <div
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -179,7 +332,6 @@ export function ModernMediaSlider({
           onPointerCancel={onPointerUp}
           className="group relative h-[38dvh] max-h-[320px] min-h-[220px] w-full select-none overflow-hidden rounded-2xl bg-black/55 touch-pan-y sm:h-[44dvh] sm:max-h-[380px] sm:rounded-3xl"
         >
-          {/* Top Story-Style Segmented Progress Bars */}
           {items.length > 1 && (
             <div className="absolute inset-x-3 top-2.5 z-20 flex gap-1.5">
               {items.map((m, idx) => (
@@ -204,7 +356,6 @@ export function ModernMediaSlider({
             </div>
           )}
 
-          {/* Counter + Video Pill */}
           <div className="absolute left-2.5 top-6 z-20 flex items-center gap-1.5">
             <span className="rounded-full border border-white/20 bg-black/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-white backdrop-blur-md">
               {safeIndex + 1} / {items.length}
@@ -217,22 +368,14 @@ export function ModernMediaSlider({
             )}
           </div>
 
-          {/* Slide Media */}
           <div
             className="relative h-full w-full transition-transform duration-200 ease-out"
             style={{ transform: `translate3d(${dragX * 0.45}px, 0, 0)` }}
           >
             {currentIsVideo ? (
-              <video
-                key={current.photoUrl}
+              <ResilientVideoPlayer
                 src={current.photoUrl}
-                controls
-                playsInline
-                preload="metadata"
-                controlsList="nodownload noplaybackrate noremoteplayback"
-                disablePictureInPicture
-                disableRemotePlayback
-                onContextMenu={(e) => e.preventDefault()}
+                poster={current.posterUrl || fallbackCoverUrl}
                 className="h-full w-full bg-black object-contain"
               />
             ) : (
@@ -241,11 +384,11 @@ export function ModernMediaSlider({
                 onContextMenu={(e) => e.preventDefault()}
                 className="relative h-full w-full cursor-zoom-in select-none"
               >
-                <img
+                <ResilientImage
                   key={current.photoUrl}
                   src={current.photoUrl}
                   alt={`${nickname} slide ${safeIndex + 1}`}
-                  draggable={false}
+                  eager
                   className="rose-media-armor h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.02]"
                 />
                 <div aria-hidden="true" className="absolute inset-0 z-10 bg-transparent" />
@@ -253,7 +396,6 @@ export function ModernMediaSlider({
             )}
           </div>
 
-          {/* Sleek Frosted Prev / Next Slider Controls */}
           {items.length > 1 && (
             <>
               <button
@@ -284,20 +426,17 @@ export function ModernMediaSlider({
             </>
           )}
 
-          {!currentIsVideo && (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => setLightboxOpen(true)}
-              className="absolute bottom-2.5 right-2.5 z-30 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-md transition hover:bg-black/85"
-            >
-              <Expand className="h-3 w-3" />
-              View
-            </button>
-          )}
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setLightboxOpen(true)}
+            className="absolute bottom-2.5 right-2.5 z-30 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-md transition hover:bg-black/85"
+          >
+            <Expand className="h-3 w-3" />
+            View
+          </button>
         </div>
 
-        {/* Bottom Back / Forward Navigation Bar */}
         {items.length > 1 && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-black/25 px-2.5 py-1.5">
             <button
@@ -322,7 +461,6 @@ export function ModernMediaSlider({
           </div>
         )}
 
-        {/* Compact Thumbnail Filmstrip */}
         {items.length > 1 && (
           <div className="mt-2 flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5">
             {items.map((m, idx) => {
@@ -340,15 +478,27 @@ export function ModernMediaSlider({
                   }`}
                 >
                   {vid ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center bg-[#2A0612] text-[9px] font-semibold text-[#FDA4BA]">
-                      <Film className="h-3.5 w-3.5 text-[#F43F6E]" />
-                      <span>Clip</span>
-                    </div>
+                    m.posterUrl ? (
+                      <div className="relative h-full w-full">
+                        <ResilientImage
+                          src={m.posterUrl}
+                          alt=""
+                          className="rose-media-armor h-full w-full object-cover"
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/35">
+                          <Film className="h-3.5 w-3.5 text-white drop-shadow" />
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-[#2A0612] text-[9px] font-semibold text-[#FDA4BA]">
+                        <Film className="h-3.5 w-3.5 text-[#F43F6E]" />
+                        <span>Clip</span>
+                      </div>
+                    )
                   ) : (
-                    <img
+                    <ResilientImage
                       src={m.photoUrl}
                       alt=""
-                      draggable={false}
                       className="rose-media-armor h-full w-full object-cover object-top"
                     />
                   )}

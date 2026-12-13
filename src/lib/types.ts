@@ -45,6 +45,7 @@ export interface ActiveMembershipInfo {
 export interface PublicPhoto {
   id: string;
   photoUrl: string;
+  posterUrl?: string | null;
   mediaType?: 'image' | 'video';
   fileSizeBytes?: number;
   isPrimary: boolean;

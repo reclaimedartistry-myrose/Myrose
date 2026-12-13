@@ -243,6 +243,7 @@ export function Navbar({ user, isAdmin, activeMembership }: NavbarProps) {
                         href: '/member/dashboard?tab=profile',
                         label: 'How Customers See Your Profile',
                       },
+                      { href: '/discover', label: 'Available Roses (View Only)' },
                       { href: '/member/application', label: 'Edit Profile Details' },
                       { href: '/member/status', label: 'Verification Status' },
                       { href: '/safety', label: 'Safety & Moderation' },

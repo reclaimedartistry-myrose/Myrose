@@ -15,6 +15,7 @@ import {
   XCircle,
 } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
+import { snapshotSignedVault } from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
 import type { PrivateMemberDetails } from '@/lib/types';
 
@@ -153,6 +154,7 @@ function AdminApplicationsContent() {
     }
 
     if (action === 'approve') {
+      void snapshotSignedVault('admin_master');
       // Immediately close inspector and remove from approval queue permanently!
       setInspected(null);
       setApplications((prev) => prev.filter((item) => item.application_id !== appId));

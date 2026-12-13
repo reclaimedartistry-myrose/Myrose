@@ -11,6 +11,7 @@ import {
   MailPlus,
   Users,
 } from '@/components/PremiumIcons';
+import { VaultPersistenceSync } from '@/components/VaultPersistenceSync';
 
 const ADMIN_LINKS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
@@ -27,6 +28,7 @@ export function AdminNav() {
 
   return (
     <div className="border-b border-[#FF85A2]/15 bg-[#120409]/90 backdrop-blur-md">
+      <VaultPersistenceSync scopeKey="admin_master" />
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex items-center gap-1.5 overflow-x-auto py-3">
           {ADMIN_LINKS.map((item) => {

@@ -1,6 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getAuthContext } from '@/lib/auth';
-import { getAllLocations, listApprovedPublicProfiles } from '@/lib/db';
+import {
+  getAllLocations,
+  isApprovedRoseMember,
+  listApprovedPublicProfiles,
+} from '@/lib/db';
 import { DiscoveryBrowser } from '@/components/DiscoveryBrowser';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
@@ -19,11 +23,14 @@ export default async function DiscoverPage({
     redirect(`/login?next=${encodeURIComponent(nextUrl)}`);
   }
 
-  if (ctx.user.role === 'member') {
-    redirect('/member/dashboard');
-  }
+  let isRosePeerView = false;
 
-  if (!ctx.isAdmin) {
+  if (ctx.user.role === 'member') {
+    if (!isApprovedRoseMember(ctx.user.id)) {
+      redirect('/member/dashboard');
+    }
+    isRosePeerView = true;
+  } else if (!ctx.isAdmin) {
     if (!ctx.user.emailVerified) {
       redirect('/verify-email');
     }
@@ -39,7 +46,7 @@ export default async function DiscoverPage({
   }
 
   const profiles = listApprovedPublicProfiles({
-    viewerUserId: ctx.user.id,
+    viewerUserId: isRosePeerView ? undefined : ctx.user.id,
     preferredLocation: ctx.user.preferredLocation,
   });
   const locations = getAllLocations();
@@ -58,6 +65,7 @@ export default async function DiscoverPage({
         initialSavedOnly={sp.saved === '1'}
         activeMembership={ctx.activeMembership}
         isAdminPreview={ctx.isAdmin}
+        isRosePeerView={isRosePeerView}
         viewerEmail={ctx.user.email}
       />
     </PrivacyCaptureShield>

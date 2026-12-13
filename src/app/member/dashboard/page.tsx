@@ -3,8 +3,10 @@ import { getAuthContext } from '@/lib/auth';
 import {
   expireElapsedMemberBookings,
   getDb,
+  getPendingProfileChangeRequest,
   listAgentMessagesForMember,
   listBookingsForMember,
+  repairApprovedProfilesIntegrity,
 } from '@/lib/db';
 import {
   clampOvernightPrice,
@@ -39,6 +41,7 @@ export default async function MemberDashboardPage({
   }
 
   const db = getDb();
+  repairApprovedProfilesIntegrity(db);
   expireElapsedMemberBookings(db);
 
   const profileRow = db
@@ -58,7 +61,11 @@ export default async function MemberDashboardPage({
   const bookings = listBookingsForMember(ctx.user.id);
   const agentMessages = listAgentMessagesForMember(ctx.user.id);
 
-  const status = String(appRow?.status || profileRow?.status || 'draft');
+  const pendingChange = getPendingProfileChangeRequest(ctx.user.id, db);
+  const status =
+    profileRow?.status === 'approved' || appRow?.status === 'approved'
+      ? 'approved'
+      : String(appRow?.status || profileRow?.status || 'draft');
   const initialTab = sp.tab === 'profile' ? 'profile' : 'overview';
 
   const shortTimePriceNgn = clampShortTimePrice(
@@ -106,6 +113,7 @@ export default async function MemberDashboardPage({
   const mediaItems = photoRows.map((p, idx) => ({
     id: String(p.id),
     photoUrl: String(p.photo_url),
+    posterUrl: p.poster_url ? String(p.poster_url) : null,
     mediaType: (p.media_type === 'video' ? 'video' : 'image') as 'image' | 'video',
     fileSizeBytes: Number(p.file_size_bytes || 0),
     isPrimary: Number(p.is_primary) === 1,
@@ -118,8 +126,10 @@ export default async function MemberDashboardPage({
 
   return (
     <RoseMemberDashboardClient
+      userId={ctx.user.id}
       initialTab={initialTab}
       profile={profileData}
+      pendingChangeSummary={pendingChange?.summaryText || null}
       initialMedia={mediaItems}
       initialBookings={bookings}
       initialAgentMessages={agentMessages}
