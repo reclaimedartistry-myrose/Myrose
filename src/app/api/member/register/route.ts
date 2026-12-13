@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, getPlatformSettings } from '@/lib/db';
+import {
+  AWAITING_SIGN_IN_PASSWORD_SENTINEL,
+  ensureAuthorisedMemberAccount,
+  getDb,
+  getPlatformSettings,
+} from '@/lib/db';
 import { createSessionCookie } from '@/lib/auth';
 import { checkRateLimit, hashPassword, sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
@@ -44,7 +49,7 @@ export async function POST(req: NextRequest) {
 
   // Verify pre-approved list
   const approvedRow = db
-    .prepare(`SELECT * FROM approved_emails WHERE email = ? LIMIT 1`)
+    .prepare(`SELECT * FROM approved_emails WHERE lower(trim(email)) = ? LIMIT 1`)
     .get(email) as Record<string, unknown> | undefined;
 
   if (!approvedRow || String(approvedRow.status) === 'revoked') {
@@ -57,7 +62,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (String(approvedRow.status) === 'registered' || approvedRow.used_by_user_id) {
+  const existingUserCheck = db
+    .prepare(`SELECT id, password_hash FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(email) as { id: string; password_hash: string } | undefined;
+
+  if (
+    String(approvedRow.status) === 'registered' ||
+    (Boolean(existingUserCheck) &&
+      String(existingUserCheck?.password_hash) !== AWAITING_SIGN_IN_PASSWORD_SENTINEL)
+  ) {
     return NextResponse.json(
       { error: 'This email address has already been used to register a member account.' },
       { status: 409 }
@@ -91,54 +104,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userId = crypto.randomUUID();
-  const profileId = crypto.randomUUID();
-  const appId = crypto.randomUUID();
+  let userId = existingUserCheck?.id || crypto.randomUUID();
 
   db.exec('BEGIN IMMEDIATE TRANSACTION;');
   try {
-    const existing = db.prepare(`SELECT 1 FROM users WHERE email = ?`).get(email);
-    if (existing) {
-      db.exec('ROLLBACK;');
-      return NextResponse.json(
-        { error: 'An account with this email already exists.' },
-        { status: 409 }
-      );
-    }
-
     db.prepare(`UPDATE verification_codes SET used_at = ? WHERE id = ?`).run(
       nowIso,
       String(codeRow.id)
     );
 
-    db.prepare(
-      `INSERT INTO users (
-         id, email, password_hash, full_name, role, gender,
-         preferred_location, email_verified, age_verified, is_active, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, 'member', 'Female', 'Uyo, Akwa Ibom', 1, 0, 1, ?, ?)`
-    ).run(userId, email, hashPassword(password), fullName, nowIso, nowIso);
-
-    db.prepare(
-      `UPDATE approved_emails
-       SET status = 'registered', used_by_user_id = ?, used_at = ?
-       WHERE id = ?`
-    ).run(userId, nowIso, String(approvedRow.id));
-
-    db.prepare(
-      `INSERT INTO member_profiles (
-         id, user_id, nickname, age, general_location, state, lga, status, created_at, updated_at
-       ) VALUES (?, ?, ?, 18, 'Uyo, Akwa Ibom', 'Akwa Ibom', 'Uyo', 'draft', ?, ?)`
-    ).run(profileId, userId, fullName.split(' ')[0] || 'Rose', nowIso, nowIso);
-
-    db.prepare(
-      `INSERT INTO private_member_details (id, user_id, updated_at) VALUES (?, ?, ?)`
-    ).run(crypto.randomUUID(), userId, nowIso);
-
-    db.prepare(
-      `INSERT INTO profile_applications (
-         id, user_id, profile_id, status, draft_json, last_saved_at, created_at, updated_at
-       ) VALUES (?, ?, ?, 'draft', '{}', ?, ?, ?)`
-    ).run(appId, userId, profileId, nowIso, nowIso, nowIso);
+    const provisioned = ensureAuthorisedMemberAccount({
+      email,
+      fullName,
+      passwordHash: hashPassword(password),
+      existingUserId: existingUserCheck?.id || null,
+      forceAuthorise: true,
+      dbOverride: db,
+    });
+    userId = provisioned.userId;
 
     db.exec('COMMIT;');
   } catch (err) {

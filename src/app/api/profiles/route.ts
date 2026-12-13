@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     maxAge,
     interest,
     sortBy,
+    includeAllAuthorisedForAdmin: ctx.isAdmin,
   });
 
   return NextResponse.json({

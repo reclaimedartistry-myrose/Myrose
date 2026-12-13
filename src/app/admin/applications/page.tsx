@@ -59,7 +59,9 @@ function AdminApplicationsContent() {
 
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [applications, setApplications] = useState<ApplicationSummary[]>([]);
-  const [awaitingList, setAwaitingList] = useState<Array<{ id: string; email: string; notes: string; created_at: string }>>([]);
+  const [awaitingList, setAwaitingList] = useState<
+    Array<{ id: string; email: string; notes: string; created_at: string; profile_id?: string | null }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const [inspected, setInspected] = useState<InspectedBundle | null>(null);
@@ -247,8 +249,9 @@ function AdminApplicationsContent() {
     { key: 'pending_review', label: 'Pending Review' },
     { key: 'corrections_requested', label: 'Corrections Requested' },
     { key: 'draft', label: 'Drafts' },
-    { key: 'awaiting_registration', label: 'Awaiting Registration' },
+    { key: 'awaiting_registration', label: 'Awaiting Sign-In' },
     { key: 'rejected', label: 'Declined' },
+    { key: 'all', label: 'All Unapproved' },
   ];
 
   return (
@@ -326,7 +329,7 @@ function AdminApplicationsContent() {
             ) : (
               <ul className="mt-4 divide-y divide-white/10 text-sm">
                 {awaitingList.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between py-3">
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <div>
                       <span className="font-mono text-xs font-semibold text-charcoal">
                         {item.email}
@@ -335,9 +338,20 @@ function AdminApplicationsContent() {
                         {item.notes || ''}
                       </span>
                     </div>
-                    <span className="text-xs text-charcoal-muted">
-                      Invited {new Date(item.created_at).toLocaleDateString()}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-charcoal-muted">
+                        Invited {new Date(item.created_at).toLocaleDateString()}
+                      </span>
+                      {item.profile_id && (
+                        <Link
+                          href={`/profiles/${item.profile_id}`}
+                          className="btn-burgundy py-1.5 px-3 text-xs"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          View Profile
+                        </Link>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -397,14 +411,24 @@ function AdminApplicationsContent() {
                           </span>
                         </td>
                         <td className="px-5 py-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openInspector(app.application_id)}
-                            className="btn-burgundy py-2 text-xs"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            Inspect Application
-                          </button>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            {app.profile_id && (
+                              <Link
+                                href={`/profiles/${app.profile_id}`}
+                                className="btn-outline-rose py-2 text-xs"
+                              >
+                                View Profile
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openInspector(app.application_id)}
+                              className="btn-burgundy py-2 text-xs"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              Inspect Application
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

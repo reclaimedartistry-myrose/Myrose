@@ -330,6 +330,13 @@ export function DiscoveryBrowser({
           </div>
         </div>
 
+        {isAdminPreview && (
+          <div className="mt-2.5 rounded-2xl border border-[#F43F6E]/45 bg-[#1B050D]/80 px-3.5 py-2 text-center text-[11px] text-[#FFE4EC]">
+            <strong className="text-white">Admin Full Rose View (Admin Eyes Only):</strong>{' '}
+            Showing all <strong className="text-white">{profiles.length}</strong> authorised Roses (Live, Awaiting Sign-In, Draft, Rejected &amp; Suspended). Tap any Rose to inspect all confidential details.
+          </div>
+        )}
+
         {isRosePeerView && (
           <div className="mt-2.5 rounded-2xl border border-[#FF85A2]/30 bg-black/25 px-3 py-2 text-center text-[11px] text-[#FFE4EC]/90">
             <strong className="text-white">Rose Peer Directory (View Only):</strong> Browse all available Roses on MY ROSE. Direct contact &amp; booking between Roses are disabled.
@@ -782,7 +789,10 @@ export function DiscoveryBrowser({
                     </h2>
                     <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
                       <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/78">
-                        {spotlightProfile.generalLocation} • VERIFIED
+                        {spotlightProfile.generalLocation} •{' '}
+                        {spotlightProfile.status === 'approved'
+                          ? 'VERIFIED'
+                          : spotlightProfile.status.replace(/_/g, ' ').toUpperCase()}
                       </span>
                       <RoseAvailabilityBadge
                         availabilityStatus={spotlightProfile.availabilityStatus}
@@ -800,8 +810,36 @@ export function DiscoveryBrowser({
                       </span>
                     </div>
                     <p className="mx-auto mt-2 line-clamp-2 max-w-xs text-xs leading-relaxed text-[#FFE4EC]/82">
-                      {spotlightProfile.shortBio}
+                      {spotlightProfile.shortBio ||
+                        (isAdminPreview
+                          ? 'Authorised Rose — profile bio not entered yet.'
+                          : '')}
                     </p>
+
+                    {isAdminPreview && spotlightProfile.adminConfidential && (
+                      <div className="mx-auto mt-2.5 max-w-xs rounded-2xl border border-[#F43F6E]/45 bg-[#1B050D]/85 px-3 py-2 text-left text-[11px] text-[#FFE4EC]">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.09em] text-[#FF9AB5]">
+                          Admin Only • Confidential Summary
+                        </p>
+                        <p className="mt-0.5 truncate">
+                          <strong className="text-white">Email:</strong>{' '}
+                          {spotlightProfile.adminConfidential.email}
+                        </p>
+                        {spotlightProfile.adminConfidential.phoneNumber && (
+                          <p className="truncate">
+                            <strong className="text-white">Phone:</strong>{' '}
+                            {spotlightProfile.adminConfidential.phoneNumber}
+                          </p>
+                        )}
+                        {(spotlightProfile.adminConfidential.legalFirstName ||
+                          spotlightProfile.adminConfidential.legalLastName) && (
+                          <p className="truncate">
+                            <strong className="text-white">Legal Name:</strong>{' '}
+                            {`${spotlightProfile.adminConfidential.legalFirstName} ${spotlightProfile.adminConfidential.legalLastName}`.trim()}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Interest Micro-Tags */}
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
@@ -823,6 +861,7 @@ export function DiscoveryBrowser({
 
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       {!isRosePeerView &&
+                        !isAdminPreview &&
                         (getLiveRoseAvailability(spotlightProfile).isAvailable ? (
                           <button
                             type="button"
@@ -843,12 +882,16 @@ export function DiscoveryBrowser({
                       <Link
                         href={`/profiles/${spotlightProfile.id}`}
                         className={
-                          isRosePeerView
+                          isRosePeerView || isAdminPreview
                             ? 'btn-burgundy px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]'
                             : 'btn-outline-rose px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em]'
                         }
                       >
-                        {isRosePeerView ? `View ${spotlightProfile.nickname}` : 'Profile'}
+                        {isAdminPreview
+                          ? `Full Profile & Details`
+                          : isRosePeerView
+                            ? `View ${spotlightProfile.nickname}`
+                            : 'Profile'}
                       </Link>
                     </div>
 
@@ -1009,7 +1052,9 @@ export function DiscoveryBrowser({
               <div className="mt-7 border-t hairline-rose pt-5 sm:mt-9 sm:pt-6">
                 <div className="mb-3 flex items-center justify-between gap-2 text-xs">
                   <span className="min-w-0 truncate font-semibold text-white/95">
-                    All Approved Roses ({filteredProfiles.length})
+                    {isAdminPreview
+                      ? `All Authorised Roses (${filteredProfiles.length})`
+                      : `All Approved Roses (${filteredProfiles.length})`}
                   </span>
                   <button
                     type="button"
@@ -1051,6 +1096,13 @@ export function DiscoveryBrowser({
                               {p.nickname}, {p.age}
                               {isSaved ? ' ♥' : ''}
                             </p>
+                            {isAdminPreview && p.status !== 'approved' && (
+                              <span className="shrink-0 rounded-full border border-amber-400/45 bg-amber-950/65 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-200">
+                                {p.status === 'awaiting_registration'
+                                  ? 'Awaiting'
+                                  : p.status.replace(/_/g, ' ')}
+                              </span>
+                            )}
                           </div>
                           <p className="truncate text-[11px] text-[#FFD4E0]/85">
                             <span className="whitespace-nowrap font-semibold text-white">

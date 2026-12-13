@@ -368,6 +368,7 @@ export async function ensureSupabaseHydrated(force = false): Promise<void> {
     }
 
     const remoteUsers = fetched.find((f) => f.table === 'users')?.rows || [];
+    const remoteProfiles = fetched.find((f) => f.table === 'member_profiles')?.rows || [];
 
     // First-ever boot on a brand-new Supabase database: seed initial admins & settings up to Supabase
     if (remoteUsers.length === 0) {
@@ -419,6 +420,26 @@ export async function ensureSupabaseHydrated(force = false): Promise<void> {
     global.__myrose_sb_version__ = remoteVersion;
     global.__myrose_sb_booted__ = true;
     global.__myrose_sb_last_check__ = Date.now();
+
+    const localProfileCount = Number(
+      (
+        db.prepare(`SELECT COUNT(*) AS cnt FROM member_profiles`).get() as
+          | { cnt: number }
+          | undefined
+      )?.cnt || 0
+    );
+    if (localProfileCount > remoteProfiles.length) {
+      await flushToSupabase(
+        [
+          'users',
+          'approved_emails',
+          'member_profiles',
+          'private_member_details',
+          'profile_applications',
+        ],
+        { skipHydrateCheck: true }
+      );
+    }
   };
 
   global.__myrose_sb_hydrating__ = run().finally(() => {

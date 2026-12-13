@@ -122,14 +122,14 @@ export async function PATCH(
 
   const appRow = db
     .prepare(
-      `SELECT pa.*, u.email, u.full_name, mp.status AS current_profile_status
+      `SELECT pa.*, u.email, u.full_name, COALESCE(pa.profile_id, mp.id) AS resolved_profile_id, mp.status AS current_profile_status
        FROM profile_applications pa
        JOIN users u ON u.id = pa.user_id
-       LEFT JOIN member_profiles mp ON mp.id = pa.profile_id
-       WHERE pa.id = ? OR pa.profile_id = ? OR pa.user_id = ?
+       LEFT JOIN member_profiles mp ON mp.user_id = pa.user_id
+       WHERE pa.id = ? OR pa.profile_id = ? OR mp.id = ? OR pa.user_id = ?
        LIMIT 1`
     )
-    .get(id, id, id) as Record<string, unknown> | undefined;
+    .get(id, id, id, id) as Record<string, unknown> | undefined;
 
   if (!appRow) {
     return NextResponse.json({ error: 'Member record not found.' }, { status: 404 });
@@ -137,7 +137,7 @@ export async function PATCH(
 
   const appId = String(appRow.id);
   const userId = String(appRow.user_id);
-  const profileId = String(appRow.profile_id);
+  const profileId = String(appRow.resolved_profile_id || appRow.profile_id);
   const memberEmail = String(appRow.email);
   const memberName = String(appRow.full_name);
   const notes = sanitizeText(body.notes, 1000);
@@ -161,6 +161,8 @@ export async function PATCH(
        SET status = 'approved', admin_notes = ?, correction_notes = NULL, reviewed_by = ?, reviewed_at = ?, updated_at = ?
        WHERE id = ?`
     ).run(notes || 'Approved by administrator.', ctx.user.id, nowIso, nowIso, appId);
+
+    db.prepare(`UPDATE users SET is_active = 1, updated_at = ? WHERE id = ?`).run(nowIso, userId);
 
     db.prepare(
       `UPDATE member_profiles

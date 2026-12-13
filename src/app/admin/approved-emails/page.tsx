@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Clock, MailPlus, Trash2, XCircle } from '@/components/PremiumIcons';
+import { CheckCircle2, Clock, Eye, MailPlus, Trash2, XCircle } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
 import { snapshotSignedVault } from '@/components/VaultPersistenceSync';
 import { showActionToast } from '@/components/ActionToast';
@@ -189,6 +190,7 @@ export default function ApprovedEmailManagementPage() {
                 <thead className="bg-warmwhite-subtle text-xs uppercase text-charcoal-secondary">
                   <tr>
                     <th className="px-6 py-3">Email Address</th>
+                    <th className="px-6 py-3">Rose Profile</th>
                     <th className="px-6 py-3">Status</th>
                     <th className="px-6 py-3">Notes</th>
                     <th className="px-6 py-3">Added</th>
@@ -199,6 +201,25 @@ export default function ApprovedEmailManagementPage() {
                   {emails.map((item) => (
                     <tr key={item.id}>
                       <td className="px-6 py-3.5 font-mono text-xs text-charcoal">{item.email}</td>
+                      <td className="px-6 py-3.5 text-xs">
+                        {item.profileId ? (
+                          <Link
+                            href={`/profiles/${item.profileId}`}
+                            className="inline-flex items-center gap-1.5 font-semibold text-[#FDA4BA] hover:text-white hover:underline"
+                          >
+                            <span>{item.profileNickname || 'Rose'}</span>
+                            {item.profileStatus && (
+                              <span className="rounded-full border border-white/15 bg-black/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#FFD4E0]">
+                                {item.profileStatus === 'awaiting_registration'
+                                  ? 'awaiting'
+                                  : item.profileStatus.replace(/_/g, ' ')}
+                              </span>
+                            )}
+                          </Link>
+                        ) : (
+                          <span className="text-charcoal-muted">—</span>
+                        )}
+                      </td>
                       <td className="px-6 py-3.5">
                         {item.status === 'registered' && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/55 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
@@ -223,7 +244,16 @@ export default function ApprovedEmailManagementPage() {
                         {new Date(item.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-3">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                          {item.profileId && item.status !== 'revoked' && (
+                            <Link
+                              href={`/profiles/${item.profileId}`}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3 py-1 text-xs font-semibold text-white transition hover:bg-[#F43F6E]"
+                            >
+                              <Eye className="h-3 w-3" />
+                              View Profile
+                            </Link>
+                          )}
                           {item.inviteUrl && item.status !== 'revoked' && (
                             <button
                               type="button"

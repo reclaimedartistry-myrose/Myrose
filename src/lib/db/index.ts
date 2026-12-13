@@ -13,6 +13,7 @@ import {
 import { NIGERIAN_LOCATIONS } from '@/lib/locations-data';
 import type {
   ActiveMembershipInfo,
+  AdminConfidentialInfo,
   AgentSupportMessage,
   ApprovedEmailRecord,
   BookingPaymentOption,
@@ -20,6 +21,7 @@ import type {
   PaymentRecord,
   PlatformSettings,
   PrivateMemberDetails,
+  ProfileStatus,
   PublicMemberProfile,
   PublicPhoto,
   RoseAvailabilityStatus,
@@ -931,6 +933,95 @@ export function expireElapsedMemberBookings(dbInstance?: DatabaseSync): void {
  * where profile status = 'approved' and owner account is active.
  * Never joins or reads `private_member_details`.
  */
+function buildAdminConfidentialInfo(
+  db: DatabaseSync,
+  userId: string
+): AdminConfidentialInfo {
+  const userRow = db
+    .prepare(
+      `SELECT email, full_name, is_active, created_at
+       FROM users
+       WHERE id = ?
+       LIMIT 1`
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+
+  const email = userRow?.email ? String(userRow.email) : '';
+  const approvedRow = db
+    .prepare(
+      `SELECT status, notes
+       FROM approved_emails
+       WHERE used_by_user_id = ? OR LOWER(TRIM(email)) = LOWER(TRIM(?))
+       ORDER BY created_at DESC
+       LIMIT 1`
+    )
+    .get(userId, email) as Record<string, unknown> | undefined;
+
+  const appRow = db
+    .prepare(
+      `SELECT id, status, submitted_at, reviewed_at, admin_notes, correction_notes
+       FROM profile_applications
+       WHERE user_id = ?
+       ORDER BY updated_at DESC
+       LIMIT 1`
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+
+  const pmd = db
+    .prepare(`SELECT * FROM private_member_details WHERE user_id = ? LIMIT 1`)
+    .get(userId) as Record<string, unknown> | undefined;
+
+  const pendingReq = db
+    .prepare(
+      `SELECT summary_text
+       FROM profile_change_requests
+       WHERE user_id = ? AND status = 'pending'
+       ORDER BY submitted_at DESC
+       LIMIT 1`
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+
+  const allConsentsSigned = Boolean(
+    pmd &&
+      Number(pmd.consent_accurate_info) === 1 &&
+      Number(pmd.consent_age_18) === 1 &&
+      Number(pmd.consent_profile_review) === 1 &&
+      Number(pmd.consent_display_photos) === 1 &&
+      Number(pmd.consent_display_public_info) === 1 &&
+      Number(pmd.consent_terms_privacy) === 1
+  );
+
+  return {
+    email,
+    accountFullName: userRow?.full_name ? String(userRow.full_name) : '',
+    isActiveAccount: userRow ? Number(userRow.is_active) === 1 : true,
+    registeredAt: userRow?.created_at ? String(userRow.created_at) : '',
+    authorisedStatus: approvedRow?.status ? String(approvedRow.status) : 'registered',
+    inviteNotes: approvedRow?.notes ? String(approvedRow.notes) : null,
+    applicationId: appRow?.id ? String(appRow.id) : null,
+    applicationStatus: appRow?.status ? String(appRow.status) : 'draft',
+    submittedAt: appRow?.submitted_at ? String(appRow.submitted_at) : null,
+    reviewedAt: appRow?.reviewed_at ? String(appRow.reviewed_at) : null,
+    adminNotes: appRow?.admin_notes ? String(appRow.admin_notes) : null,
+    correctionNotes: appRow?.correction_notes ? String(appRow.correction_notes) : null,
+    legalFirstName: pmd?.legal_first_name ? String(pmd.legal_first_name) : '',
+    legalLastName: pmd?.legal_last_name ? String(pmd.legal_last_name) : '',
+    dateOfBirth: pmd?.date_of_birth ? String(pmd.date_of_birth) : '',
+    phoneNumber: pmd?.phone_number ? String(pmd.phone_number) : '',
+    residentialAddress: pmd?.residential_address ? String(pmd.residential_address) : '',
+    emergencyContactName: pmd?.emergency_contact_name ? String(pmd.emergency_contact_name) : '',
+    emergencyContactPhone: pmd?.emergency_contact_phone ? String(pmd.emergency_contact_phone) : '',
+    emergencyContactRelationship: pmd?.emergency_contact_relationship
+      ? String(pmd.emergency_contact_relationship)
+      : '',
+    idDocumentType: pmd?.id_document_type ? String(pmd.id_document_type) : '',
+    hasIdDocumentFile: Boolean(pmd?.id_document_storage_path),
+    consentedAt: pmd?.consented_at ? String(pmd.consented_at) : null,
+    allConsentsSigned,
+    pendingChangesSummary: pendingReq?.summary_text ? String(pendingReq.summary_text) : null,
+  };
+}
+
 export function listApprovedPublicProfiles(options?: {
   viewerUserId?: string;
   search?: string;
@@ -940,14 +1031,21 @@ export function listApprovedPublicProfiles(options?: {
   interest?: string;
   sortBy?: 'recent' | 'age_asc' | 'age_desc' | 'location';
   preferredLocation?: string;
+  includeAllAuthorisedForAdmin?: boolean;
 }): PublicMemberProfile[] {
   const db = getDb();
   repairApprovedProfilesIntegrity(db);
   expireElapsedMemberBookings(db);
-  const conditions: string[] = [`mp.status = 'approved'`, `u.is_active = 1`];
+  const adminMode = Boolean(options?.includeAllAuthorisedForAdmin);
+  const conditions: string[] = adminMode
+    ? [
+        `u.role = 'member'`,
+        `LOWER(TRIM(u.email)) NOT IN (SELECT LOWER(TRIM(email)) FROM approved_emails WHERE status = 'revoked')`,
+      ]
+    : [`mp.status = 'approved'`, `u.is_active = 1`];
   const params: Array<string | number> = [];
 
-  if (options?.viewerUserId) {
+  if (!adminMode && options?.viewerUserId) {
     conditions.push(
       `mp.id NOT IN (SELECT blocked_profile_id FROM user_blocks WHERE blocker_user_id = ?)`
     );
@@ -955,8 +1053,14 @@ export function listApprovedPublicProfiles(options?: {
   }
 
   if (options?.search && options.search.trim()) {
-    conditions.push(`LOWER(mp.nickname) LIKE ?`);
-    params.push(`%${options.search.trim().toLowerCase()}%`);
+    if (adminMode) {
+      conditions.push(`(LOWER(mp.nickname) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(u.full_name) LIKE ?)`);
+      const term = `%${options.search.trim().toLowerCase()}%`;
+      params.push(term, term, term);
+    } else {
+      conditions.push(`LOWER(mp.nickname) LIKE ?`);
+      params.push(`%${options.search.trim().toLowerCase()}%`);
+    }
   }
 
   if (options?.location && options.location !== 'all' && options.location.trim()) {
@@ -986,7 +1090,17 @@ export function listApprovedPublicProfiles(options?: {
     params.push(`%${options.interest.trim().toLowerCase()}%`);
   }
 
-  let orderClause = `mp.approved_at DESC, mp.created_at DESC`;
+  let orderClause = adminMode
+    ? `CASE mp.status
+         WHEN 'approved' THEN 0
+         WHEN 'pending_review' THEN 1
+         WHEN 'draft' THEN 2
+         WHEN 'awaiting_registration' THEN 3
+         WHEN 'suspended' THEN 4
+         WHEN 'rejected' THEN 5
+         ELSE 6
+       END ASC, mp.approved_at DESC, mp.created_at DESC`
+    : `mp.approved_at DESC, mp.created_at DESC`;
   if (options?.sortBy === 'age_asc') {
     orderClause = `mp.age ASC, mp.approved_at DESC`;
   } else if (options?.sortBy === 'age_desc') {
@@ -1012,14 +1126,22 @@ export function listApprovedPublicProfiles(options?: {
 
   const rows = db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
   const photoStmt = db.prepare(
-    `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
-     FROM member_photos
-     WHERE profile_id = ? AND approval_status = 'approved'
-     ORDER BY is_primary DESC, display_order ASC`
+    adminMode
+      ? `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+         FROM member_photos
+         WHERE profile_id = ?
+         ORDER BY is_primary DESC,
+                  CASE approval_status WHEN 'approved' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END ASC,
+                  display_order ASC`
+      : `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+         FROM member_photos
+         WHERE profile_id = ? AND approval_status = 'approved'
+         ORDER BY is_primary DESC, display_order ASC`
   );
 
   return rows.map((row) => {
     const profileId = String(row.id);
+    const userId = String(row.user_id);
     const photos = (photoStmt.all(profileId) as Array<Record<string, unknown>>).map((p) => ({
       id: String(p.id),
       photoUrl: String(p.photo_url),
@@ -1031,6 +1153,8 @@ export function listApprovedPublicProfiles(options?: {
       displayOrder: Number(p.display_order),
     }));
     const firstImage = photos.find((p) => p.mediaType !== 'video');
+    const rawPrimary = row.primary_photo_url ? String(row.primary_photo_url).trim() : '';
+    const primaryPhotoUrl = firstImage?.photoUrl || rawPrimary || '/images/center-rose.webp?v=3';
     const shortTimePriceNgn = clampShortTimePrice(row.short_time_price_ngn ?? row.price_tag_ngn);
     const overnightPriceNgn = clampOvernightPrice(row.overnight_price_ngn);
     const liveAvail = getLiveRoseAvailability({
@@ -1040,9 +1164,9 @@ export function listApprovedPublicProfiles(options?: {
       bookedUntil: row.booked_until ? String(row.booked_until) : null,
     });
 
-    return {
+    const mapped: PublicMemberProfile = {
       id: profileId,
-      userId: String(row.user_id),
+      userId,
       nickname: String(row.nickname),
       age: Number(row.age),
       generalLocation: String(row.general_location),
@@ -1063,49 +1187,86 @@ export function listApprovedPublicProfiles(options?: {
       personality: String(row.personality),
       connectionPreference: String(row.connection_preference),
       languages: safeJsonArray(row.languages_json),
-      primaryPhotoUrl: firstImage?.photoUrl || String(row.primary_photo_url),
+      primaryPhotoUrl,
       galleryPhotos: photos,
       isVerified: Number(row.is_verified) === 1,
-      status: 'approved',
+      status: adminMode ? (String(row.status) as ProfileStatus) : 'approved',
       approvedAt: row.approved_at ? String(row.approved_at) : null,
     };
+
+    if (adminMode) {
+      mapped.adminConfidential = buildAdminConfidentialInfo(db, userId);
+    }
+
+    return mapped;
   });
 }
 
 export function getApprovedPublicProfileById(
   profileId: string,
-  viewerUserId?: string
+  viewerUserId?: string,
+  options?: { includeAllAuthorisedForAdmin?: boolean }
 ): (PublicMemberProfile & { isBlockedByViewer: boolean }) | null {
   const db = getDb();
   repairApprovedProfilesIntegrity(db);
   expireElapsedMemberBookings(db);
-  const row = db
-    .prepare(
-      `SELECT
-         mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
-         mp.state, mp.lga, mp.price_tag_ngn, mp.short_time_price_ngn, mp.overnight_price_ngn,
-         mp.availability_status, mp.booked_hours, mp.booked_at, mp.booked_until,
-         mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
-         mp.hobbies_json, mp.personality, mp.connection_preference,
-         mp.languages_json, mp.primary_photo_url, mp.is_verified,
-         mp.status, mp.approved_at
-       FROM member_profiles mp
-       JOIN users u ON u.id = mp.user_id
-       WHERE mp.id = ? AND mp.status = 'approved' AND u.is_active = 1`
-    )
-    .get(profileId) as Record<string, unknown> | undefined;
+  const adminMode = Boolean(options?.includeAllAuthorisedForAdmin);
+  const row = (
+    adminMode
+      ? db
+          .prepare(
+            `SELECT
+               mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
+               mp.state, mp.lga, mp.price_tag_ngn, mp.short_time_price_ngn, mp.overnight_price_ngn,
+               mp.availability_status, mp.booked_hours, mp.booked_at, mp.booked_until,
+               mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
+               mp.hobbies_json, mp.personality, mp.connection_preference,
+               mp.languages_json, mp.primary_photo_url, mp.is_verified,
+               mp.status, mp.approved_at
+             FROM member_profiles mp
+             JOIN users u ON u.id = mp.user_id
+             WHERE (mp.id = ? OR mp.user_id = ?) AND u.role = 'member'
+             LIMIT 1`
+          )
+          .get(profileId, profileId)
+      : db
+          .prepare(
+            `SELECT
+               mp.id, mp.user_id, mp.nickname, mp.age, mp.general_location,
+               mp.state, mp.lga, mp.price_tag_ngn, mp.short_time_price_ngn, mp.overnight_price_ngn,
+               mp.availability_status, mp.booked_hours, mp.booked_at, mp.booked_until,
+               mp.views_count, mp.short_bio, mp.about_me, mp.interests_json,
+               mp.hobbies_json, mp.personality, mp.connection_preference,
+               mp.languages_json, mp.primary_photo_url, mp.is_verified,
+               mp.status, mp.approved_at
+             FROM member_profiles mp
+             JOIN users u ON u.id = mp.user_id
+             WHERE mp.id = ? AND mp.status = 'approved' AND u.is_active = 1`
+          )
+          .get(profileId)
+  ) as Record<string, unknown> | undefined;
 
   if (!row) return null;
+
+  const resolvedProfileId = String(row.id);
+  const userId = String(row.user_id);
 
   const photos = (
     db
       .prepare(
-        `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
-         FROM member_photos
-         WHERE profile_id = ? AND approval_status = 'approved'
-         ORDER BY is_primary DESC, display_order ASC`
+        adminMode
+          ? `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+             FROM member_photos
+             WHERE profile_id = ?
+             ORDER BY is_primary DESC,
+                      CASE approval_status WHEN 'approved' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END ASC,
+                      display_order ASC`
+          : `SELECT id, photo_url, poster_url, media_type, file_size_bytes, is_primary, approval_status, display_order
+             FROM member_photos
+             WHERE profile_id = ? AND approval_status = 'approved'
+             ORDER BY is_primary DESC, display_order ASC`
       )
-      .all(profileId) as Array<Record<string, unknown>>
+      .all(resolvedProfileId) as Array<Record<string, unknown>>
   ).map((p) => ({
     id: String(p.id),
     photoUrl: String(p.photo_url),
@@ -1117,6 +1278,8 @@ export function getApprovedPublicProfileById(
     displayOrder: Number(p.display_order),
   }));
   const firstImage = photos.find((p) => p.mediaType !== 'video');
+  const rawPrimary = row.primary_photo_url ? String(row.primary_photo_url).trim() : '';
+  const primaryPhotoUrl = firstImage?.photoUrl || rawPrimary || '/images/center-rose.webp?v=3';
 
   let isBlockedByViewer = false;
   if (viewerUserId) {
@@ -1124,7 +1287,7 @@ export function getApprovedPublicProfileById(
       .prepare(
         `SELECT 1 FROM user_blocks WHERE blocker_user_id = ? AND blocked_profile_id = ?`
       )
-      .get(viewerUserId, profileId);
+      .get(viewerUserId, resolvedProfileId);
     isBlockedByViewer = Boolean(blk);
   }
 
@@ -1137,9 +1300,9 @@ export function getApprovedPublicProfileById(
     bookedUntil: row.booked_until ? String(row.booked_until) : null,
   });
 
-  return {
-    id: String(row.id),
-    userId: String(row.user_id),
+  const result: PublicMemberProfile & { isBlockedByViewer: boolean } = {
+    id: resolvedProfileId,
+    userId,
     nickname: String(row.nickname),
     age: Number(row.age),
     generalLocation: String(row.general_location),
@@ -1160,13 +1323,19 @@ export function getApprovedPublicProfileById(
     personality: String(row.personality),
     connectionPreference: String(row.connection_preference),
     languages: safeJsonArray(row.languages_json),
-    primaryPhotoUrl: firstImage?.photoUrl || String(row.primary_photo_url),
+    primaryPhotoUrl,
     galleryPhotos: photos,
     isVerified: Number(row.is_verified) === 1,
-    status: 'approved',
+    status: adminMode ? (String(row.status) as ProfileStatus) : 'approved',
     approvedAt: row.approved_at ? String(row.approved_at) : null,
     isBlockedByViewer,
   };
+
+  if (adminMode) {
+    result.adminConfidential = buildAdminConfidentialInfo(db, userId);
+  }
+
+  return result;
 }
 
 export function getPrivateMemberDetailsForAdminOrSelf(
@@ -1204,11 +1373,19 @@ export function getPrivateMemberDetailsForAdminOrSelf(
 
 export function listApprovedEmails(): ApprovedEmailRecord[] {
   const db = getDb();
+  repairApprovedProfilesIntegrity(db);
   const rows = db
     .prepare(
-      `SELECT ae.*, u.email AS added_by_email
+      `SELECT
+         ae.*,
+         u.email AS added_by_email,
+         mp.id AS profile_id,
+         mp.nickname AS profile_nickname,
+         mp.status AS profile_status
        FROM approved_emails ae
        LEFT JOIN users u ON u.id = ae.added_by
+       LEFT JOIN users mu ON (mu.id = ae.used_by_user_id OR LOWER(TRIM(mu.email)) = LOWER(TRIM(ae.email)))
+       LEFT JOIN member_profiles mp ON mp.user_id = mu.id
        ORDER BY ae.created_at DESC`
     )
     .all() as Array<Record<string, unknown>>;
@@ -1222,6 +1399,9 @@ export function listApprovedEmails(): ApprovedEmailRecord[] {
     usedByUserId: r.used_by_user_id ? String(r.used_by_user_id) : null,
     usedAt: r.used_at ? String(r.used_at) : null,
     createdAt: String(r.created_at),
+    profileId: r.profile_id ? String(r.profile_id) : null,
+    profileNickname: r.profile_nickname ? String(r.profile_nickname) : null,
+    profileStatus: r.profile_status ? (String(r.profile_status) as ProfileStatus) : null,
   }));
 }
 
@@ -1674,16 +1854,21 @@ export function isEmailAuthorisedForMember(email: string, dbOverride?: DatabaseS
   return Boolean(memberUser?.id);
 }
 
+export const AWAITING_SIGN_IN_PASSWORD_SENTINEL = '__AWAITING_FIRST_SIGN_IN__';
+
 export function ensureAuthorisedMemberAccount(opts: {
   email: string;
   fullName?: string | null;
   passwordHash?: string | null;
   existingUserId?: string | null;
   forceAuthorise?: boolean;
+  keepAwaitingRegistration?: boolean;
+  dbOverride?: DatabaseSync;
 }): { userId: string; profileId: string; appStatus: string } {
-  const db = getDb();
+  const db = opts.dbOverride || getDb();
   const normalizedEmail = opts.email.toLowerCase().trim();
   const nowIso = new Date().toISOString();
+  const keepAwaiting = Boolean(opts.keepAwaitingRegistration);
 
   const fallbackName = (() => {
     const raw = (opts.fullName || '').trim();
@@ -1716,14 +1901,18 @@ export function ensureAuthorisedMemberAccount(opts: {
 
   if (!userRow) {
     const passHash =
-      opts.passwordHash || hashPassword(crypto.randomBytes(24).toString('hex'));
+      opts.passwordHash ||
+      (keepAwaiting
+        ? AWAITING_SIGN_IN_PASSWORD_SENTINEL
+        : hashPassword(crypto.randomBytes(24).toString('hex')));
+    const emailVerifiedFlag = keepAwaiting ? 0 : 1;
     db.prepare(
       `INSERT INTO users (
          id, email, password_hash, full_name, role, gender, date_of_birth,
          preferred_location, email_verified, age_verified, age_verified_at,
          is_active, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, 'member', 'Female', '1999-01-01', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
-    ).run(userId, normalizedEmail, passHash, fallbackName, nowIso, nowIso, nowIso);
+       ) VALUES (?, ?, ?, ?, 'member', 'Female', '1999-01-01', 'Uyo, Akwa Ibom', ?, 1, ?, 1, ?, ?)`
+    ).run(userId, normalizedEmail, passHash, fallbackName, emailVerifiedFlag, nowIso, nowIso, nowIso);
   } else if (String(userRow.role) !== 'admin') {
     const nextName =
       opts.fullName && opts.fullName.trim().length >= 2
@@ -1749,7 +1938,7 @@ export function ensureAuthorisedMemberAccount(opts: {
              updated_at = ?
          WHERE id = ?`
       ).run(normalizedEmail, opts.passwordHash, nextName, nextGender, nowIso, nowIso, userId);
-    } else {
+    } else if (!keepAwaiting) {
       db.prepare(
         `UPDATE users
          SET email = ?,
@@ -1763,6 +1952,15 @@ export function ensureAuthorisedMemberAccount(opts: {
              updated_at = ?
          WHERE id = ?`
       ).run(normalizedEmail, nextName, nextGender, nowIso, nowIso, userId);
+    } else {
+      db.prepare(
+        `UPDATE users
+         SET email = ?,
+             role = 'member',
+             gender = ?,
+             updated_at = ?
+         WHERE id = ?`
+      ).run(normalizedEmail, nextGender, nowIso, userId);
     }
   }
 
@@ -1771,13 +1969,21 @@ export function ensureAuthorisedMemberAccount(opts: {
     .get(normalizedEmail) as { id: string; status: string } | undefined;
 
   if (approvedRow && approvedRow.status !== 'revoked') {
-    db.prepare(
-      `UPDATE approved_emails
-       SET status = 'registered',
-           used_by_user_id = ?,
-           used_at = COALESCE(used_at, ?)
-       WHERE id = ?`
-    ).run(userId, nowIso, approvedRow.id);
+    if (keepAwaiting && approvedRow.status === 'awaiting_registration') {
+      db.prepare(
+        `UPDATE approved_emails
+         SET used_by_user_id = COALESCE(used_by_user_id, ?)
+         WHERE id = ?`
+      ).run(userId, approvedRow.id);
+    } else {
+      db.prepare(
+        `UPDATE approved_emails
+         SET status = 'registered',
+             used_by_user_id = ?,
+             used_at = COALESCE(used_at, ?)
+         WHERE id = ?`
+      ).run(userId, nowIso, approvedRow.id);
+    }
   } else if (!approvedRow && opts.forceAuthorise) {
     db.prepare(
       `INSERT INTO approved_emails (id, email, notes, status, used_by_user_id, used_at, created_at)
@@ -1789,15 +1995,21 @@ export function ensureAuthorisedMemberAccount(opts: {
     .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
     .get(userId) as { id: string; status: string } | undefined;
 
+  const initialStatus = keepAwaiting ? 'awaiting_registration' : 'draft';
   let profileId = profileRow ? String(profileRow.id) : crypto.randomUUID();
   if (!profileRow) {
     db.prepare(
       `INSERT INTO member_profiles (
          id, user_id, nickname, age, general_location, state, lga,
          price_tag_ngn, short_time_price_ngn, overnight_price_ngn,
-         availability_status, status, created_at, updated_at
-       ) VALUES (?, ?, ?, 21, 'Uyo, Akwa Ibom', 'Akwa Ibom', 'Uyo', 30000, 30000, 80000, 'available', 'draft', ?, ?)`
-    ).run(profileId, userId, defaultNickname, nowIso, nowIso);
+         primary_photo_url, availability_status, status, created_at, updated_at
+       ) VALUES (?, ?, ?, 21, 'Uyo, Akwa Ibom', 'Akwa Ibom', 'Uyo', 30000, 30000, 80000, '/images/center-rose.webp?v=3', 'available', ?, ?, ?)`
+    ).run(profileId, userId, defaultNickname, initialStatus, nowIso, nowIso);
+  } else if (!keepAwaiting && String(profileRow.status) === 'awaiting_registration') {
+    db.prepare(
+      `UPDATE member_profiles SET status = 'draft', updated_at = ? WHERE id = ?`
+    ).run(nowIso, profileId);
+    profileRow = { id: profileId, status: 'draft' };
   }
 
   const privateRow = db
@@ -1814,13 +2026,22 @@ export function ensureAuthorisedMemberAccount(opts: {
     .prepare(`SELECT id, status FROM profile_applications WHERE user_id = ? LIMIT 1`)
     .get(userId) as { id: string; status: string } | undefined;
 
-  let appStatus = appRow ? String(appRow.status) : profileRow ? String(profileRow.status) : 'draft';
+  let appStatus = appRow
+    ? String(appRow.status)
+    : profileRow
+      ? String(profileRow.status)
+      : initialStatus;
   if (!appRow) {
     db.prepare(
       `INSERT INTO profile_applications (
          id, user_id, profile_id, status, draft_json, last_saved_at, created_at, updated_at
        ) VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`
     ).run(crypto.randomUUID(), userId, profileId, appStatus, nowIso, nowIso, nowIso);
+  } else if (!keepAwaiting && appStatus === 'awaiting_registration') {
+    db.prepare(
+      `UPDATE profile_applications SET status = 'draft', updated_at = ? WHERE id = ?`
+    ).run(nowIso, appRow.id);
+    appStatus = 'draft';
   }
 
   return { userId, profileId, appStatus };
@@ -1829,6 +2050,29 @@ export function ensureAuthorisedMemberAccount(opts: {
 export function repairApprovedProfilesIntegrity(dbOverride?: DatabaseSync): void {
   const db = dbOverride || getDb();
   const nowIso = new Date().toISOString();
+
+  // Ensure every non-revoked authorised Rose email has a provisioned profile shell
+  // so Administrators can inspect her profile immediately, even while awaiting first sign-in.
+  const unprovisionedAuthorised = db
+    .prepare(
+      `SELECT ae.email, ae.status, ae.used_by_user_id
+       FROM approved_emails ae
+       LEFT JOIN users u ON (u.id = ae.used_by_user_id OR LOWER(TRIM(u.email)) = LOWER(TRIM(ae.email)))
+       LEFT JOIN member_profiles mp ON mp.user_id = u.id
+       WHERE ae.status != 'revoked' AND mp.id IS NULL`
+    )
+    .all() as Array<{ email: string; status: string; used_by_user_id: string | null }>;
+
+  for (const row of unprovisionedAuthorised) {
+    const emailNorm = String(row.email || '').toLowerCase().trim();
+    if (!emailNorm || isConfiguredAdminEmail(emailNorm)) continue;
+    ensureAuthorisedMemberAccount({
+      email: emailNorm,
+      existingUserId: row.used_by_user_id || null,
+      keepAwaitingRegistration: String(row.status) === 'awaiting_registration',
+      dbOverride: db,
+    });
+  }
 
   // Never allow an approved profile (either approved_at set or application approved)
   // to fall back into 'draft' or 'pending_review' unless explicitly suspended or rejected.

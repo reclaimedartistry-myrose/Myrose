@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
+import { AWAITING_SIGN_IN_PASSWORD_SENTINEL, getDb } from '@/lib/db';
 import { checkRateLimit, generateOtpCode, generateSecureToken } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
 import {
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   const approvedRow = db
-    .prepare(`SELECT * FROM approved_emails WHERE email = ? LIMIT 1`)
+    .prepare(`SELECT * FROM approved_emails WHERE lower(trim(email)) = ? LIMIT 1`)
     .get(email) as Record<string, unknown> | undefined;
 
   if (!approvedRow || String(approvedRow.status) === 'revoked') {
@@ -45,14 +45,15 @@ export async function POST(req: NextRequest) {
   }
 
   const existingUser = db
-    .prepare(`SELECT id FROM users WHERE email = ? LIMIT 1`)
-    .get(email);
+    .prepare(`SELECT id, password_hash FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(email) as { id: string; password_hash: string } | undefined;
 
-  if (
+  const isAlreadyClaimed =
     String(approvedRow.status) === 'registered' ||
-    approvedRow.used_by_user_id ||
-    existingUser
-  ) {
+    (Boolean(existingUser) &&
+      String(existingUser?.password_hash) !== AWAITING_SIGN_IN_PASSWORD_SENTINEL);
+
+  if (isAlreadyClaimed) {
     return NextResponse.json(
       {
         authorised: false,

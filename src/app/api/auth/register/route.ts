@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  AWAITING_SIGN_IN_PASSWORD_SENTINEL,
   ensureAuthorisedMemberAccount,
   getDb,
   isConfiguredAdminEmail,
@@ -102,7 +103,15 @@ export async function POST(req: NextRequest) {
       | undefined;
 
     if (isAuthorisedMember) {
-      if (existing && !verifyPassword(password, String(existing.password_hash))) {
+      const isAwaitingFirstSignIn =
+        Boolean(existing) &&
+        String(existing?.password_hash) === AWAITING_SIGN_IN_PASSWORD_SENTINEL;
+
+      if (
+        existing &&
+        !isAwaitingFirstSignIn &&
+        !verifyPassword(password, String(existing.password_hash))
+      ) {
         return NextResponse.json(
           {
             error:
@@ -112,7 +121,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const passwordHash = existing ? undefined : hashPassword(password);
+      const passwordHash =
+        !existing || isAwaitingFirstSignIn ? hashPassword(password) : undefined;
       const provisioned = ensureAuthorisedMemberAccount({
         email: normalizedEmail,
         fullName: sanitizeText(fullName, 120),

@@ -58,8 +58,40 @@ export type BookingDurationType = 'short_time' | 'overnight';
 export type RoseAvailabilityStatus = 'available' | 'booked';
 
 /**
- * Strictly public member profile representation.
- * Never includes residential address, private phone, legal name, email, or ID documents.
+ * Strictly administrative dossier attached ONLY when the viewer is a verified Administrator.
+ * Never queried or serialized for customers, guests, or peer Rose members.
+ */
+export interface AdminConfidentialInfo {
+  email: string;
+  accountFullName: string;
+  isActiveAccount: boolean;
+  registeredAt: string;
+  authorisedStatus: string;
+  inviteNotes: string | null;
+  applicationId: string | null;
+  applicationStatus: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  adminNotes: string | null;
+  correctionNotes: string | null;
+  legalFirstName: string;
+  legalLastName: string;
+  dateOfBirth: string;
+  phoneNumber: string;
+  residentialAddress: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  emergencyContactRelationship: string;
+  idDocumentType: string;
+  hasIdDocumentFile: boolean;
+  consentedAt: string | null;
+  allConsentsSigned: boolean;
+  pendingChangesSummary: string | null;
+}
+
+/**
+ * Strictly public member profile representation (plus optional adminConfidential ONLY for Admins).
+ * Never includes residential address, private phone, legal name, email, or ID documents for non-admins.
  */
 export interface PublicMemberProfile {
   id: string;
@@ -89,6 +121,7 @@ export interface PublicMemberProfile {
   isVerified: boolean;
   status: ProfileStatus;
   approvedAt: string | null;
+  adminConfidential?: AdminConfidentialInfo;
 }
 
 export type BookingPaymentOption =
@@ -171,6 +204,9 @@ export interface ApprovedEmailRecord {
   usedAt: string | null;
   createdAt: string;
   inviteUrl?: string;
+  profileId?: string | null;
+  profileNickname?: string | null;
+  profileStatus?: ProfileStatus | null;
 }
 
 export interface PlatformSettings {

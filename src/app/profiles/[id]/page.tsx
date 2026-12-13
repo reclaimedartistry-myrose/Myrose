@@ -18,8 +18,11 @@ import {
 import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
 import { ProfileGalleryAndSafety } from '@/components/ProfileDetailActions';
 import { ProfileBookingCard } from '@/components/ProfileBookingCard';
+import { AdminRoseConfidentialPanel } from '@/components/AdminRoseConfidentialPanel';
 import { MembershipCountdown } from '@/components/MembershipCountdown';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
+
+export const dynamic = 'force-dynamic';
 
 export default async function MemberProfileDetailPage({
   params,
@@ -54,7 +57,8 @@ export default async function MemberProfileDetailPage({
 
   const profile = getApprovedPublicProfileById(
     id,
-    isRosePeerView ? undefined : ctx.user.id
+    ctx.isAdmin || isRosePeerView ? undefined : ctx.user.id,
+    { includeAllAuthorisedForAdmin: ctx.isAdmin }
   );
   if (!profile) {
     notFound();
@@ -66,8 +70,9 @@ export default async function MemberProfileDetailPage({
   }
 
   const allProfiles = listApprovedPublicProfiles({
-    viewerUserId: isRosePeerView ? undefined : ctx.user.id,
+    viewerUserId: ctx.isAdmin || isRosePeerView ? undefined : ctx.user.id,
     preferredLocation: ctx.user.preferredLocation,
+    includeAllAuthorisedForAdmin: ctx.isAdmin,
   });
   const currentIdx = allProfiles.findIndex((p) => p.id === profile.id);
   const prevProfile =
@@ -149,11 +154,19 @@ export default async function MemberProfileDetailPage({
                 <Heart className="h-4 w-4 fill-white text-white" />
               </h1>
               <p className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-[#FFD4E0]/80">
-                {profile.lga}, {profile.state} • Verified Member
+                {profile.lga}, {profile.state} •{' '}
+                {profile.status === 'approved'
+                  ? 'Verified Member'
+                  : `Admin View (${profile.status.replace(/_/g, ' ')})`}
               </p>
             </div>
 
-            {isRosePeerView ? (
+            {ctx.isAdmin && profile.adminConfidential ? (
+              <AdminRoseConfidentialPanel
+                profile={profile}
+                confidential={profile.adminConfidential}
+              />
+            ) : isRosePeerView ? (
               <div className="mt-4 rounded-2xl border border-[#FF85A2]/35 bg-black/30 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -196,21 +209,24 @@ export default async function MemberProfileDetailPage({
                   Location • Age • Status
                 </p>
                 <p className="mt-0.5 text-xs text-[#FFD4E0]/85">
-                  {profile.generalLocation} • {profile.age} Years Old • Identity Verified
+                  {profile.generalLocation} • {profile.age} Years Old •{' '}
+                  {profile.status === 'approved'
+                    ? 'Identity Verified'
+                    : profile.status.replace(/_/g, ' ')}
                 </p>
               </div>
 
               <div>
                 <p className="text-[11px] font-semibold text-white/90">Introduction</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-[#FFE4EC]/85">
-                  {profile.shortBio}
+                  {profile.shortBio || 'Not entered by Rose yet.'}
                 </p>
               </div>
 
               <div>
                 <p className="text-[11px] font-semibold text-white/90">About Me</p>
                 <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#FFD4E0]/78">
-                  {profile.aboutMe}
+                  {profile.aboutMe || 'Not entered by Rose yet.'}
                 </p>
               </div>
 
@@ -218,13 +234,13 @@ export default async function MemberProfileDetailPage({
                 <div>
                   <p className="text-[11px] font-semibold text-white/90">Personality</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
-                    {profile.personality}
+                    {profile.personality || 'Not entered yet.'}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-white/90">Companionship Style</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#FFD4E0]/78">
-                    {profile.connectionPreference}
+                    {profile.connectionPreference || 'Not entered yet.'}
                   </p>
                 </div>
               </div>
@@ -232,11 +248,17 @@ export default async function MemberProfileDetailPage({
               <div className="border-t hairline-rose pt-4">
                 <p className="text-[11px] font-semibold text-white/90">Interests &amp; Leisure</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {[...profile.interests, ...profile.hobbies].map((item) => (
-                    <span key={item} className="velvet-pill px-3 py-1 text-[11px]">
-                      {item}
+                  {[...profile.interests, ...profile.hobbies].length > 0 ? (
+                    [...profile.interests, ...profile.hobbies].map((item) => (
+                      <span key={item} className="velvet-pill px-3 py-1 text-[11px]">
+                        {item}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-xs text-[#FFD4E0]/65">
+                      No interests selected yet.
                     </span>
-                  ))}
+                  )}
                 </div>
               </div>
 

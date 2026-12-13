@@ -6,13 +6,17 @@ import {
   BadgeCheck,
   Clock,
   CreditCard,
+  Eye,
+  Lock,
   MailPlus,
   ShieldAlert,
   Users,
 } from '@/components/PremiumIcons';
 import { getAuthContext } from '@/lib/auth';
-import { getDb, getPlatformSettings } from '@/lib/db';
+import { getDb, getPlatformSettings, listApprovedPublicProfiles } from '@/lib/db';
 import { AdminNav } from '@/components/AdminNav';
+
+export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
   const ctx = await getAuthContext();
@@ -22,6 +26,9 @@ export default async function AdminDashboardPage() {
 
   const db = getDb();
   const settings = getPlatformSettings();
+  const authorisedRoses = listApprovedPublicProfiles({
+    includeAllAuthorisedForAdmin: true,
+  });
   const nowIso = new Date().toISOString();
 
   const val = (sql: string, ...p: Array<string | number>) =>
@@ -98,14 +105,14 @@ export default async function AdminDashboardPage() {
 
           <Link href="/admin/profiles" className="card-rose p-5 hover:border-burgundy-300">
             <div className="flex items-center justify-between text-xs font-semibold text-charcoal-secondary">
-              <span>Approved Profiles</span>
+              <span>Authorised Rose Profiles</span>
               <BadgeCheck className="h-4 w-4 text-emerald-300" />
             </div>
             <p className="mt-2 text-2xl sm:text-4xl font-bold tabular-nums text-charcoal">
-              {approvedProfiles}
+              {authorisedRoses.length}
             </p>
             <p className="mt-1 text-xs text-charcoal-muted">
-              {awaitingEmails} pre-approved emails awaiting signup
+              {approvedProfiles} live • {awaitingEmails} awaiting first sign-in
             </p>
           </Link>
 
@@ -132,6 +139,94 @@ export default async function AdminDashboardPage() {
             </p>
             <p className="mt-1 text-xs text-burgundy-700">Open full analytics →</p>
           </Link>
+        </div>
+
+        {/* Authorised Roses Roster (Admin Only) */}
+        <div className="card-rose mt-8 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F43F6E]/45 bg-[#260711] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.09em] text-[#FFE4EC]">
+                <Lock className="h-3 w-3 text-[#FF85A2]" />
+                Admin Eyes Only
+              </div>
+              <h2 className="mt-1.5 text-lg font-bold text-charcoal sm:text-2xl">
+                All Authorised Roses ({authorisedRoses.length})
+              </h2>
+              <p className="text-xs text-charcoal-secondary">
+                Open any authorised Rose&apos;s full profile and private identity dossier below.
+              </p>
+            </div>
+            <Link
+              href="/admin/profiles"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-burgundy-700 hover:underline"
+            >
+              Manage all Rose profiles <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+            </Link>
+          </div>
+
+          {authorisedRoses.length === 0 ? (
+            <p className="mt-4 rounded-2xl bg-warmwhite-subtle p-5 text-sm text-charcoal-secondary">
+              No authorised Roses yet. Authorise a candidate email to create her profile.
+            </p>
+          ) : (
+            <div className="mt-4 divide-y divide-white/10">
+              {authorisedRoses.map((rose) => {
+                const conf = rose.adminConfidential;
+                const legalName = conf
+                  ? `${conf.legalFirstName} ${conf.legalLastName}`.trim()
+                  : '';
+                return (
+                  <div
+                    key={rose.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={rose.primaryPhotoUrl || '/images/center-rose.webp?v=3'}
+                        alt={rose.nickname}
+                        className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#F43F6E]/40"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-bold text-charcoal">
+                            {rose.nickname}, {rose.age}
+                          </p>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              rose.status === 'approved'
+                                ? 'bg-emerald-950/70 text-emerald-300'
+                                : rose.status === 'awaiting_registration'
+                                  ? 'bg-sky-950/70 text-sky-200'
+                                  : rose.status === 'rejected' || rose.status === 'suspended'
+                                    ? 'bg-rose-950/70 text-rose-300'
+                                    : 'bg-amber-950/70 text-amber-200'
+                            }`}
+                          >
+                            {rose.status === 'awaiting_registration'
+                              ? 'Awaiting Sign-In'
+                              : rose.status.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-charcoal-secondary">
+                          {conf?.email || '—'}
+                          {legalName ? ` • ${legalName}` : ''}
+                          {conf?.phoneNumber ? ` • ${conf.phoneNumber}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/profiles/${rose.id}`}
+                      className="btn-burgundy shrink-0 py-2 px-4 text-xs"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View Profile &amp; Details
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">

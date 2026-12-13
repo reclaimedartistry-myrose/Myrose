@@ -36,7 +36,8 @@ export async function GET(
   const { id } = await context.params;
   const profile = getApprovedPublicProfileById(
     id,
-    ctx.user.role === 'member' ? undefined : ctx.user.id
+    ctx.isAdmin || ctx.user.role === 'member' ? undefined : ctx.user.id,
+    { includeAllAuthorisedForAdmin: ctx.isAdmin }
   );
   if (!profile) {
     return NextResponse.json({ error: 'Profile not found or unavailable.' }, { status: 404 });

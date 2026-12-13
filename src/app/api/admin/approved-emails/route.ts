@@ -87,18 +87,27 @@ export async function POST(req: NextRequest) {
     ).run(recordId, email, notes || null, ctx.user.id, nowIso);
   }
 
-  // If this person already signed in earlier (e.g. created as a customer), immediately upgrade
-  // their account to a Rose Member and provision their profile & application right now!
+  // Immediately provision (or upgrade) her Rose Member account & profile shell so
+  // Administrators can view her profile right away — even before she completes first sign-in.
   const existingUser = db
-    .prepare(`SELECT id, full_name, role FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
-    .get(email) as { id: string; full_name?: string; role: string } | undefined;
+    .prepare(`SELECT id, full_name, role, password_hash FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+    .get(email) as
+    | { id: string; full_name?: string; role: string; password_hash?: string }
+    | undefined;
 
-  if (existingUser && existingUser.role !== 'admin') {
+  const hasSignedInBefore = Boolean(
+    existingUser &&
+      existingUser.role !== 'admin' &&
+      String(existingUser.password_hash || '') !== '__AWAITING_FIRST_SIGN_IN__'
+  );
+
+  if (!existingUser || existingUser.role !== 'admin') {
     ensureAuthorisedMemberAccount({
       email,
-      fullName: existingUser.full_name || null,
-      existingUserId: existingUser.id,
-      forceAuthorise: true,
+      fullName: existingUser?.full_name || null,
+      existingUserId: existingUser?.id || null,
+      forceAuthorise: hasSignedInBefore,
+      keepAwaitingRegistration: !hasSignedInBefore && String(existing?.status || '') !== 'registered',
     });
   }
 

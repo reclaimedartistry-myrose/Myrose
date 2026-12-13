@@ -50,6 +50,7 @@ export default async function DiscoverPage({
   const profiles = listApprovedPublicProfiles({
     viewerUserId: ctx.isAdmin || isRosePeerView ? undefined : ctx.user.id,
     preferredLocation: ctx.user.preferredLocation,
+    includeAllAuthorisedForAdmin: ctx.isAdmin,
   });
   const locations = getAllLocations();
 
