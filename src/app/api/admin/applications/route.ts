@@ -17,9 +17,9 @@ export async function GET(req: NextRequest) {
     .prepare(
       `SELECT
          pa.id AS application_id,
-         pa.user_id,
-         pa.profile_id,
-         pa.status AS application_status,
+         u.id AS user_id,
+         COALESCE(mp.id, pa.profile_id) AS profile_id,
+         COALESCE(pa.status, mp.status) AS application_status,
          pa.admin_notes,
          pa.correction_notes,
          pa.submitted_at,
@@ -47,20 +47,21 @@ export async function GET(req: NextRequest) {
          pcr.summary_text AS change_request_summary,
          pcr.changes_json AS change_request_json,
          pcr.submitted_at AS change_request_submitted_at,
-         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = pa.user_id) AS photo_count,
-         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = pa.user_id AND ph.approval_status = 'pending') AS pending_photo_count
-       FROM profile_applications pa
-       JOIN users u ON u.id = pa.user_id
-       LEFT JOIN member_profiles mp ON mp.id = pa.profile_id
-       LEFT JOIN private_member_details pmd ON pmd.user_id = pa.user_id
-       LEFT JOIN profile_change_requests pcr ON pcr.user_id = pa.user_id AND pcr.status = 'pending'
+         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = u.id) AS photo_count,
+         (SELECT COUNT(*) FROM member_photos ph WHERE ph.user_id = u.id AND ph.approval_status = 'pending') AS pending_photo_count
+       FROM users u
+       LEFT JOIN member_profiles mp ON mp.user_id = u.id
+       LEFT JOIN profile_applications pa ON pa.user_id = u.id
+       LEFT JOIN private_member_details pmd ON pmd.user_id = u.id
+       LEFT JOIN profile_change_requests pcr ON pcr.user_id = u.id AND pcr.status = 'pending'
+       WHERE u.role = 'member' AND (pa.id IS NOT NULL OR mp.id IS NOT NULL)
        ORDER BY
          CASE WHEN pcr.status = 'pending' THEN 0
               WHEN pa.status = 'pending_review' THEN 1
               WHEN pa.status = 'corrections_requested' THEN 2
               WHEN pa.status = 'draft' THEN 3
               ELSE 4 END ASC,
-         pa.updated_at DESC`
+         COALESCE(pa.updated_at, mp.updated_at) DESC`
     )
     .all() as Array<Record<string, unknown>>;
 

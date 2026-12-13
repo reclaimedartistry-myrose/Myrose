@@ -8,6 +8,8 @@ import {
 import { DiscoveryBrowser } from '@/components/DiscoveryBrowser';
 import { PrivacyCaptureShield } from '@/components/PrivacyCaptureShield';
 
+export const dynamic = 'force-dynamic';
+
 export default async function DiscoverPage({
   searchParams,
 }: {
@@ -46,7 +48,7 @@ export default async function DiscoverPage({
   }
 
   const profiles = listApprovedPublicProfiles({
-    viewerUserId: isRosePeerView ? undefined : ctx.user.id,
+    viewerUserId: ctx.isAdmin || isRosePeerView ? undefined : ctx.user.id,
     preferredLocation: ctx.user.preferredLocation,
   });
   const locations = getAllLocations();
@@ -67,6 +69,7 @@ export default async function DiscoverPage({
         isAdminPreview={ctx.isAdmin}
         isRosePeerView={isRosePeerView}
         viewerEmail={ctx.user.email}
+        viewerId={ctx.user.id}
       />
     </PrivacyCaptureShield>
   );

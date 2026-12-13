@@ -181,13 +181,55 @@ export async function getAuthContext(): Promise<AuthContext> {
     )
     .get(parsed.uid, normalizedCookieEmail) as Record<string, unknown> | undefined;
 
+  const isAdminSession =
+    parsed.role === 'admin' || isConfiguredAdminEmail(normalizedCookieEmail);
+
   const shouldHydrateOrPromoteMember =
-    !isConfiguredAdminEmail(normalizedCookieEmail) &&
+    !isAdminSession &&
     (parsed.role === 'member' ||
       hasValidMemberInvite ||
       isEmailAuthorisedForMember(normalizedCookieEmail, db));
 
-  if (shouldHydrateOrPromoteMember) {
+  if (isAdminSession) {
+    if (!userRow) {
+      const fallbackPass = hashPassword(crypto.randomBytes(24).toString('hex'));
+      db.prepare(
+        `INSERT OR IGNORE INTO users (
+           id, email, password_hash, full_name, role, gender, date_of_birth,
+           preferred_location, email_verified, age_verified, age_verified_at,
+           is_active, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, 'admin', ?, ?, ?, 1, 1, ?, 1, ?, ?)`
+      ).run(
+        parsed.uid,
+        normalizedCookieEmail,
+        fallbackPass,
+        parsed.fullName || 'Administrator',
+        parsed.gender,
+        parsed.dob || '1992-04-12',
+        parsed.loc || 'Uyo, Akwa Ibom',
+        nowIso,
+        nowIso,
+        nowIso
+      );
+      userRow = db
+        .prepare(`SELECT * FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+        .get(normalizedCookieEmail) as Record<string, unknown> | undefined;
+    } else if (String(userRow.role) !== 'admin' || Number(userRow.is_active) !== 1) {
+      db.prepare(`UPDATE users SET role = 'admin', is_active = 1 WHERE id = ?`).run(
+        String(userRow.id)
+      );
+      userRow = db
+        .prepare(`SELECT * FROM users WHERE id = ? LIMIT 1`)
+        .get(String(userRow.id)) as Record<string, unknown> | undefined;
+    }
+
+    if (userRow) {
+      db.prepare(
+        `INSERT OR IGNORE INTO admin_users (id, user_id, role_level, is_active, created_at)
+         VALUES (?, ?, 'super_admin', 1, ?)`
+      ).run(`adm-${String(userRow.id)}`, String(userRow.id), nowIso);
+    }
+  } else if (shouldHydrateOrPromoteMember) {
     const provisioned = ensureAuthorisedMemberAccount({
       email: normalizedCookieEmail,
       fullName: userRow ? String(userRow.full_name || parsed.fullName) : parsed.fullName,

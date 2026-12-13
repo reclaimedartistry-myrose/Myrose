@@ -31,7 +31,7 @@ export function InteractiveEffectsLayer() {
     window.addEventListener('scroll', updateScroll, { passive: true });
     window.addEventListener('resize', updateScroll, { passive: true });
 
-    // Observe all [data-reveal] elements for scroll-in entrance effects
+    // Observe all [data-reveal] elements (including dynamically mounted views/lists)
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -40,19 +40,28 @@ export function InteractiveEffectsLayer() {
           }
         });
       },
-      { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.01, rootMargin: '120px 0px 120px 0px' }
     );
 
     const scanTargets = () => {
-      document.querySelectorAll('[data-reveal]').forEach((el) => observer.observe(el));
+      document.querySelectorAll('[data-reveal]:not(.is-revealed)').forEach((el) => {
+        observer.observe(el);
+      });
     };
     scanTargets();
     const rescanTimer = window.setTimeout(scanTargets, 180);
+
+    // Ensure dynamic state switches (e.g. List/Grid/Card toggles, API fetches) never stay opacity:0
+    const mutationObserver = new MutationObserver(() => {
+      scanTargets();
+    });
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       window.removeEventListener('scroll', updateScroll);
       window.removeEventListener('resize', updateScroll);
       window.clearTimeout(rescanTimer);
+      mutationObserver.disconnect();
       observer.disconnect();
     };
   }, [pathname]);

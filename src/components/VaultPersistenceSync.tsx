@@ -86,6 +86,7 @@ export function VaultPersistenceSync({ scopeKey }: { scopeKey: string }) {
           if (restoreRes.ok) {
             const restoreData = (await restoreRes.json()) as { restoredRecords?: number };
             if (!cancelled && (restoreData.restoredRecords ?? 0) > 0) {
+              window.dispatchEvent(new CustomEvent('myrose:vault-restored'));
               router.refresh();
             }
           }

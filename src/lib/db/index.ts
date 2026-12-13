@@ -694,6 +694,31 @@ function seedDatabaseIfNeeded(db: DatabaseSync) {
     ).run(`adm-${adminId}`, adminId, nowIso);
   }
 
+  // Also ensure every email in ADMIN_EMAILS exists as an active admin_users record
+  const extraAdminEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.toLowerCase().trim())
+    .filter(Boolean);
+  for (const cfgEmail of extraAdminEmails) {
+    let row = db
+      .prepare(`SELECT id FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
+      .get(cfgEmail) as { id: string } | undefined;
+    if (!row) {
+      const cfgId = `usr-admin-${crypto.createHash('sha1').update(cfgEmail).digest('hex').slice(0, 12)}`;
+      db.prepare(
+        `INSERT OR IGNORE INTO users (id, email, password_hash, full_name, role, gender, date_of_birth, preferred_location, email_verified, age_verified, age_verified_at, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'admin', 'Prefer not to say', '1992-04-12', 'Uyo, Akwa Ibom', 1, 1, ?, 1, ?, ?)`
+      ).run(cfgId, cfgEmail, hashPassword(adminPass), adminName, nowIso, nowIso, nowIso);
+      row = { id: cfgId };
+    } else {
+      db.prepare(`UPDATE users SET role = 'admin', is_active = 1 WHERE id = ?`).run(row.id);
+    }
+    db.prepare(
+      `INSERT OR IGNORE INTO admin_users (id, user_id, role_level, is_active, created_at)
+       VALUES (?, ?, 'super_admin', 1, ?)`
+    ).run(`adm-${row.id}`, row.id, nowIso);
+  }
+
   // Ensure Configurable Platform Settings exist (no demo users or demo transactions)
   const defaultSettings: Array<[string, string]> = [
     ['daily_membership_price_ngn', '3000'],
@@ -1835,12 +1860,46 @@ export function repairApprovedProfilesIntegrity(dbOverride?: DatabaseSync): void
        AND id IN (SELECT user_id FROM member_profiles WHERE status = 'approved')`
   ).run();
 
-  // Ensure every approved profile has a valid primary_photo_url from its approved images
+  // Ensure every approved profile has a linked profile_applications record with profile_id set
   const approvedProfiles = db
     .prepare(`SELECT id, user_id, primary_photo_url FROM member_profiles WHERE status = 'approved'`)
     .all() as Array<{ id: string; user_id: string; primary_photo_url: string }>;
 
   for (const prof of approvedProfiles) {
+    const appRow = db
+      .prepare(`SELECT id, profile_id FROM profile_applications WHERE user_id = ? LIMIT 1`)
+      .get(prof.user_id) as { id: string; profile_id: string | null } | undefined;
+    if (!appRow) {
+      db.prepare(
+        `INSERT OR IGNORE INTO profile_applications (
+           id, user_id, profile_id, status, draft_json, last_saved_at, created_at, updated_at
+         ) VALUES (?, ?, ?, 'approved', '{}', ?, ?, ?)`
+      ).run(crypto.randomUUID(), prof.user_id, prof.id, nowIso, nowIso, nowIso);
+    } else if (appRow.profile_id !== prof.id) {
+      db.prepare(`UPDATE profile_applications SET profile_id = ? WHERE id = ?`).run(
+        prof.id,
+        appRow.id
+      );
+    }
+
+    // If an approved profile has 0 approved photos and NO pending change request, approve its existing photos
+    const approvedPhotoCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM member_photos WHERE user_id = ? AND approval_status = 'approved'`
+        )
+        .get(prof.user_id) as { cnt: number }
+    ).cnt;
+    const hasPendingChangeReq = db
+      .prepare(`SELECT 1 FROM profile_change_requests WHERE user_id = ? AND status = 'pending' LIMIT 1`)
+      .get(prof.user_id);
+
+    if (approvedPhotoCount === 0 && !hasPendingChangeReq) {
+      db.prepare(
+        `UPDATE member_photos SET approval_status = 'approved' WHERE user_id = ? AND approval_status = 'pending'`
+      ).run(prof.user_id);
+    }
+
     const approvedImage = db
       .prepare(
         `SELECT id, photo_url FROM member_photos

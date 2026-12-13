@@ -11,6 +11,7 @@ import {
   ChevronRight,
   CreditCard,
   Heart,
+  LayoutDashboard,
   Link2,
   List as ListIcon,
   MoreHorizontal,
@@ -24,6 +25,7 @@ import { InteractiveTiltSurface } from '@/components/InteractiveTiltSurface';
 import { BookRoseModal } from '@/components/BookRoseModal';
 import { ModernRangeSlider } from '@/components/ModernRangeSlider';
 import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
+import { VaultPersistenceSync } from '@/components/VaultPersistenceSync';
 import { getLiveRoseAvailability } from '@/lib/booking-pricing';
 import type { ActiveMembershipInfo, LocationItem, PublicMemberProfile } from '@/lib/types';
 
@@ -36,6 +38,7 @@ interface DiscoveryBrowserProps {
   isAdminPreview: boolean;
   isRosePeerView?: boolean;
   viewerEmail?: string;
+  viewerId?: string;
 }
 
 const FALLBACK_ROSE_AVATAR = '/images/center-rose.webp?v=3';
@@ -56,8 +59,10 @@ export function DiscoveryBrowser({
   isAdminPreview,
   isRosePeerView = false,
   viewerEmail = '',
+  viewerId = '',
 }: DiscoveryBrowserProps) {
   const router = useRouter();
+  const [profiles, setProfiles] = useState<PublicMemberProfile[]>(initialProfiles);
   const [bookingProfile, setBookingProfile] = useState<PublicMemberProfile | null>(null);
   const [search, setSearch] = useState('');
   const [locationFilter, setLocationFilter] = useState(initialLocationFilter || 'all');
@@ -67,7 +72,7 @@ export function DiscoveryBrowser({
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'recent' | 'location' | 'age_asc' | 'age_desc'>('recent');
 
-  const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
+  const [viewMode, setViewMode] = useState<'grid' | 'card' | 'list'>('grid');
   const [radarOpen, setRadarOpen] = useState(false);
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [cardAnim, setCardAnim] = useState<'idle' | 'next' | 'prev'>('idle');
@@ -76,6 +81,40 @@ export function DiscoveryBrowser({
   const [poppedHeartId, setPoppedHeartId] = useState<string | null>(null);
   const [rememberedIds, setRememberedIds] = useState<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setProfiles(initialProfiles);
+  }, [initialProfiles]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshLiveProfiles = async () => {
+      try {
+        const res = await fetch('/api/profiles', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { profiles?: PublicMemberProfile[] };
+        if (!cancelled && Array.isArray(data.profiles)) {
+          setProfiles((prev) =>
+            data.profiles!.length >= prev.length || prev.length === 0
+              ? data.profiles!
+              : prev
+          );
+        }
+      } catch {
+        // Non-fatal
+      }
+    };
+
+    void refreshLiveProfiles();
+    const onVaultRestored = () => {
+      void refreshLiveProfiles();
+    };
+    window.addEventListener('myrose:vault-restored', onVaultRestored);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('myrose:vault-restored', onVaultRestored);
+    };
+  }, []);
 
   useEffect(() => {
     setSavedOnly(initialSavedOnly);
@@ -110,12 +149,12 @@ export function DiscoveryBrowser({
 
   const allInterests = useMemo(() => {
     const set = new Set<string>();
-    initialProfiles.forEach((p) => p.interests.forEach((i) => set.add(i)));
+    profiles.forEach((p) => p.interests.forEach((i) => set.add(i)));
     return Array.from(set).sort();
-  }, [initialProfiles]);
+  }, [profiles]);
 
   const filteredProfiles = useMemo(() => {
-    const list = initialProfiles.filter((p) => {
+    const list = profiles.filter((p) => {
       if (dismissedIds.includes(p.id)) return false;
       if (savedOnly && !rememberedIds.includes(p.id)) return false;
       if (search.trim() && !p.nickname.toLowerCase().includes(search.trim().toLowerCase())) {
@@ -158,7 +197,7 @@ export function DiscoveryBrowser({
     }
     return sorted;
   }, [
-    initialProfiles,
+    profiles,
     dismissedIds,
     savedOnly,
     rememberedIds,
@@ -230,11 +269,15 @@ export function DiscoveryBrowser({
   return (
     <section
       className={`mx-auto max-w-4xl px-3 pt-1.5 sm:px-6 sm:pb-12 sm:pt-3 ${
-        viewMode === 'list' ? 'pb-16' : 'pb-3'
+        viewMode !== 'card' ? 'pb-16' : 'pb-3'
       }`}
     >
+      {(isAdminPreview || (isRosePeerView && viewerId)) && (
+        <VaultPersistenceSync
+          scopeKey={isAdminPreview ? 'admin_master' : `member_${viewerId}`}
+        />
+      )}
       <div
-        data-reveal="up"
         className="velvet-stage overflow-hidden rounded-3xl px-3.5 py-3.5 sm:rounded-[32px] sm:px-8 sm:py-8"
       >
         {/* Top Mode & Active Pass Strip — Clean single-row alignment on mobile */}
@@ -337,13 +380,22 @@ export function DiscoveryBrowser({
 
           <button
             type="button"
-            onClick={() => setViewMode((m) => (m === 'card' ? 'list' : 'card'))}
+            onClick={() =>
+              setViewMode((m) =>
+                m === 'grid' ? 'card' : m === 'card' ? 'list' : 'grid'
+              )
+            }
             className="velvet-pill-active inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-semibold sm:px-3.5 sm:text-xs"
           >
-            {viewMode === 'card' ? (
+            {viewMode === 'grid' ? (
+              <>
+                <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Grid</span>
+              </>
+            ) : viewMode === 'card' ? (
               <>
                 <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Card</span>
+                <span className="truncate">Swipe</span>
               </>
             ) : (
               <>
@@ -378,7 +430,7 @@ export function DiscoveryBrowser({
                 aria-label="Filter by city"
                 className="input-rose py-2 text-xs"
               >
-                <option value="all">All Cities ({initialProfiles.length})</option>
+                <option value="all">All Cities ({profiles.length})</option>
                 <option value="Akwa Ibom">All Akwa Ibom State</option>
                 <optgroup label="Akwa Ibom Towns">
                   {akwaIbomLocs.map((l) => (
@@ -449,33 +501,144 @@ export function DiscoveryBrowser({
 
         {/* Micro-caption line */}
         <p className="mt-3.5 text-center text-[11px] leading-snug text-[#FFE4EC]/75">
-          Swipe or use arrows to slide • Tap{' '}
-          <strong className="font-semibold text-white">✓</strong> to save •{' '}
-          {filteredProfiles.length} verified {filteredProfiles.length === 1 ? 'Rose' : 'Roses'}
+          Showing <strong className="font-semibold text-white">{filteredProfiles.length}</strong> of{' '}
+          <strong className="font-semibold text-white">{profiles.length}</strong> approved{' '}
+          {profiles.length === 1 ? 'Rose' : 'Roses'} • Tap <strong className="font-semibold text-white">Grid / Swipe / List</strong> to switch view
         </p>
 
         {/* Empty State */}
         {filteredProfiles.length === 0 && (
           <div className="mx-auto mt-6 max-w-md rounded-2xl border border-white/15 bg-black/25 p-6 text-center sm:p-8">
             <p className="text-sm font-semibold text-white sm:text-base">
-              {initialProfiles.length === 0
+              {profiles.length === 0
                 ? 'No Verified Roses Published Yet'
                 : savedOnly
                   ? 'No Saved Roses Yet'
                   : 'No Profiles Match Current Radar'}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#E2BEC8]">
-              {initialProfiles.length === 0
+              {profiles.length === 0
                 ? 'Every Rose profile is individually verified by our curation team before publication. New approved profiles appear here immediately.'
                 : savedOnly
                   ? 'Tap the heart icon on any Rose to save her here for quick access.'
                   : 'Clear your location or interest filter to view all verified MY ROSE members.'}
             </p>
-            {initialProfiles.length > 0 && (
+            {profiles.length > 0 && (
               <button type="button" onClick={handleClearAll} className="btn-burgundy mt-4">
-                Show All Approved Roses
+                Show All Approved Roses ({profiles.length})
               </button>
             )}
+          </div>
+        )}
+
+        {/* ==================== VIEW MODE 0: ALL APPROVED ROSES PORTRAIT GRID (DEFAULT) ==================== */}
+        {viewMode === 'grid' && filteredProfiles.length > 0 && (
+          <div className="mt-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredProfiles.map((p, idx) => {
+                const isSaved = rememberedIds.includes(p.id);
+                const liveAvail = getLiveRoseAvailability(p);
+                return (
+                  <article
+                    key={p.id}
+                    className="velvet-card group flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-black/30 p-3.5 transition duration-300 hover:border-[#FF85A2]/50"
+                  >
+                    <div className="relative aspect-[4/4.3] w-full overflow-hidden rounded-2xl bg-black/40">
+                      <Link href={`/profiles/${p.id}`} className="block h-full w-full">
+                        <img
+                          src={p.primaryPhotoUrl}
+                          alt={p.nickname}
+                          draggable={false}
+                          decoding="async"
+                          onError={handleAvatarImgError}
+                          className="rose-media-armor h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </Link>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                      <div className="absolute left-2.5 top-2.5">
+                        <RoseAvailabilityBadge
+                          availabilityStatus={p.availabilityStatus}
+                          bookedHours={p.bookedHours}
+                          bookedAt={p.bookedAt}
+                          bookedUntil={p.bookedUntil}
+                          compact
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Save ${p.nickname}`}
+                        onClick={() => toggleRemember(p.id)}
+                        className={` absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition ${
+                          isSaved
+                            ? 'border-[#FF85A2] bg-[#E11D48] text-white'
+                            : 'border-white/25 bg-black/45 text-white hover:bg-black/65'
+                        }`}
+                      >
+                        <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                      </button>
+                      <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-bold text-white">
+                            {p.nickname}, {p.age}
+                          </h3>
+                          <p className="truncate text-[11px] text-[#FFD4E0]/90">
+                            {p.generalLocation}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCardIndex(idx);
+                            setViewMode('card');
+                          }}
+                          className="pointer-events-auto shrink-0 rounded-full border border-white/25 bg-black/50 px-2.5 py-1 text-[10px] font-semibold text-[#FFE4EC] hover:border-[#FF85A2] hover:text-white"
+                        >
+                          Spotlight
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/25 px-3 py-2 text-[11px]">
+                      <div>
+                        <span className="text-[#FFD4E0]/75">Short Time: </span>
+                        <strong className="text-white">
+                          ₦{p.shortTimePriceNgn.toLocaleString()}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[#FFD4E0]/75">Overnight: </span>
+                        <strong className="text-white">
+                          ₦{p.overnightPriceNgn.toLocaleString()}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      <Link
+                        href={`/profiles/${p.id}`}
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+                      >
+                        <span>View Profile</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                      </Link>
+                      {!isRosePeerView && (
+                        <button
+                          type="button"
+                          onClick={() => setBookingProfile(p)}
+                          className={`inline-flex flex-1 items-center justify-center rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                            liveAvail.isAvailable
+                              ? 'border-[#FF85A2]/55 bg-[#E11D48] text-white hover:bg-[#F43F6E]'
+                              : 'border-amber-400/40 bg-amber-950/65 text-amber-200'
+                          }`}
+                        >
+                          {liveAvail.isAvailable ? 'Book Rose' : 'Booked'}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -864,8 +1027,6 @@ export function DiscoveryBrowser({
                     return (
                       <div
                         key={p.id}
-                        data-reveal="up"
-                        style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
                         onClick={() => {
                           animateCardSwitch(() => setActiveCardIndex(idx), 'next');
                         }}
@@ -952,8 +1113,6 @@ export function DiscoveryBrowser({
               return (
                 <div
                   key={p.id}
-                  data-reveal="up"
-                  style={{ '--reveal-delay': `${idx * 50}ms` } as React.CSSProperties}
                   className="velvet-row group flex min-w-0 w-full items-center justify-between gap-2.5 overflow-hidden rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3"
                 >
                   <Link href={`/profiles/${p.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">

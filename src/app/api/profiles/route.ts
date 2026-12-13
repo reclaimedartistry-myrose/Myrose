@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { isApprovedRoseMember, listApprovedPublicProfiles } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const ctx = await getAuthContext();
 
@@ -45,7 +47,8 @@ export async function GET(req: NextRequest) {
     | null) || 'recent';
 
   const profiles = listApprovedPublicProfiles({
-    viewerUserId: ctx.user.role === 'member' ? undefined : ctx.user.id,
+    viewerUserId:
+      ctx.isAdmin || ctx.user.role === 'member' ? undefined : ctx.user.id,
     search,
     location,
     minAge,
