@@ -20,6 +20,7 @@ import {
   Phone,
   PlayCircle,
   ShieldCheck,
+  Trash2,
   User,
 } from '@/components/PremiumIcons';
 import { RoseAvailabilityBadge } from '@/components/RoseAvailabilityBadge';
@@ -85,6 +86,7 @@ export function AdminRoseConfidentialPanel({
 }) {
   const router = useRouter();
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     type: 'success' | 'error';
@@ -150,6 +152,46 @@ export function AdminRoseConfidentialPanel({
     } catch {
       setNotice({ type: 'error', text: 'Network error while updating Rose status.' });
     } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleDeleteAndRevoke() {
+    setBusyAction('delete');
+    setNotice(null);
+    try {
+      const res = await fetch(
+        `/api/admin/applications/${encodeURIComponent(targetAppOrProfileId)}`,
+        {
+          method: 'DELETE',
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || 'Could not delete profile and revoke access.';
+        setNotice({ type: 'error', text: msg });
+        showActionToast({
+          tone: 'danger',
+          title: 'Delete & Revoke Failed',
+          detail: msg,
+        });
+        setBusyAction(null);
+        return;
+      }
+
+      void snapshotSignedVault('admin_master');
+      showActionToast({
+        tone: 'warning',
+        title: `${profile.nickname} deleted & access revoked`,
+        detail: `${confidential.email} can no longer access MY ROSE.`,
+      });
+      router.push('/admin/profiles');
+      router.refresh();
+    } catch {
+      setNotice({
+        type: 'error',
+        text: 'Network error while deleting profile and revoking access.',
+      });
       setBusyAction(null);
     }
   }
@@ -278,8 +320,52 @@ export function AdminRoseConfidentialPanel({
               <Edit3 className="h-3 w-3" />
               Manage All Roses
             </Link>
+            <button
+              type="button"
+              disabled={Boolean(busyAction)}
+              onClick={() => setConfirmingDelete((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-rose-400/55 bg-rose-950/75 px-3 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-800 hover:text-white disabled:opacity-50"
+            >
+              <Trash2 className="h-3 w-3" />
+              Delete &amp; Revoke Access
+            </button>
           </div>
         </div>
+
+        {confirmingDelete && (
+          <div className="mt-3 rounded-xl border border-rose-400/60 bg-rose-950/80 p-3.5 text-xs text-rose-100">
+            <p className="font-bold text-white">
+              Permanently delete {profile.nickname}&apos;s profile and revoke her access?
+            </p>
+            <p className="mt-1 text-[11px] text-rose-200/90">
+              This deletes her profile, application, private details, and uploaded photos, immediately terminates any active session, and marks{' '}
+              <strong className="text-white">{confidential.email}</strong> as revoked so she cannot sign in or re-register.
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busyAction === 'delete'}
+                onClick={handleDeleteAndRevoke}
+                className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                {busyAction === 'delete' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Yes, Permanently Delete &amp; Revoke
+              </button>
+              <button
+                type="button"
+                disabled={busyAction === 'delete'}
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-full border border-white/25 bg-black/30 px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/15"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {confidential.pendingChangesSummary && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-950/45 p-3">

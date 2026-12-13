@@ -8,6 +8,7 @@ import {
   getDb,
   isConfiguredAdminEmail,
   isEmailAuthorisedForMember,
+  isEmailRevokedForMember,
 } from '@/lib/db';
 import {
   createSessionCookie,
@@ -92,8 +93,20 @@ export async function POST(req: NextRequest) {
         verifiedInvite.email?.toLowerCase().trim() === normalizedEmail
     );
 
+    const isRevoked =
+      !isConfiguredAdminEmail(normalizedEmail) &&
+      isEmailRevokedForMember(normalizedEmail, db);
+
+    if (isRevoked && hasValidInvite) {
+      return NextResponse.json(
+        { error: 'Your Rose Member authorisation has been revoked by the Administrator.' },
+        { status: 403 }
+      );
+    }
+
     const isAuthorisedMember =
       !isConfiguredAdminEmail(normalizedEmail) &&
+      !isRevoked &&
       (hasValidInvite || isEmailAuthorisedForMember(normalizedEmail, db));
 
     const existing = db

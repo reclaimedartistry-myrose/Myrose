@@ -177,12 +177,29 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     let restoredRecords = 0;
 
+    const revokedEmails = new Set(
+      (
+        db
+          .prepare(`SELECT LOWER(TRIM(email)) AS email FROM approved_emails WHERE status = 'revoked'`)
+          .all() as Array<{ email: string }>
+      ).map((r) => String(r.email || '').toLowerCase().trim())
+    );
+    const revokedUserIds = new Set<string>();
+    for (const u of verified.users || []) {
+      const em = String(u.email || '').toLowerCase().trim();
+      if (revokedEmails.has(em)) {
+        revokedUserIds.add(String(u.id));
+      }
+    }
+
     db.exec('BEGIN IMMEDIATE TRANSACTION;');
     try {
       for (const u of verified.users || []) {
+        const uEmail = String(u.email || '').toLowerCase().trim();
+        if (revokedEmails.has(uEmail)) continue;
         const exists = db.prepare(`SELECT id FROM users WHERE id = ? OR lower(trim(email)) = ? LIMIT 1`).get(
           String(u.id),
-          String(u.email || '').toLowerCase().trim()
+          uEmail
         );
         if (!exists) {
           db.prepare(
@@ -234,6 +251,7 @@ export async function POST(req: NextRequest) {
       }
 
       for (const p of verified.profiles || []) {
+        if (revokedUserIds.has(String(p.user_id))) continue;
         const existingProf = db
           .prepare(`SELECT id, status, updated_at FROM member_profiles WHERE user_id = ? LIMIT 1`)
           .get(String(p.user_id)) as { id: string; status: string; updated_at: string } | undefined;
@@ -320,6 +338,7 @@ export async function POST(req: NextRequest) {
       }
 
       for (const pd of verified.privateDetails || []) {
+        if (revokedUserIds.has(String(pd.user_id))) continue;
         const exists = db
           .prepare(`SELECT id, legal_first_name FROM private_member_details WHERE user_id = ? LIMIT 1`)
           .get(String(pd.user_id)) as { id: string; legal_first_name: string } | undefined;
@@ -360,6 +379,7 @@ export async function POST(req: NextRequest) {
       }
 
       for (const app of verified.applications || []) {
+        if (revokedUserIds.has(String(app.user_id))) continue;
         const existingApp = db
           .prepare(`SELECT id, status FROM profile_applications WHERE user_id = ? LIMIT 1`)
           .get(String(app.user_id)) as { id: string; status: string } | undefined;
@@ -391,6 +411,7 @@ export async function POST(req: NextRequest) {
       }
 
       for (const cr of verified.changeRequests || []) {
+        if (revokedUserIds.has(String(cr.user_id))) continue;
         const exists = db
           .prepare(`SELECT id FROM profile_change_requests WHERE user_id = ? LIMIT 1`)
           .get(String(cr.user_id));
@@ -415,6 +436,7 @@ export async function POST(req: NextRequest) {
       }
 
       for (const ph of verified.photos || []) {
+        if (revokedUserIds.has(String(ph.user_id))) continue;
         const exists = db
           .prepare(`SELECT id FROM member_photos WHERE id = ? OR photo_url = ? LIMIT 1`)
           .get(String(ph.id), String(ph.photo_url));

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
-import { ensureAuthorisedMemberAccount, isConfiguredAdminEmail } from '@/lib/db';
+import {
+  ensureAuthorisedMemberAccount,
+  isConfiguredAdminEmail,
+  isEmailRevokedForMember,
+} from '@/lib/db';
 import { attachSessionAndPassCookies, getRequestOrigin } from '@/lib/google-auth-utils';
 import { verifySignedPayload } from '@/lib/security';
 import { flushToSupabase } from '@/lib/supabase/persistence';
@@ -21,6 +25,14 @@ export async function GET(req: NextRequest) {
   }
 
   const ctx = await getAuthContext();
+  if (isEmailRevokedForMember(inviteEmail)) {
+    const revokedUrl = new URL('/login', origin);
+    revokedUrl.searchParams.set(
+      'error',
+      'Your Rose Member authorisation has been revoked by the Administrator.'
+    );
+    return NextResponse.redirect(revokedUrl);
+  }
   if (!ctx.user || ctx.user.email.toLowerCase().trim() !== inviteEmail) {
     const loginUrl = new URL('/login', origin);
     loginUrl.searchParams.set('invite', inviteToken);

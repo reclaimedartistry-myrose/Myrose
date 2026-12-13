@@ -13,6 +13,7 @@ import {
   getDb,
   isConfiguredAdminEmail,
   isEmailAuthorisedForMember,
+  isEmailRevokedForMember,
 } from '@/lib/db';
 import { hashPassword, sanitizeText, signPayload, verifySignedPayload } from '@/lib/security';
 
@@ -190,8 +191,16 @@ export function upsertVerifiedGoogleUser(opts: {
     throw new Error('ACCOUNT_SUSPENDED');
   }
 
+  const isRevoked =
+    !isConfiguredAdmin && isEmailRevokedForMember(normalizedEmail, db);
+
+  if (isRevoked && (hasValidInvite || existing?.role === 'member')) {
+    throw new Error('ACCESS_REVOKED');
+  }
+
   const shouldBeMember =
     !isConfiguredAdmin &&
+    !isRevoked &&
     (hasValidInvite ||
       existing?.role === 'member' ||
       isEmailAuthorisedForMember(normalizedEmail, db));

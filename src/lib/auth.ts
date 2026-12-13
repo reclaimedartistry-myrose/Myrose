@@ -7,6 +7,7 @@ import {
   getDb,
   isConfiguredAdminEmail,
   isEmailAuthorisedForMember,
+  isEmailRevokedForMember,
   mapUserRow,
 } from '@/lib/db';
 import { hashPassword, signPayload, verifySignedPayload } from '@/lib/security';
@@ -191,8 +192,21 @@ export async function getAuthContext(): Promise<AuthContext> {
   const isAdminSession =
     parsed.role === 'admin' || isConfiguredAdminEmail(normalizedCookieEmail);
 
+  const isRevokedMember =
+    !isAdminSession && isEmailRevokedForMember(normalizedCookieEmail, db);
+
+  if (
+    isRevokedMember &&
+    (parsed.role === 'member' ||
+      hasValidMemberInvite ||
+      (userRow && String(userRow.role) === 'member'))
+  ) {
+    return { user: null, isAdmin: false, activeMembership: null };
+  }
+
   const shouldHydrateOrPromoteMember =
     !isAdminSession &&
+    !isRevokedMember &&
     (parsed.role === 'member' ||
       hasValidMemberInvite ||
       isEmailAuthorisedForMember(normalizedCookieEmail, db));

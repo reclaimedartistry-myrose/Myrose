@@ -135,6 +135,12 @@ export async function GET(req: NextRequest) {
         'This account is currently suspended. Contact support.'
       );
     }
+    if (message === 'ACCESS_REVOKED') {
+      return redirectWithAuthError(
+        origin,
+        'Your Rose Member authorisation has been revoked by the Administrator.'
+      );
+    }
     return redirectWithAuthError(origin, 'Network error talking to Google. Please try again.');
   }
 }

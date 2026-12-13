@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
+import { deleteAndRevokeRoseMember } from '@/lib/admin-member-deletion';
 import {
   getDb,
   getPendingProfileChangeRequest,
@@ -95,6 +96,7 @@ export async function PATCH(
     action:
       | 'approve'
       | 'reject'
+      | 'delete_and_revoke'
       | 'request_corrections'
       | 'suspend'
       | 'reactivate'
@@ -116,6 +118,27 @@ export async function PATCH(
       connectionPreference?: string;
     };
   };
+
+  if (body.action === 'delete_and_revoke') {
+    try {
+      const removed = await deleteAndRevokeRoseMember({
+        targetIdOrEmail: id,
+        adminUserId: ctx.user.id,
+        reason: sanitizeText(body.notes, 500) || 'Application rejected and access revoked',
+      });
+      return NextResponse.json({
+        ok: true,
+        deleted: true,
+        status: 'revoked',
+        email: removed.email,
+        nickname: removed.nickname,
+        message: `${removed.nickname} (${removed.email}) has been permanently deleted and her access has been revoked.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to delete member.';
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
+  }
 
   const db = getDb();
   const nowIso = new Date().toISOString();
@@ -604,4 +627,35 @@ export async function PATCH(
   }
 
   return NextResponse.json({ error: 'Unsupported administrator action.' }, { status: 400 });
+}
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const ctx = await getAuthContext();
+  if (!ctx.user || !ctx.isAdmin) {
+    return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const reason = sanitizeText(req.nextUrl.searchParams.get('reason'), 500);
+
+  try {
+    const removed = await deleteAndRevokeRoseMember({
+      targetIdOrEmail: id,
+      adminUserId: ctx.user.id,
+      reason: reason || 'Deleted and access revoked by administrator',
+    });
+    return NextResponse.json({
+      ok: true,
+      deleted: true,
+      email: removed.email,
+      nickname: removed.nickname,
+      message: `${removed.nickname} (${removed.email}) has been permanently deleted and her access has been revoked.`,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unable to delete member.';
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
 }

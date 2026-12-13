@@ -1821,18 +1821,10 @@ export function createAgentSupportMessage(params: {
   };
 }
 
-export function isEmailAuthorisedForMember(email: string, dbOverride?: DatabaseSync): boolean {
+export function isEmailRevokedForMember(email: string, dbOverride?: DatabaseSync): boolean {
   const normalized = (email || '').toLowerCase().trim();
   if (!normalized || !normalized.includes('@')) return false;
   if (isConfiguredAdminEmail(normalized)) return false;
-
-  const envApproved = (process.env.APPROVED_MEMBER_EMAILS || '')
-    .split(',')
-    .map((e) => e.toLowerCase().trim())
-    .filter(Boolean);
-  if (envApproved.includes(normalized)) {
-    return true;
-  }
 
   const db = dbOverride || getDb();
   const approvedRow = db
@@ -1841,7 +1833,30 @@ export function isEmailAuthorisedForMember(email: string, dbOverride?: DatabaseS
     )
     .get(normalized) as { status?: string } | undefined;
 
-  if (approvedRow && String(approvedRow.status) !== 'revoked') {
+  return Boolean(approvedRow && String(approvedRow.status) === 'revoked');
+}
+
+export function isEmailAuthorisedForMember(email: string, dbOverride?: DatabaseSync): boolean {
+  const normalized = (email || '').toLowerCase().trim();
+  if (!normalized || !normalized.includes('@')) return false;
+  if (isConfiguredAdminEmail(normalized)) return false;
+
+  const db = dbOverride || getDb();
+  const approvedRow = db
+    .prepare(
+      `SELECT status FROM approved_emails WHERE lower(trim(email)) = ? ORDER BY created_at DESC LIMIT 1`
+    )
+    .get(normalized) as { status?: string } | undefined;
+
+  if (approvedRow) {
+    return String(approvedRow.status) !== 'revoked';
+  }
+
+  const envApproved = (process.env.APPROVED_MEMBER_EMAILS || '')
+    .split(',')
+    .map((e) => e.toLowerCase().trim())
+    .filter(Boolean);
+  if (envApproved.includes(normalized)) {
     return true;
   }
 

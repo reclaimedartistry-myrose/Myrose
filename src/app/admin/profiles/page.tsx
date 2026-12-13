@@ -14,6 +14,7 @@ import {
   Phone,
   PlayCircle,
   ShieldAlert,
+  Trash2,
   X,
 } from '@/components/PremiumIcons';
 import { AdminNav } from '@/components/AdminNav';
@@ -110,6 +111,8 @@ export default function AdminProfileManagementPage() {
   const [editLocation, setEditLocation] = useState('');
   const [editBio, setEditBio] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<ProfileRow | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   const loadAll = async () => {
     const [appRes, repRes] = await Promise.all([
@@ -264,6 +267,38 @@ export default function AdminProfileManagementPage() {
         detail: `${editNickname}'s live profile details have been saved.`,
       });
     }
+    loadAll();
+  };
+
+  const handleDeleteAndRevoke = async () => {
+    if (!deletingTarget) return;
+    setDeletingBusy(true);
+    const targetId =
+      deletingTarget.application_id || deletingTarget.profile_id || deletingTarget.user_id;
+    const res = await fetch(`/api/admin/applications/${encodeURIComponent(targetId)}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    setDeletingBusy(false);
+
+    if (!res.ok) {
+      showActionToast({
+        tone: 'danger',
+        title: 'Unable to delete profile & revoke access',
+        detail: data.error,
+      });
+      return;
+    }
+
+    const removedNickname = deletingTarget.nickname;
+    const removedEmail = deletingTarget.email;
+    setDeletingTarget(null);
+    void snapshotSignedVault('admin_master');
+    showActionToast({
+      tone: 'warning',
+      title: `${removedNickname} deleted & access revoked`,
+      detail: `${removedEmail} has been permanently removed from MY ROSE.`,
+    });
     loadAll();
   };
 
@@ -643,6 +678,15 @@ export default function AdminProfileManagementPage() {
                           </button>
                         )}
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTarget(p)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-950/70 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-800 hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete Profile &amp; Revoke Access
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -777,6 +821,45 @@ export default function AdminProfileManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete & Revoke Confirmation Modal */}
+      {deletingTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-rose-400/45 bg-[#1E050D] p-6 shadow-2xl">
+            <h3 className="text-xl font-bold text-white">
+              Delete {deletingTarget.nickname} &amp; Revoke Access?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#FFD4E0]">
+              This will permanently delete{' '}
+              <strong className="text-white">{deletingTarget.nickname}</strong>&apos;s profile, application, private details, and uploaded photos, immediately end any active session, and revoke{' '}
+              <strong className="font-mono text-white">{deletingTarget.email}</strong> so she cannot sign in or re-register.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingBusy}
+                onClick={() => setDeletingTarget(null)}
+                className="btn-outline-rose px-4 py-2 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingBusy}
+                onClick={handleDeleteAndRevoke}
+                className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deletingBusy ? 'Deleting & Revoking...' : 'Confirm Delete & Revoke'}
+              </button>
+            </div>
           </div>
         </div>
       )}

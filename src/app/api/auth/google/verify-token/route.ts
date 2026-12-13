@@ -154,6 +154,12 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+    if (message === 'ACCESS_REVOKED') {
+      return NextResponse.json(
+        { error: 'Your Rose Member authorisation has been revoked by the Administrator.' },
+        { status: 403 }
+      );
+    }
     return NextResponse.json(
       { error: 'Unable to complete Google sign-in right now.' },
       { status: 500 }

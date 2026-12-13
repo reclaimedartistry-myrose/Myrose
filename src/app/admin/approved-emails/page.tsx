@@ -93,21 +93,51 @@ export default function ApprovedEmailManagementPage() {
     }
   };
 
-  const handleRevoke = async (id: string) => {
+  const [confirmRevokeItem, setConfirmRevokeItem] = useState<ApprovedEmailRecord | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  const handleRevoke = async (item: ApprovedEmailRecord) => {
     setError(null);
-    const res = await fetch(`/api/admin/approved-emails?id=${encodeURIComponent(id)}`, {
+    setRevokingId(item.id);
+    const res = await fetch(`/api/admin/approved-emails?id=${encodeURIComponent(item.id)}`, {
       method: 'DELETE',
     });
     const data = await res.json();
+    setRevokingId(null);
+    setConfirmRevokeItem(null);
     if (!res.ok) {
-      setError(data.error || 'Unable to remove authorisation.');
+      setError(data.error || 'Unable to revoke access.');
       return;
     }
     setEmails(data.approvedEmails || []);
+    void snapshotSignedVault('admin_master');
     showActionToast({
       tone: 'warning',
-      title: 'Email authorisation revoked',
-      detail: 'Unused registration eligibility has been removed.',
+      title: 'Profile deleted & access revoked',
+      detail: `${item.email} has been permanently removed from MY ROSE.`,
+    });
+  };
+
+  const handleReauthorise = async (email: string) => {
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch('/api/admin/approved-emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, notes: 'Re-authorised by administrator' }),
+    });
+    const data = await res.json();
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(data.error || 'Unable to re-authorise email.');
+      return;
+    }
+    setEmails(data.approvedEmails || []);
+    void snapshotSignedVault('admin_master');
+    showActionToast({
+      tone: 'success',
+      title: 'Candidate email re-authorised',
+      detail: `${email} now has a fresh profile shell and sign-in eligibility.`,
     });
   };
 
@@ -263,14 +293,24 @@ export default function ApprovedEmailManagementPage() {
                               Copy Sign-In Link
                             </button>
                           )}
-                          {item.status === 'awaiting_registration' && (
+                          {item.status !== 'revoked' ? (
                             <button
                               type="button"
-                              onClick={() => handleRevoke(item.id)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-300 hover:underline"
+                              onClick={() => setConfirmRevokeItem(item)}
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-950/60 px-3 py-1 text-xs font-semibold text-rose-200 transition hover:bg-rose-800 hover:text-white"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
-                              Remove Authorisation
+                              Delete &amp; Revoke
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => handleReauthorise(item.email)}
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-950/55 px-3 py-1 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-800 hover:text-white"
+                            >
+                              <MailPlus className="h-3.5 w-3.5" />
+                              Re-Authorise
                             </button>
                           )}
                         </div>
@@ -283,6 +323,47 @@ export default function ApprovedEmailManagementPage() {
           )}
         </div>
       </div>
+
+      {confirmRevokeItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-rose-400/45 bg-[#1E050D] p-6 shadow-2xl">
+            <h3 className="text-xl font-bold text-white">
+              Delete Profile &amp; Revoke Access?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#FFD4E0]">
+              This will permanently delete{' '}
+              <strong className="text-white">
+                {confirmRevokeItem.profileNickname || confirmRevokeItem.email}
+              </strong>
+              &apos;s member profile, application, private details, and photos, and revoke{' '}
+              <strong className="font-mono text-white">{confirmRevokeItem.email}</strong> so she can no longer sign in.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(revokingId)}
+                onClick={() => setConfirmRevokeItem(null)}
+                className="btn-outline-rose px-4 py-2 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(revokingId)}
+                onClick={() => handleRevoke(confirmRevokeItem)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {revokingId ? 'Deleting & Revoking...' : 'Confirm Delete & Revoke'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

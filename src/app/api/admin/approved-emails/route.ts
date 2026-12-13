@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
+import { deleteAndRevokeRoseMember } from '@/lib/admin-member-deletion';
 import {
   ensureAuthorisedMemberAccount,
   getDb,
@@ -156,29 +157,23 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Record id is required.' }, { status: 400 });
   }
 
-  const db = getDb();
-  const row = db
-    .prepare(`SELECT * FROM approved_emails WHERE id = ? LIMIT 1`)
-    .get(id) as Record<string, unknown> | undefined;
+  try {
+    const removed = await deleteAndRevokeRoseMember({
+      targetIdOrEmail: id,
+      adminUserId: ctx.user.id,
+      reason: 'Access revoked and profile deleted from Authorised Emails',
+    });
 
-  if (!row) {
-    return NextResponse.json({ error: 'Record not found.' }, { status: 404 });
+    const origin = getRequestOrigin(req);
+    return NextResponse.json({
+      ok: true,
+      deleted: true,
+      email: removed.email,
+      nickname: removed.nickname,
+      approvedEmails: attachInviteUrls(origin),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unable to revoke member access.';
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
-
-  if (String(row.status) === 'registered') {
-    return NextResponse.json(
-      { error: 'Cannot remove email authorisation after registration; suspend the member profile instead.' },
-      { status: 400 }
-    );
-  }
-
-  db.prepare(`UPDATE approved_emails SET status = 'revoked' WHERE id = ?`).run(id);
-  recordAuditLog(ctx.user.id, 'revoke_member_email', 'approved_emails', id, {
-    email: row.email,
-  });
-
-  await flushToSupabase(['approved_emails', 'audit_logs']);
-
-  const origin = getRequestOrigin(req);
-  return NextResponse.json({ ok: true, approvedEmails: attachInviteUrls(origin) });
 }

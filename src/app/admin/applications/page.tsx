@@ -67,6 +67,12 @@ function AdminApplicationsContent() {
   const [inspected, setInspected] = useState<InspectedBundle | null>(null);
   const [decisionNotes, setDecisionNotes] = useState('');
   const [acting, setActing] = useState(false);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<{
+    id: string;
+    label: string;
+    email: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [queueBanner, setQueueBanner] = useState<{
     tone: 'success' | 'warning' | 'danger';
@@ -241,6 +247,41 @@ function AdminApplicationsContent() {
 
     setFeedback(`Action "${action.replace('_', ' ')}" applied.`);
     await openInspector(appId);
+    await loadList();
+  };
+
+  const handleConfirmDeleteAndRevoke = async () => {
+    if (!confirmDeleteTarget) return;
+    setDeleting(true);
+    const res = await fetch(
+      `/api/admin/applications/${encodeURIComponent(confirmDeleteTarget.id)}?reason=${encodeURIComponent(
+        decisionNotes || 'Application rejected and access revoked'
+      )}`,
+      { method: 'DELETE' }
+    );
+    const data = await res.json();
+    setDeleting(false);
+
+    if (!res.ok) {
+      const errMsg = data.error || 'Could not delete member and revoke access.';
+      showActionToast({ tone: 'danger', title: 'Delete & Revoke Failed', detail: errMsg });
+      return;
+    }
+
+    const removedLabel = confirmDeleteTarget.label;
+    const removedEmail = confirmDeleteTarget.email;
+    setConfirmDeleteTarget(null);
+    setInspected(null);
+    void snapshotSignedVault('admin_master');
+    setQueueBanner({
+      tone: 'danger',
+      text: `${removedLabel} (${removedEmail}) has been permanently deleted and her access has been revoked.`,
+    });
+    showActionToast({
+      tone: 'warning',
+      title: 'Profile deleted & access revoked',
+      detail: `${removedEmail} can no longer access MY ROSE.`,
+    });
     await loadList();
   };
 
@@ -427,6 +468,21 @@ function AdminApplicationsContent() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                               Inspect Application
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmDeleteTarget({
+                                  id: app.application_id || app.profile_id || app.user_id,
+                                  label: app.nickname || app.full_name || app.email,
+                                  email: app.email,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-400/45 bg-rose-950/65 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-800 hover:text-white"
+                              title="Delete profile & revoke access"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete &amp; Revoke
                             </button>
                           </div>
                         </td>
@@ -714,7 +770,66 @@ function AdminApplicationsContent() {
                     Reactivate Profile
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  disabled={acting}
+                  onClick={() =>
+                    setConfirmDeleteTarget({
+                      id: String(inspected.application?.id || inspected.profile?.id || ''),
+                      label: String(
+                        inspected.profile?.nickname ||
+                          inspected.application?.full_name ||
+                          inspected.application?.email ||
+                          'Applicant'
+                      ),
+                      email: String(inspected.application?.email || ''),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/60 bg-rose-950/80 px-4 py-2.5 text-xs font-bold text-rose-200 transition hover:bg-rose-700 hover:text-white"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete &amp; Revoke Access
+                </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-rose-400/45 bg-[#1E050D] p-6 shadow-2xl">
+            <h3 className="text-xl font-bold text-white">
+              Delete Profile &amp; Revoke Access?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#FFD4E0]">
+              This will permanently delete{' '}
+              <strong className="text-white">{confirmDeleteTarget.label}</strong>&apos;s application, profile, confidential details, and uploaded photos, and revoke{' '}
+              <strong className="font-mono text-white">{confirmDeleteTarget.email}</strong> so she cannot sign in or re-register.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteTarget(null)}
+                className="btn-outline-rose px-4 py-2 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDeleteAndRevoke}
+                className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? 'Deleting & Revoking...' : 'Confirm Delete & Revoke'}
+              </button>
             </div>
           </div>
         </div>

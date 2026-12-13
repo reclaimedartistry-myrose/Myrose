@@ -6,6 +6,7 @@ import {
   getActiveMembershipForUser,
   getDb,
   isEmailAuthorisedForMember,
+  isEmailRevokedForMember,
 } from '@/lib/db';
 import { attachSessionAndPassCookies, resolvePostAuthDestination } from '@/lib/google-auth-utils';
 import { checkRateLimit, verifyPassword, verifySignedPayload } from '@/lib/security';
@@ -44,6 +45,14 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
     const db = getDb();
+
+    if (isEmailRevokedForMember(normalizedEmail, db)) {
+      return NextResponse.json(
+        { error: 'Your Rose Member authorisation has been revoked by the Administrator.' },
+        { status: 403 }
+      );
+    }
+
     const userRow = db
       .prepare(`SELECT * FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
       .get(normalizedEmail) as Record<string, unknown> | undefined;
