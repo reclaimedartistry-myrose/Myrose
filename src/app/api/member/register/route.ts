@@ -4,8 +4,13 @@ import { getDb, getPlatformSettings } from '@/lib/db';
 import { createSessionCookie } from '@/lib/auth';
 import { checkRateLimit, hashPassword, sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
+  await ensureSupabaseHydrated();
   const ip = req.headers.get('x-forwarded-for') || 'local';
   const rl = checkRateLimit(`member-reg:${ip}`, 10, 60_000);
   if (!rl.allowed) {
@@ -161,6 +166,16 @@ export async function POST(req: NextRequest) {
     bodyText: `Pre-approved female member ${fullName} (${email}) has completed account registration and started her profile application.`,
     actionUrl: `${req.nextUrl.origin}/admin/applications`,
   });
+
+  await flushToSupabase([
+    'users',
+    'approved_emails',
+    'verification_codes',
+    'member_profiles',
+    'private_member_details',
+    'profile_applications',
+    'notifications',
+  ]);
 
   return NextResponse.json({
     ok: true,

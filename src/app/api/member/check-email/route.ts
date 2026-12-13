@@ -3,8 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, generateOtpCode, generateSecureToken } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
+  await ensureSupabaseHydrated();
   const ip = req.headers.get('x-forwarded-for') || 'local';
   const rl = checkRateLimit(`member-check:${ip}`, 12, 60_000);
   if (!rl.allowed) {
@@ -79,6 +84,8 @@ export async function POST(req: NextRequest) {
     actionUrl: authUrl,
     otpPreview: otpCode,
   });
+
+  await flushToSupabase(['verification_codes', 'notifications']);
 
   return NextResponse.json({
     authorised: true,

@@ -26,6 +26,10 @@ import {
   verifySignedPayload,
 } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Please enter your full name.').max(120),
@@ -54,6 +58,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureSupabaseHydrated();
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
@@ -115,6 +120,14 @@ export async function POST(req: NextRequest) {
         existingUserId: existing?.id || null,
         forceAuthorise: true,
       });
+
+      await flushToSupabase([
+        'users',
+        'approved_emails',
+        'member_profiles',
+        'private_member_details',
+        'profile_applications',
+      ]);
 
       const res = NextResponse.json({
         ok: true,
@@ -200,6 +213,8 @@ export async function POST(req: NextRequest) {
         maxAge: 30 * 60,
       }
     );
+
+    await flushToSupabase(['users', 'verification_codes', 'notifications']);
 
     return NextResponse.json({
       ok: true,

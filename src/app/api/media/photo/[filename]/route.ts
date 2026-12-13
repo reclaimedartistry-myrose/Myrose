@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, isApprovedRoseMember } from '@/lib/db';
-import { getStoredMediaPathAndMime } from '@/lib/storage';
+import {
+  ensureStoredMediaAvailable,
+  getStoredMediaPathAndMime,
+} from '@/lib/storage';
 
 async function handleMediaRequest(
   req: NextRequest,
@@ -50,6 +53,7 @@ async function handleMediaRequest(
     return new NextResponse('Direct media download is prohibited.', { status: 403 });
   }
 
+  await ensureStoredMediaAvailable(filename);
   const meta = getStoredMediaPathAndMime(filename);
   if (!meta) {
     return new NextResponse('Not found', { status: 404 });

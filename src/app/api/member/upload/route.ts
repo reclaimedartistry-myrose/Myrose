@@ -12,6 +12,10 @@ import {
   saveMemberPhotoUpload,
   savePrivateIdentityDocument,
 } from '@/lib/storage';
+import {
+  deleteFromSupabase,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -36,6 +40,8 @@ export async function POST(req: NextRequest) {
          SET id_document_storage_path = ?, updated_at = ?
          WHERE user_id = ?`
       ).run(storagePath, nowIso, ctx.user.id);
+
+      await flushToSupabase(['private_member_details']);
 
       return NextResponse.json({
         ok: true,
@@ -174,6 +180,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    await flushToSupabase([
+      'member_profiles',
+      'member_photos',
+      'profile_change_requests',
+      'notifications',
+    ]);
+
     return NextResponse.json({
       ok: true,
       completed: true,
@@ -225,7 +238,7 @@ export async function PATCH(req: NextRequest) {
     .prepare(`SELECT id, status FROM member_profiles WHERE user_id = ? LIMIT 1`)
     .get(ctx.user.id) as { id: string; status: string } | undefined;
 
-  if (profileRow?.status === 'approved') {
+    if (profileRow?.status === 'approved') {
     upsertPendingProfileChangeRequest({
       userId: ctx.user.id,
       profileId: profileRow.id,
@@ -235,6 +248,8 @@ export async function PATCH(req: NextRequest) {
       },
       summaryNote: 'Requested primary cover portrait change',
     });
+
+    await flushToSupabase(['profile_change_requests']);
 
     return NextResponse.json({
       ok: true,
@@ -250,6 +265,8 @@ export async function PATCH(req: NextRequest) {
     new Date().toISOString(),
     target.profile_id
   );
+
+  await flushToSupabase(['member_profiles', 'member_photos']);
 
   return NextResponse.json({ ok: true, pendingAdminApproval: false });
 }
@@ -293,6 +310,8 @@ export async function DELETE(req: NextRequest) {
       summaryNote: 'Requested removal of an approved photo/video',
     });
 
+    await flushToSupabase(['profile_change_requests']);
+
     return NextResponse.json({
       ok: true,
       pendingAdminApproval: true,
@@ -320,6 +339,9 @@ export async function DELETE(req: NextRequest) {
       ctx.user.id
     );
   }
+
+  await deleteFromSupabase('member_photos', 'id', photoId);
+  await flushToSupabase(['member_profiles', 'member_photos']);
 
   return NextResponse.json({ ok: true, pendingAdminApproval: false });
 }

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { verifyAndActivatePayment, verifyPaystackWebhookHmac } from '@/lib/paystack';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
+  await ensureSupabaseHydrated();
   const rawBody = await req.text();
   const signature = req.headers.get('x-paystack-signature');
 
@@ -46,8 +51,11 @@ export async function POST(req: NextRequest) {
                updated_at = ?
            WHERE payment_reference = ? OR booking_code = ?`
         ).run(nowIso, ref, event.data.metadata?.booking_code || '');
+
+        await flushToSupabase(['payments', 'rose_bookings', 'member_profiles']);
       } else {
         await verifyAndActivatePayment(ref);
+        await flushToSupabase(['payments', 'memberships', 'notifications']);
       }
     }
 

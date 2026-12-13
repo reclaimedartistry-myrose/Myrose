@@ -8,6 +8,7 @@ import {
 } from '@/lib/db';
 import { sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest) {
     bodyText: `Rose: ${nickname} (${ctx.user.email})\nTopic: ${topic}\n\nMessage:\n${message}`,
     actionUrl: '/admin',
   });
+
+  await flushToSupabase(['agent_support_messages', 'notifications']);
 
   return NextResponse.json({
     ok: true,

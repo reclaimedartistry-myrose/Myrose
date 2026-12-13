@@ -7,6 +7,10 @@ import {
   upsertVerifiedGoogleUser,
 } from '@/lib/google-auth-utils';
 import { verifySignedPayload } from '@/lib/security';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   try {
@@ -116,11 +120,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await ensureSupabaseHydrated();
+
     const { userId, userRole, hasActivePass } = upsertVerifiedGoogleUser({
       email: tokenInfo.email,
       rawName: tokenInfo.name || tokenInfo.given_name,
       inviteToken,
     });
+
+    await flushToSupabase([
+      'users',
+      'admin_users',
+      'approved_emails',
+      'member_profiles',
+      'private_member_details',
+      'profile_applications',
+    ]);
 
     const redirectPath = resolvePostAuthDestination({
       role: userRole,

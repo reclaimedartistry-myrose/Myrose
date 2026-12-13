@@ -5,6 +5,7 @@ import { getBookingByCodeOrReference, getDb } from '@/lib/db';
 import { getPaystackSecretKey, isLivePaystackConfigured } from '@/lib/paystack';
 import { verifySignedPayload } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 import type { RoseBookingRecord } from '@/lib/types';
 
 export async function GET(req: NextRequest) {
@@ -203,6 +204,13 @@ export async function GET(req: NextRequest) {
           actionUrl: '/account/bookings',
         });
       }
+
+      await flushToSupabase([
+        'payments',
+        'rose_bookings',
+        'member_profiles',
+        'notifications',
+      ]);
 
       booking = getBookingByCodeOrReference(booking.bookingCode, audience) as RoseBookingRecord;
     }

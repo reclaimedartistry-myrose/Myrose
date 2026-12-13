@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { getDb } from '@/lib/db';
+import {
+  downloadFromSupabaseMediaBucket,
+  uploadToSupabaseMediaBucket,
+} from '@/lib/supabase/persistence';
 
 export const MAX_MEMBER_MEDIA_BYTES = 50 * 1024 * 1024; // 50 MB
 
@@ -123,12 +127,15 @@ export async function saveMemberPhotoUpload(file: File): Promise<{
   const buffer = Buffer.from(await file.arrayBuffer());
   fs.writeFileSync(fullPath, buffer);
 
+  const contentType = inferContentTypeFromExt(filename);
   persistMediaBlobToDb({
     filename,
-    contentType: inferContentTypeFromExt(filename),
+    contentType,
     mediaType: info.mediaType,
     buffer,
   });
+
+  await uploadToSupabaseMediaBucket(`photos/${filename}`, buffer, contentType);
 
   return {
     filename,
@@ -200,12 +207,15 @@ export async function appendAndFinalizeChunkedMedia(params: {
   fs.renameSync(partPath, finalPath);
 
   const fullBuffer = fs.readFileSync(finalPath);
+  const contentType = inferContentTypeFromExt(filename);
   persistMediaBlobToDb({
     filename,
-    contentType: inferContentTypeFromExt(filename),
+    contentType,
     mediaType: info.mediaType,
     buffer: fullBuffer,
   });
+
+  await uploadToSupabaseMediaBucket(`photos/${filename}`, fullBuffer, contentType);
 
   return {
     completed: true,
@@ -214,6 +224,39 @@ export async function appendAndFinalizeChunkedMedia(params: {
     mediaType: info.mediaType,
     fileSizeBytes: stat.size,
   };
+}
+
+export async function ensureStoredMediaAvailable(filename: string): Promise<void> {
+  const safeName = path.basename(filename);
+  const photosDir = path.join(getStorageBaseDir(), 'uploads', 'photos');
+  fs.mkdirSync(photosDir, { recursive: true });
+  const fullPath = path.join(photosDir, safeName);
+  if (fs.existsSync(fullPath)) return;
+
+  try {
+    const db = getDb();
+    const blobRow = db
+      .prepare(`SELECT data FROM media_blobs WHERE filename = ? LIMIT 1`)
+      .get(safeName) as { data: Uint8Array | Buffer } | undefined;
+    if (blobRow && blobRow.data) {
+      fs.writeFileSync(fullPath, Buffer.from(blobRow.data));
+      return;
+    }
+  } catch {
+    // ignore
+  }
+
+  const remoteBuffer = await downloadFromSupabaseMediaBucket(`photos/${safeName}`);
+  if (remoteBuffer) {
+    fs.writeFileSync(fullPath, remoteBuffer);
+    const contentType = inferContentTypeFromExt(safeName);
+    persistMediaBlobToDb({
+      filename: safeName,
+      contentType,
+      mediaType: contentType.startsWith('video/') ? 'video' : 'image',
+      buffer: remoteBuffer,
+    });
+  }
 }
 
 export function getStoredMediaPathAndMime(filename: string): {
@@ -289,14 +332,40 @@ export async function savePrivateIdentityDocument(file: File, userId: string): P
   const buffer = Buffer.from(await file.arrayBuffer());
   fs.writeFileSync(fullPath, buffer, { mode: 0o600 });
 
+  const contentType = inferContentTypeFromExt(filename);
   persistMediaBlobToDb({
     filename,
-    contentType: inferContentTypeFromExt(filename),
+    contentType,
     mediaType: 'document',
     buffer,
   });
 
+  await uploadToSupabaseMediaBucket(`private-docs/${filename}`, buffer, contentType);
+
   return filename;
+}
+
+export async function ensurePrivateIdentityDocumentAvailable(
+  storagePath: string
+): Promise<void> {
+  const safeName = path.basename(storagePath);
+  const docsDir = path.join(getStorageBaseDir(), 'private-docs');
+  fs.mkdirSync(docsDir, { recursive: true });
+  const fullPath = path.join(docsDir, safeName);
+  if (fs.existsSync(fullPath)) return;
+
+  const remoteBuffer = await downloadFromSupabaseMediaBucket(
+    `private-docs/${safeName}`
+  );
+  if (remoteBuffer) {
+    fs.writeFileSync(fullPath, remoteBuffer, { mode: 0o600 });
+    persistMediaBlobToDb({
+      filename: safeName,
+      contentType: inferContentTypeFromExt(safeName),
+      mediaType: 'document',
+      buffer: remoteBuffer,
+    });
+  }
 }
 
 export function readPrivateIdentityDocument(storagePath: string): {

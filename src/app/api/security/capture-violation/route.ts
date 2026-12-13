@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { signPayload, verifySignedPayload } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 const MIN_STRIKE_ESCALATION_GAP_MS = 8_000;
@@ -236,6 +237,8 @@ export async function POST(req: NextRequest) {
       maxAge: 7 * 86400,
     }
   );
+
+  await flushToSupabase(['memberships']);
 
   return NextResponse.json({
     ok: true,

@@ -10,6 +10,10 @@ import {
   mapUserRow,
 } from '@/lib/db';
 import { hashPassword, signPayload, verifySignedPayload } from '@/lib/security';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 import type { ActiveMembershipInfo, SessionUser, UserRole } from '@/lib/types';
 
 export const SESSION_COOKIE_NAME = 'myrose_session';
@@ -149,6 +153,8 @@ export interface AuthContext {
 }
 
 export async function getAuthContext(): Promise<AuthContext> {
+  await ensureSupabaseHydrated();
+
   const cookieStore = await cookies();
   const signed = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!signed) {
@@ -163,6 +169,7 @@ export async function getAuthContext(): Promise<AuthContext> {
   const db = getDb();
   const nowIso = new Date().toISOString();
   const normalizedCookieEmail = parsed.email.toLowerCase().trim();
+  let mutatedInAuth = false;
 
   const rawInviteCookie = cookieStore.get(MEMBER_INVITE_COOKIE_NAME)?.value;
   const verifiedInvite = rawInviteCookie
@@ -192,6 +199,7 @@ export async function getAuthContext(): Promise<AuthContext> {
 
   if (isAdminSession) {
     if (!userRow) {
+      mutatedInAuth = true;
       const fallbackPass = hashPassword(crypto.randomBytes(24).toString('hex'));
       db.prepare(
         `INSERT OR IGNORE INTO users (
@@ -215,6 +223,7 @@ export async function getAuthContext(): Promise<AuthContext> {
         .prepare(`SELECT * FROM users WHERE lower(trim(email)) = ? LIMIT 1`)
         .get(normalizedCookieEmail) as Record<string, unknown> | undefined;
     } else if (String(userRow.role) !== 'admin' || Number(userRow.is_active) !== 1) {
+      mutatedInAuth = true;
       db.prepare(`UPDATE users SET role = 'admin', is_active = 1 WHERE id = ?`).run(
         String(userRow.id)
       );
@@ -230,16 +239,19 @@ export async function getAuthContext(): Promise<AuthContext> {
       ).run(`adm-${String(userRow.id)}`, String(userRow.id), nowIso);
     }
   } else if (shouldHydrateOrPromoteMember) {
+    const hadMemberBefore = Boolean(userRow && String(userRow.role) === 'member');
     const provisioned = ensureAuthorisedMemberAccount({
       email: normalizedCookieEmail,
       fullName: userRow ? String(userRow.full_name || parsed.fullName) : parsed.fullName,
       existingUserId: userRow ? String(userRow.id) : parsed.uid,
       forceAuthorise: parsed.role === 'member' || hasValidMemberInvite,
     });
+    if (!hadMemberBefore) mutatedInAuth = true;
     userRow = db
       .prepare(`SELECT * FROM users WHERE id = ? LIMIT 1`)
       .get(provisioned.userId) as Record<string, unknown> | undefined;
   } else if (!userRow && parsed.role === 'customer') {
+    mutatedInAuth = true;
     const fallbackPass = hashPassword(crypto.randomBytes(24).toString('hex'));
     db.prepare(
       `INSERT OR IGNORE INTO users (
@@ -264,6 +276,17 @@ export async function getAuthContext(): Promise<AuthContext> {
     userRow = db
       .prepare(`SELECT * FROM users WHERE id = ? LIMIT 1`)
       .get(parsed.uid) as Record<string, unknown> | undefined;
+  }
+
+  if (mutatedInAuth) {
+    await flushToSupabase([
+      'users',
+      'admin_users',
+      'approved_emails',
+      'member_profiles',
+      'private_member_details',
+      'profile_applications',
+    ]);
   }
 
   const user = mapUserRow(userRow);

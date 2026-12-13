@@ -8,8 +8,13 @@ import {
   hashPassword,
 } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
+  await ensureSupabaseHydrated();
   const ip = req.headers.get('x-forwarded-for') || 'local';
   const rl = checkRateLimit(`pwd-reset:${ip}`, 10, 60_000);
   if (!rl.allowed) {
@@ -65,6 +70,8 @@ export async function POST(req: NextRequest) {
       otpPreview: code,
     });
 
+    await flushToSupabase(['verification_codes', 'notifications']);
+
     return NextResponse.json({
       ok: true,
       message: 'A 6-digit recovery code has been sent to your email.',
@@ -104,6 +111,8 @@ export async function POST(req: NextRequest) {
       nowIso,
       email
     );
+
+    await flushToSupabase(['users', 'verification_codes']);
 
     return NextResponse.json({
       ok: true,

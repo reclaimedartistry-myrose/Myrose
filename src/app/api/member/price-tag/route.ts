@@ -16,6 +16,7 @@ import {
   SHORT_TIME_MIN_NGN,
 } from '@/lib/booking-pricing';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -109,6 +110,8 @@ export async function POST(req: NextRequest) {
     const shortBreakdown = computeBookingPricing(parsedShort, 'pay_now');
     const overnightBreakdown = computeBookingPricing(parsedOvernight, 'pay_now');
 
+    await flushToSupabase(['profile_change_requests', 'notifications']);
+
     return NextResponse.json({
       ok: true,
       pendingAdminApproval: true,
@@ -129,6 +132,8 @@ export async function POST(req: NextRequest) {
     shortTimePriceNgn: parsedShort,
     overnightPriceNgn: parsedOvernight,
   });
+
+  await flushToSupabase(['member_profiles']);
 
   const shortBreakdown = computeBookingPricing(saved.shortTimePriceNgn, 'pay_now');
   const overnightBreakdown = computeBookingPricing(saved.overnightPriceNgn, 'pay_now');

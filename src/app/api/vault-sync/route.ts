@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, repairApprovedProfilesIntegrity } from '@/lib/db';
 import { signPayload, verifySignedPayload } from '@/lib/security';
+import {
+  flushToSupabase,
+  uploadToSupabaseMediaBucket,
+} from '@/lib/supabase/persistence';
 
 const MAX_INLINE_BLOB_BYTES = 3 * 1024 * 1024; // 3 MB per image/clip in signed recovery vault
 const VAULT_TTL_MS = 180 * 24 * 3_600_000; // 180 days
@@ -467,6 +471,31 @@ export async function POST(req: NextRequest) {
     } catch (txErr) {
       db.exec('ROLLBACK;');
       throw txErr;
+    }
+
+    // Upload any restored browser-vault blobs into Supabase Storage & Postgres permanently
+    for (const bl of verified.blobs || []) {
+      if (bl.base64) {
+        const rawBuf = Buffer.from(bl.base64, 'base64');
+        const folder = bl.media_type === 'document' ? 'private-docs' : 'photos';
+        await uploadToSupabaseMediaBucket(
+          `${folder}/${bl.filename}`,
+          rawBuf,
+          bl.content_type
+        );
+      }
+    }
+
+    if (restoredRecords > 0) {
+      await flushToSupabase([
+        'users',
+        'approved_emails',
+        'member_profiles',
+        'private_member_details',
+        'profile_applications',
+        'profile_change_requests',
+        'member_photos',
+      ]);
     }
 
     return NextResponse.json({ ok: true, restoredRecords });

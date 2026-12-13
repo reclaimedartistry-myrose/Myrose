@@ -10,6 +10,23 @@ import {
 import { clampOvernightPrice, clampShortTimePrice } from '@/lib/booking-pricing';
 import { sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import {
+  deleteFromSupabase,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
+
+async function syncAdminProfileChanges() {
+  await flushToSupabase([
+    'users',
+    'member_profiles',
+    'private_member_details',
+    'profile_applications',
+    'profile_change_requests',
+    'member_photos',
+    'notifications',
+    'audit_logs',
+  ]);
+}
 
 export async function GET(
   _req: NextRequest,
@@ -169,6 +186,7 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/dashboard`,
     });
 
+    await syncAdminProfileChanges();
     return NextResponse.json({
       ok: true,
       status: 'approved',
@@ -202,6 +220,7 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/status`,
     });
 
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true, status: 'rejected' });
   }
 
@@ -238,6 +257,7 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/application`,
     });
 
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true, status: 'corrections_requested' });
   }
 
@@ -265,6 +285,7 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/contact`,
     });
 
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true, status: 'suspended' });
   }
 
@@ -289,6 +310,7 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/dashboard`,
     });
 
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true, status: 'approved' });
   }
 
@@ -316,6 +338,7 @@ export async function PATCH(
     recordAuditLog(ctx.user.id, 'remove_inappropriate_photo', 'member_photos', body.photoId, {
       memberEmail,
     });
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true });
   }
 
@@ -324,6 +347,7 @@ export async function PATCH(
       `UPDATE member_photos SET approval_status = 'approved' WHERE id = ? AND user_id = ?`
     ).run(body.photoId, userId);
     recordAuditLog(ctx.user.id, 'approve_photo', 'member_photos', body.photoId, { memberEmail });
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true });
   }
 
@@ -355,12 +379,14 @@ export async function PATCH(
     );
 
     recordAuditLog(ctx.user.id, 'admin_edit_profile', 'member_profiles', profileId, u);
+    await syncAdminProfileChanges();
     return NextResponse.json({ ok: true });
   }
 
   if (body.action === 'approve_changes') {
     const pendingReq = getPendingProfileChangeRequest(userId, db);
     const ch = pendingReq?.changes || {};
+    const deletedPhotoIds: string[] = [];
 
     if (ch.removePhotoIds && ch.removePhotoIds.length > 0) {
       for (const remId of ch.removePhotoIds) {
@@ -373,6 +399,7 @@ export async function PATCH(
         ).cnt;
         if (approvedImgCount >= 1) {
           db.prepare(`DELETE FROM member_photos WHERE id = ? AND user_id = ?`).run(remId, userId);
+          deletedPhotoIds.push(remId);
         }
       }
     }
@@ -512,6 +539,11 @@ export async function PATCH(
       actionUrl: `${req.nextUrl.origin}/member/dashboard`,
     });
 
+    if (deletedPhotoIds.length > 0) {
+      await deleteFromSupabase('member_photos', 'id', deletedPhotoIds);
+    }
+    await syncAdminProfileChanges();
+
     return NextResponse.json({
       ok: true,
       message: 'Requested profile changes approved and published live!',
@@ -519,6 +551,14 @@ export async function PATCH(
   }
 
   if (body.action === 'reject_changes') {
+    const pendingPhotoIds = (
+      db
+        .prepare(
+          `SELECT id FROM member_photos WHERE user_id = ? AND approval_status = 'pending'`
+        )
+        .all(userId) as Array<{ id: string }>
+    ).map((r) => r.id);
+
     db.prepare(`DELETE FROM member_photos WHERE user_id = ? AND approval_status = 'pending'`).run(
       userId
     );
@@ -549,6 +589,11 @@ export async function PATCH(
       }\n\nYour previously approved profile remains live.`,
       actionUrl: `${req.nextUrl.origin}/member/dashboard`,
     });
+
+    if (pendingPhotoIds.length > 0) {
+      await deleteFromSupabase('member_photos', 'id', pendingPhotoIds);
+    }
+    await syncAdminProfileChanges();
 
     return NextResponse.json({
       ok: true,

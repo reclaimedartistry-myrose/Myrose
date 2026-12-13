@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, recordAuditLog } from '@/lib/db';
 import { sanitizeText } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -64,6 +65,8 @@ export async function PATCH(req: NextRequest) {
   recordAuditLog(ctx.user.id, 'resolve_report', 'reports', body.reportId, {
     status: body.status,
   });
+
+  await flushToSupabase(['reports', 'audit_logs']);
 
   return NextResponse.json({ ok: true });
 }

@@ -9,6 +9,10 @@ import {
 } from '@/lib/db';
 import { attachSessionAndPassCookies, resolvePostAuthDestination } from '@/lib/google-auth-utils';
 import { checkRateLimit, verifyPassword, verifySignedPayload } from '@/lib/security';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address.'),
@@ -28,6 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureSupabaseHydrated();
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
@@ -87,6 +92,13 @@ export async function POST(req: NextRequest) {
       userId = provisioned.userId;
       role = 'member';
       emailVerified = true;
+      await flushToSupabase([
+        'users',
+        'approved_emails',
+        'member_profiles',
+        'private_member_details',
+        'profile_applications',
+      ]);
     }
 
     if (parsed.data.expectedRole === 'admin' && role !== 'admin') {

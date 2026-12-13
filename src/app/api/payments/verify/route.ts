@@ -14,6 +14,7 @@ import {
   verifyAndActivatePayment,
 } from '@/lib/paystack';
 import { verifySignedPayload } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -140,6 +141,7 @@ export async function GET(req: NextRequest) {
 
   const verification = await verifyAndActivatePayment(reference);
   if (verification.verified && verification.membership) {
+    await flushToSupabase(['payments', 'memberships', 'notifications']);
     if (!verification.alreadyProcessed) {
       await clearCapturePenaltyCookie();
     }

@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPaystackSecretKey, isLivePaystackConfigured } from '@/lib/paystack';
+import { ensureSupabaseHydrated } from '@/lib/supabase/persistence';
+import { isSupabaseAdminConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  await ensureSupabaseHydrated();
+  const supabaseActive = isSupabaseAdminConfigured();
   const secretKey = getPaystackSecretKey();
   const publicKey = (process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '').trim();
   const liveConfigured = isLivePaystackConfigured();
@@ -17,6 +21,7 @@ export async function GET(req: NextRequest) {
   if (!liveConfigured) {
     return NextResponse.json({
       ok: true,
+      supabaseActive,
       mode: keyMode,
       liveConfigured: false,
       publicKeyConfigured: publicKey.startsWith('pk_'),
@@ -92,6 +97,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: apiHealthy && (!probeCheckout || Boolean(checkoutProbe.ok)),
+      supabaseActive,
       mode: keyMode,
       liveConfigured: true,
       publicKeyConfigured: publicKey.startsWith('pk_live_') || publicKey.startsWith('pk_test_'),

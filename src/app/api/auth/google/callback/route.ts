@@ -9,6 +9,10 @@ import {
   upsertVerifiedGoogleUser,
 } from '@/lib/google-auth-utils';
 import { verifySignedPayload } from '@/lib/security';
+import {
+  ensureSupabaseHydrated,
+  flushToSupabase,
+} from '@/lib/supabase/persistence';
 
 function redirectWithAuthError(origin: string, message: string): NextResponse {
   const url = new URL('/login', origin);
@@ -59,6 +63,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    await ensureSupabaseHydrated();
     const redirectUri = `${origin}/api/auth/google/callback`;
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -107,6 +112,15 @@ export async function GET(req: NextRequest) {
       hasActivePass,
       requestedNext: parsedState.next,
     });
+
+    await flushToSupabase([
+      'users',
+      'admin_users',
+      'approved_emails',
+      'member_profiles',
+      'private_member_details',
+      'profile_applications',
+    ]);
 
     const destUrl = new URL(targetPath, origin);
     destUrl.searchParams.set('toast', 'google_logged_in');

@@ -23,6 +23,7 @@ import {
 } from '@/lib/booking-pricing';
 import { initializeBookingPaystackPayment } from '@/lib/paystack';
 import { sanitizeText, signPayload } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 import { sendPlatformNotification } from '@/lib/email';
 
 const createBookingSchema = z.object({
@@ -259,6 +260,12 @@ export async function POST(req: NextRequest) {
       originUrl,
     });
 
+    await flushToSupabase([
+      'rose_bookings',
+      'payments',
+      'member_profiles',
+    ]);
+
     return NextResponse.json({
       ok: true,
       requiresPaystack: true,
@@ -305,6 +312,12 @@ export async function POST(req: NextRequest) {
     },
     exp: Date.now() + 7 * 86_400_000,
   });
+
+  await flushToSupabase([
+    'rose_bookings',
+    'member_profiles',
+    'notifications',
+  ]);
 
   return NextResponse.json({
     ok: true,
@@ -364,6 +377,12 @@ export async function PATCH(req: NextRequest) {
       actionUrl: '/account/bookings',
     });
   }
+
+  await flushToSupabase([
+    'rose_bookings',
+    'member_profiles',
+    'notifications',
+  ]);
 
   return NextResponse.json({
     ok: true,

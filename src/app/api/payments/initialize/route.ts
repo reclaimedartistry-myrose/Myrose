@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { initializeDailyPassPayment } from '@/lib/paystack';
 import { checkRateLimit } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
       email: ctx.user.email,
       originUrl,
     });
+    await flushToSupabase(['payments']);
     return NextResponse.json({ ok: true, ...checkout });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to initialize payment.';

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext, SETTLEMENT_COOKIE_NAME } from '@/lib/auth';
 import { authorizeSandboxGatewaySettlement } from '@/lib/paystack';
 import { signPayload } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   const ctx = await getAuthContext();
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
+
+  await flushToSupabase(['payments', 'rose_bookings']);
 
   const cookieStore = await cookies();
   cookieStore.set(

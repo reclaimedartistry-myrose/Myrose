@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getPrivateMemberDetailsForAdminOrSelf, recordAuditLog } from '@/lib/db';
-import { readPrivateIdentityDocument } from '@/lib/storage';
+import {
+  ensurePrivateIdentityDocumentAvailable,
+  readPrivateIdentityDocument,
+} from '@/lib/storage';
 
 export async function GET(
   _req: NextRequest,
@@ -49,6 +52,7 @@ export async function GET(
     });
   }
 
+  await ensurePrivateIdentityDocumentAvailable(details.idDocumentStoragePath);
   const doc = readPrivateIdentityDocument(details.idDocumentStoragePath);
   if (!doc) {
     return NextResponse.json({ error: 'Document file not found in vault.' }, { status: 404 });

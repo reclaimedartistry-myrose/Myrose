@@ -4,6 +4,7 @@ import { getAuthContext } from '@/lib/auth';
 import { getDb, getPlatformSettings } from '@/lib/db';
 import { checkRateLimit, sanitizeText } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for') || 'local';
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest) {
     bodyText: `A new moderation report has been filed.\nCategory: ${category}\nReporter: ${ctx.user?.email || sanitizeText(body.contactEmail, 120) || 'Visitor'}\nDetails: ${description}`,
     actionUrl: `${req.nextUrl.origin}/admin/profiles`,
   });
+
+  await flushToSupabase(['reports', 'notifications']);
 
   return NextResponse.json({
     ok: true,

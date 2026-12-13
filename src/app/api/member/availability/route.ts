@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { expireElapsedMemberBookings, getDb, updateMemberAvailability } from '@/lib/db';
 import { getLiveRoseAvailability } from '@/lib/booking-pricing';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -70,6 +71,8 @@ export async function POST(req: NextRequest) {
     status: body.status,
     hours: parsedHours,
   });
+
+  await flushToSupabase(['member_profiles']);
 
   const live = getLiveRoseAvailability(saved);
 

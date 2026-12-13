@@ -21,6 +21,7 @@ import {
   verifySignedPayload,
 } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 interface SignedOtpChallenge {
   email: string;
@@ -117,6 +118,8 @@ export async function POST(req: NextRequest) {
       otpPreview: otpCode,
     });
 
+    await flushToSupabase(['verification_codes', 'notifications']);
+
     return NextResponse.json({
       ok: true,
     });
@@ -207,6 +210,14 @@ export async function POST(req: NextRequest) {
       forceAuthorise: hasValidInvite || userRow?.role === 'member',
     });
     cookieStore.delete(MEMBER_INVITE_COOKIE_NAME);
+    await flushToSupabase([
+      'users',
+      'verification_codes',
+      'approved_emails',
+      'member_profiles',
+      'private_member_details',
+      'profile_applications',
+    ]);
     await createSessionCookie(provisioned.userId);
     return NextResponse.json({
       ok: true,
@@ -214,6 +225,8 @@ export async function POST(req: NextRequest) {
       redirectTo: '/member/dashboard',
     });
   }
+
+  await flushToSupabase(['users', 'verification_codes']);
 
   if (userRow) {
     await createSessionCookie(userRow.id);

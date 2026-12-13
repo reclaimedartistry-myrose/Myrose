@@ -3,6 +3,7 @@ import { getAuthContext } from '@/lib/auth';
 import { ensureAuthorisedMemberAccount, isConfiguredAdminEmail } from '@/lib/db';
 import { attachSessionAndPassCookies, getRequestOrigin } from '@/lib/google-auth-utils';
 import { verifySignedPayload } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET(req: NextRequest) {
   const origin = getRequestOrigin(req);
@@ -32,6 +33,14 @@ export async function GET(req: NextRequest) {
     existingUserId: ctx.user.id,
     forceAuthorise: true,
   });
+
+  await flushToSupabase([
+    'users',
+    'approved_emails',
+    'member_profiles',
+    'private_member_details',
+    'profile_applications',
+  ]);
 
   const dest = new URL('/member/dashboard?toast=logged_in', origin);
   const res = NextResponse.redirect(dest);

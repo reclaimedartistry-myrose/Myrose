@@ -11,6 +11,7 @@ import {
 import { getRequestOrigin } from '@/lib/google-auth-utils';
 import { sanitizeText, signPayload } from '@/lib/security';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 function buildSignedMemberInviteUrl(origin: string, email: string): string {
   const normalized = email.toLowerCase().trim();
@@ -117,6 +118,16 @@ export async function POST(req: NextRequest) {
     actionUrl: inviteUrl,
   });
 
+  await flushToSupabase([
+    'users',
+    'approved_emails',
+    'member_profiles',
+    'private_member_details',
+    'profile_applications',
+    'notifications',
+    'audit_logs',
+  ]);
+
   return NextResponse.json({
     ok: true,
     inviteUrl,
@@ -156,6 +167,8 @@ export async function DELETE(req: NextRequest) {
   recordAuditLog(ctx.user.id, 'revoke_member_email', 'approved_emails', id, {
     email: row.email,
   });
+
+  await flushToSupabase(['approved_emails', 'audit_logs']);
 
   const origin = getRequestOrigin(req);
   return NextResponse.json({ ok: true, approvedEmails: attachInviteUrls(origin) });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { getDb, getPlatformSettings, updatePlatformSettings } from '@/lib/db';
 import { isLivePaystackConfigured } from '@/lib/paystack';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -80,5 +81,6 @@ export async function PATCH(req: NextRequest) {
   }
 
   const updated = updatePlatformSettings(body, ctx.user.id);
+  await flushToSupabase(['platform_settings', 'audit_logs']);
   return NextResponse.json({ ok: true, settings: updated });
 }

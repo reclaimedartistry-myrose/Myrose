@@ -10,6 +10,7 @@ import {
 import { calculateAgeFromDob, sanitizeText } from '@/lib/security';
 import { clampOvernightPrice, clampShortTimePrice } from '@/lib/booking-pricing';
 import { sendPlatformNotification } from '@/lib/email';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -330,6 +331,12 @@ export async function PUT(req: NextRequest) {
       actionUrl: `${req.nextUrl.origin}/admin/profiles`,
     });
 
+    await flushToSupabase([
+      'member_profiles',
+      'profile_change_requests',
+      'notifications',
+    ]);
+
     return NextResponse.json({
       ok: true,
       status: 'approved',
@@ -485,6 +492,15 @@ export async function PUT(req: NextRequest) {
       actionUrl: `${req.nextUrl.origin}/admin/applications`,
     });
 
+    await flushToSupabase([
+      'users',
+      'member_profiles',
+      'private_member_details',
+      'profile_applications',
+      'member_photos',
+      'notifications',
+    ]);
+
     return NextResponse.json({
       ok: true,
       status: 'pending_review',
@@ -493,6 +509,14 @@ export async function PUT(req: NextRequest) {
         'Your application has been submitted successfully. Our team will review your information and notify you once a decision has been made.',
     });
   }
+
+  await flushToSupabase([
+    'users',
+    'member_profiles',
+    'private_member_details',
+    'profile_applications',
+    'member_photos',
+  ]);
 
   return NextResponse.json({
     ok: true,

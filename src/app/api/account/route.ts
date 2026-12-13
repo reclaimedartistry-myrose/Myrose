@@ -7,6 +7,7 @@ import {
   sanitizeText,
   verifyPassword,
 } from '@/lib/security';
+import { flushToSupabase } from '@/lib/supabase/persistence';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -123,6 +124,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  await flushToSupabase(['users']);
   await createSessionCookie(ctx.user.id);
   return NextResponse.json({ ok: true });
 }
