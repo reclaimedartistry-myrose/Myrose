@@ -72,7 +72,10 @@ function AdminApplicationsContent() {
   } | null>(null);
 
   const loadList = useCallback(async () => {
-    const res = await fetch(`/api/admin/applications?status=${encodeURIComponent(statusFilter)}`);
+    const res = await fetch(
+      `/api/admin/applications?status=${encodeURIComponent(statusFilter)}`,
+      { cache: 'no-store' }
+    );
     if (res.status === 403 || res.status === 401) {
       router.push('/admin/login');
       return;
@@ -84,7 +87,12 @@ function AdminApplicationsContent() {
   }, [router, statusFilter]);
 
   useEffect(() => {
-    loadList();
+    void loadList();
+    const onRestored = () => {
+      void loadList();
+    };
+    window.addEventListener('myrose:vault-restored', onRestored);
+    return () => window.removeEventListener('myrose:vault-restored', onRestored);
   }, [loadList]);
 
   const openInspector = useCallback(async (appId: string) => {

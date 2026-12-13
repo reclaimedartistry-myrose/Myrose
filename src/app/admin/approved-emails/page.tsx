@@ -19,7 +19,7 @@ export default function ApprovedEmailManagementPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const loadEmails = async () => {
-    const res = await fetch('/api/admin/approved-emails');
+    const res = await fetch('/api/admin/approved-emails', { cache: 'no-store' });
     if (res.status === 403 || res.status === 401) {
       router.push('/admin/login');
       return;
@@ -30,7 +30,12 @@ export default function ApprovedEmailManagementPage() {
   };
 
   useEffect(() => {
-    loadEmails();
+    void loadEmails();
+    const onRestored = () => {
+      void loadEmails();
+    };
+    window.addEventListener('myrose:vault-restored', onRestored);
+    return () => window.removeEventListener('myrose:vault-restored', onRestored);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

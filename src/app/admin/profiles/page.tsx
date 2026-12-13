@@ -67,8 +67,8 @@ export default function AdminProfileManagementPage() {
 
   const loadAll = async () => {
     const [appRes, repRes] = await Promise.all([
-      fetch('/api/admin/applications?scope=profiles'),
-      fetch('/api/admin/reports'),
+      fetch('/api/admin/applications?scope=profiles', { cache: 'no-store' }),
+      fetch('/api/admin/reports', { cache: 'no-store' }),
     ]);
     if (appRes.status === 403 || appRes.status === 401) {
       router.push('/admin/login');
@@ -86,7 +86,12 @@ export default function AdminProfileManagementPage() {
   };
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
+    const onRestored = () => {
+      void loadAll();
+    };
+    window.addEventListener('myrose:vault-restored', onRestored);
+    return () => window.removeEventListener('myrose:vault-restored', onRestored);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
